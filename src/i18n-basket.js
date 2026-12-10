@@ -22,7 +22,7 @@ addStrings({
     bkReadyA: 'uyandı, açmak için dokun', bkLeftA: '{t} sonra uyanır', bkSleepA: 'uyuyor, {t} uyur, uyandırmak için dokun',
     bkDrop: '{tier} düştü! Haritada seni bekliyor.', bkFull: 'Sepet yerleri dolu: haritada birini aç', bkFirst: 'İlk sepetin haritada uyandı!',
     bkWakesIn: '{t} sonra uyanır', bkSleeps: 'Uyandırınca {t} uyur', bkOther: 'Önce başka bir sepet uyanıyor.',
-    bkHolds: 'İçinde: {what}', bkCoins: '{n} altın', bkBoost: '{n} güçlendirici', bkLook: 'yeni bir görünüm',
+    bkHolds: 'İçinde: {what}', bkCoins: '{n} jeton', bkBoost: '{n} güçlendirici', bkLook: 'yeni bir görünüm',
     bkWakeNow: 'Hemen uyandır', bkAdSkip: 'İzle: 30 dk erken', bkSkipped: '30 dakika atlandı!', bkPaws: 'Hızlı patiler: hepsini uyandır (mağaza)',
     fpName: 'Hızlı patiler', fpSub: 'Haritadaki tüm uykucu sepetler hemen uyanır',
     bigText: 'Büyük yazı',

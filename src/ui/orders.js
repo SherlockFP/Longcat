@@ -89,6 +89,7 @@ export function initOrders(game, c) {
     decorateStreet();
   };
   if (ui) new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(scan); }).observe(ui, { childList: true, subtree: true });
+  document.addEventListener('pointerdown', () => { if (intro) dismissIntro(); }, true); // R19: the order bubble goes at the first tap (it never blocks it)
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-ord]');
     if (!el) return;

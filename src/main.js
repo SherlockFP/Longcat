@@ -75,6 +75,7 @@ import './i18n-boss.js';
 import { bigText } from './kit/a11y.js';
 import { isBoss } from './game/boss.js'; // R17: CrazyGames happytime on boss clears
 import * as bossUi from './ui/boss.js'; // R11 boss lane: boss every 20 levels, chests (src/game/boss.js)
+import './ui/r19-ui.css'; // R19 ui lane: win stars, fail modal, map, settings, HUD fixes (last, so it wins ties)
 import * as talk from './ui/talk.js'; // R16: talking cats (board bubbles, café guest lines, Settings > Cat chatter)
 
 const HINT_COST = 60;
@@ -1151,7 +1152,7 @@ function onFriendWin() {
   const vs = [`${sh.nm || t('dareFriend')} ${valText(sh.m, sh.g)}`, `${t('dareYou')} ${valText(sh.m, sh.m === 'time' ? Math.round(ms / 100) : v)}`];
   track('dare_result_' + res);
   const th = (sh.th || []).map((e) => `${e.nm || t('dareFriend')} ${valText(sh.m, e.v)}`); // the earlier runs of the thread
-  ui.win({ stars: 1, title: res === 'miss' ? 'winTitle1' : 'winTitle', coins: 0, peek: peekColor(), purr: '', ach: [], show: true, showTag: t('dareTitle'), friend: { res, line, vs, th, round: (sh.rd || 1) + 1, nick: d.meta.nick }, chain: sp.chain, dare: true });
+  ui.win({ stars: 1, title: res === 'miss' ? 'dareMissTitle' : 'winTitle', coins: 0, peek: peekColor(), purr: '', ach: [], show: true, showTag: t('dareTitle'), friend: { res, line, vs, th, round: (sh.rd || 1) + 1, nick: d.meta.nick }, chain: sp.chain, dare: true });
   // the optional name rides on the reply: kept on change (a tap on Dare back blurs the field first)
   document.getElementById('darename')?.addEventListener('change', (e) => setNick(e.target.value));
   clipPreview();
@@ -1170,7 +1171,7 @@ function failInfo() {
     peek: color,
     why,
     lifeLost: !!S.lifeLost,
-    stuckAt: sp && { x: Math.round(Math.min(game.W - 72, Math.max(72, sp.x))), y: Math.round(sp.y - game.bw * 0.62) },
+    stuckAt: sp && { x: Math.round(Math.min(game.W - 72, Math.max(72, sp.x))), y: Math.round(sp.y + game.bw * 0.55) }, // R19: BELOW the stuck cat (above it sat the carriers)
     coins: save.data.coins,
     seatCost: seatCost(),
     canSeat: save.data.coins >= seatCost(),

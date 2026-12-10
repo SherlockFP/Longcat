@@ -55,7 +55,7 @@ addStrings({
     iqStPerfectSub: 'hiç minder yok', iqStStreak: 'Günlük seri', iqStStreakSub: 'toplam {n} günlük', iqStPlay: 'Oyun süresi', iqStMedals: 'Süre madalyası',
     iqHM: '{h} sa {m} dk', iqM: '{m} dk', iqNone: '—',
     iqRankYou: 'Sen', iqBot: 'BOT', iqFriend: 'Arkadaş', iqRankHead: 'Biten seviye', iqRankPos: 'Sıran: {m} kişide {n}.',
-    iqRankSub: 'BOT = alıştırma rakibi, gerçek oyuncu değil.', iqRankFr: 'Arkadaşların, meydan okuma cevapları bu telefona gelince listeye girer.',
+    iqRankSub: 'BOT = alıştırma rakibi, gerçek oyuncu değil.', iqRankFr: 'Arkadaşların meydan okumana cevap verince burada görünür.',
     iqRankNoLv: 'henüz seviye daveti yok',
   },
 });

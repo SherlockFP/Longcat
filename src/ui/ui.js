@@ -159,37 +159,42 @@ function sheet(name, cls, title, body) {
   if (keep) document.querySelector('#sheet .pbody').scrollTop = keep;
 }
 
-// win card: a few coins fly from the reward pill into the HUD coin counter, which then ticks up
+// win card: a few coins fly from the card's top edge (above its text) into the HUD coin pill and fade out on its icon;
+// the counter keeps its old number until the last coin lands, then shows the new one (no digits under flying coins)
 function flyCoins(from, to) {
   const hc = document.getElementById('coins');
   const src = document.querySelector('#modal .reward.cn img');
-  if (!hc || !src) return;
+  const card = document.querySelector('#modal .card.win');
+  if (!hc || !src || !card) return;
   const pill = hc.closest('.pill');
   if (pill) pill.classList.add('lift');
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { hc.textContent = to; return; }
   hc.textContent = from;
   setTimeout(() => {
-    const a = src.getBoundingClientRect();
-    const b = hc.getBoundingClientRect();
-    const dx = b.left - a.left - 8;
-    const dy = b.top - a.top - 6;
-    const n = coinCount(to - from);
+    const k0 = card.getBoundingClientRect();
+    const b = (pill?.querySelector('img') || hc).getBoundingClientRect();
     const o = document.body.getBoundingClientRect(); // the wide-screen body (translateZ) is the fixed coins' containing block
+    const x0 = k0.left + k0.width / 2 - 15, y0 = k0.top - 6;
+    const dx = b.left + b.width / 2 - 15 - x0;
+    const dy = b.top + b.height / 2 - 15 - y0;
+    const n = coinCount(to - from);
+    let landed = 0;
     for (let i = 0; i < n; i++) {
       const c = document.createElement('img');
       c.src = src.src;
       c.className = 'flycoin';
-      c.style.left = a.left - o.left + 'px';
-      c.style.top = a.top - o.top + 'px';
+      c.style.left = x0 - o.left + (i - (n - 1) / 2) * 6 + 'px';
+      c.style.top = y0 - o.top + 'px';
       document.body.appendChild(c);
       const k = c.animate([
-        { transform: 'translate(0,0) scale(1)' },
-        { transform: `translate(${dx * 0.4 + (i - (n - 1) / 2) * 12}px,${dy * 0.25 - 30 - (i % 3) * 10}px) scale(1.1) rotate(${(i % 2 ? 1 : -1) * 90}deg)`, offset: 0.35 },
-        { transform: `translate(${dx}px,${dy}px) scale(.55) rotate(${(i % 2 ? 1 : -1) * 200}deg)` },
+        { transform: 'translate(0,0) scale(.6)', opacity: 0 },
+        { transform: `translate(${dx * 0.3 + (i - (n - 1) / 2) * 10}px,${dy * 0.3 - 12}px) scale(1.05) rotate(${(i % 2 ? 1 : -1) * 90}deg)`, opacity: 1, offset: 0.3 },
+        { transform: `translate(${dx}px,${dy}px) scale(.5) rotate(${(i % 2 ? 1 : -1) * 200}deg)`, opacity: 1, offset: 0.8 },
+        { transform: `translate(${dx}px,${dy}px) scale(.3) rotate(${(i % 2 ? 1 : -1) * 240}deg)`, opacity: 0 },
       ], { duration: 620, delay: i * Math.round(420 / n), easing: 'cubic-bezier(.4,0,.7,1)', fill: 'both' });
       k.onfinish = () => {
         c.remove();
-        if (document.getElementById('coins') === hc) hc.textContent = Math.round(from + ((to - from) * (i + 1)) / n);
+        if (document.getElementById('coins') === hc && ++landed === n) hc.textContent = to;
         if (pill) { pill.classList.remove('bump'); void pill.offsetWidth; pill.classList.add('bump'); }
         coinLand(pill, i, n);
       };
@@ -200,7 +205,7 @@ function flyCoins(from, to) {
 // win card: one star flies from the stars into the next-build meter, which then fills
 function flyStar(cn, n) {
   const bar = document.querySelector('#modal .cafebar .bar i');
-  const src = document.querySelector('#modal .stars .star:last-child') || document.querySelector('#modal .reward.st img');
+  const src = [...document.querySelectorAll('#modal .stars .star.on')].pop() || document.querySelector('#modal .reward.st img');
   if (!bar) return;
   const have = cn.thread ? cn.thread.have : cn.stars, need = Math.max(1, cn.thread ? cn.thread.need : cn.cost); // R11: the thread's bar
   const to = Math.min(100, Math.round((have / need) * 100));
@@ -480,7 +485,8 @@ export const ui = {
     // friend!" bubble on it
     const shareBtn = info.dare ? `<button class="btn pink sm sharebtn" data-act="share">${SHARE_SVG}<span>${t('shareDareBtn')}</span>${info.nudge ? `<i class="nudge">${t('shareNudge')}</i>` : ''}</button>${cardBtn()}` : SHARE_ROUND();
     // only the stars that were earned (1 normal, 2 hard, 3 super hard): a clean clear never shows grey slots
-    const stars = Array.from({ length: info.stars }, (_, i) => img('ui_star.webp', 'star on').replace('<img ', `<img style="--i:${i}" `)).join('');
+    // R19: three fixed slots, the ones not earned shown empty (the star flight below uses the last EARNED one)
+    const stars = Array.from({ length: 3 }, (_, i) => img('ui_star.webp', i < info.stars ? 'star on' : 'star off').replace('<img ', `<img style="--i:${i}" `)).join('');
     // a moved-in resident peeks over the card and cheers (by how clean the clear was); before that, a cat of the level
     const peek = info.res
       ? `<div class="peek respeek">${r7c('res7_' + info.res + '_idle')}<i class="cheer">${t(info.cheer)}</i></div>`
@@ -489,7 +495,7 @@ export const ui = {
     const nr = cn && cn.res;
     const th = cn && cn.thread; // R11 fix 2: the early resident thread (main.js threadInfo)
     const cnTask = cn && AREAS.flatMap((a) => a.tasks).find((x) => x.sprite === cn.sprite);
-    const resChip = nr ? `<span class="nres">${r7c('res7_' + nr.id + '_idle')}<b>${nr.left > 0 ? t('resIn', { name: nr.name, n: nr.left }) : t('resReady', { name: nr.name })}</b></span>` : '';
+    const resChip = nr && nr.left <= 0 ? `<span class="nres">${r7c('res7_' + nr.id + '_idle')}<b>${nr.left > 0 ? t('resIn', { name: nr.name, n: nr.left }) : t('resReady', { name: nr.name })}</b></span>` : '';
     // the café bar: with a thread it is that resident (portrait, the exact remaining action, the stars toward them),
     // else the next build; a build the stars already cover makes it a button (Build! on it), and Next never moves
     const cafeBar = (slim) => {
@@ -508,7 +514,8 @@ export const ui = {
     // where the coins came from (base, tidy bench, hard level, café perks): a low payout explains itself
     const pay = info.pay ? `<div class="paybd">${info.pay}</div>` : '';
     // a friend challenge: how it went, both scores side by side and the round of the back-and-forth
-    const dres = info.friend ? `<div class="dres ${info.friend.res}">${info.friend.line}${info.friend.vs ? `<small class="dvs">${info.friend.round > 1 ? `<i class="drd">${t('dareRound', { n: info.friend.round })}</i>` : ''}${(info.friend.th || []).map((e) => `<span class="old">${escHtml(e)}</span>`).join('')}<span class="${info.friend.res === 'miss' ? 'win' : ''}">${escHtml(info.friend.vs[0])}</span><span class="me ${info.friend.res !== 'miss' ? 'win' : ''}">${escHtml(info.friend.vs[1])}</span></small>` : ''}</div>` : '';
+    // R19: ONE line. A loss never cheers: "You x2 vs Deniz x4" (the title says "So close!"); a win or tie keeps its headline
+    const dres = info.friend ? `<div class="dres ${info.friend.res}">${info.friend.res === 'miss' && info.friend.vs ? `${escHtml(info.friend.vs[1])} <i class="dvsx">vs</i> ${escHtml(info.friend.vs[0])}` : info.friend.line}</div>` : '';
     // a share moment (first chain x3, a new best, a clean sweep, today's Daily, Show gold, Rush top 3): its own headline
     const moment = info.moment ? `<div class="moment">${escHtml(info.moment)}</div>` : '';
     // the replay card keeps its story ON the thumbnail (the moment's headline, else what the player pulled off) and the
@@ -517,7 +524,7 @@ export const ui = {
     // R17 (sol-r16 fix 2): a standout win on the big card has ONE share button, Dare a friend; the link, the replay and
     // the QR card sit in its sheet (inside #modal, so the clip hooks in main.js still find the canvas and the button)
     const sheet = !!info.dare && !info.friend;
-    const onCard = info.chain && !sheet; // the replay thumbnail stays on the card only without the sheet
+    const onCard = info.chain && !sheet && !info.friend; // the replay thumbnail stays on the card only without the sheet (and never on a dare result)
     const clipHd = (btn) => `<div class="cliphd"><div class="chainclip"><canvas width="180" height="320" aria-hidden="true"></canvas>${clipDet}${btn}</div><i class="clipcap" aria-hidden="true"></i></div>`;
     const hilite = onCard
       ? `<div class="hilite">${clipHd(CLIP_BTN(info.rec))}<div class="hcol">${dres}${rrow}${info.payHi ? `<div class="ordpay">${info.payHi}</div>` : ''}${barMain ? '' : cafeBar(true)}</div></div>`
@@ -561,9 +568,9 @@ export const ui = {
   ${drecRow(info.drec)}
   ${info.purr && !(onCard && main) ? `<div class="purr">${info.purr}</div>` : ''}
   ${onCard ? '' : dres}
-  ${info.friend ? nameRow(info.friend.nick) : ''}
-  <div class="row r7row">${info.friend ? `<button class="btn teal sm" data-act="next">${t('dareContinue')}</button>${info.friend.res === 'miss' ? `<button class="btn pink sm sharebtn dsend" data-act="share">${SHARE_SVG}<span>${t('dareSendResult')}</span></button>` : ''}${cardBtn()}` : `${homeRound}${sheet ? shareBtn.replace('data-act="share"', 'data-act="daresheet"').replace(cardBtn(), '') : shareBtn}`}</div>
-  ${primary}
+  ${info.friend ? primary + nameRow(info.friend.nick) : ''}
+  <div class="row r7row">${info.friend ? `<button class="btn teal sm" data-act="next">${t('dareContinue')}</button>${info.friend.res === 'miss' ? `<button class="btn pink sm sharebtn dsend" data-act="share">${SHARE_SVG}<span>${t('dareSendResult')}</span></button>` : ''}` : `${homeRound}${sheet ? shareBtn.replace('data-act="share"', 'data-act="daresheet"').replace(cardBtn(), '') : shareBtn}`}</div>
+  ${info.friend ? '' : primary}
 </div>${sheet ? `<div class="sharesheet dsheet" data-act="daresheet" hidden><div class="sscard">
   <button class="lbx" type="button" data-act="daresheet" aria-label="${t('close')}">&times;</button>
   <b class="sst">${t('shareDareBtn')}</b>
@@ -611,19 +618,20 @@ export const ui = {
     const short = !info.canSeat && info.store ? `<button class="link getc" data-act="shop">${t('seatShort', { n: info.seatCost, h: info.coins })} · <b>${t('getCoins')}</b></button>` : '';
     const ad = info.ad ? opt('adheart', 'green', adSvg, t('adSeatShort'), t('watchAd')) : '';
     const tag = info.stuckAt ? `<div class="stucktag" style="left:${info.stuckAt.x}px;top:${info.stuckAt.y}px">${t('stuckWhy')}</div>` : '';
-    const more = info.practice ? [] : [scoop, seat, ad].filter(Boolean);
-    const offer = info.offer ? `<button class="offercard slimoffer" data-act="starter"><i class="ribbon">${t('bestValue')}</i><span class="oc-t"><b>${t('starterBundle')}</b><small>${t('starterLine', { c: info.offer.coins.toLocaleString(lang()), s: info.offer.scoop })}</small></span><span class="oc-p">${info.offer.price}</span></button>` : '';
     const takeBack = back && !info.practice ? `<button class="btn green sm tb" data-act="takeback">${img('v2/ui_undo.webp', 'mini')}<b>${info.backLabel || t('takeBack')}</b><small>${t('free')}</small></button>` : '';
+    // R19: ONE primary action (Take back while it is free, else Retry); Retry moves under "More help" with the paid
+    // options. The Starter Bundle and any cash item never show here (info.offer is no longer read).
+    const retryOpt = takeBack ? opt('retry', 'mint', '<i class="oi rtry">&#8635;</i>', t('retry'), '') : '';
+    const more = info.practice ? [] : [retryOpt, scoop, seat, ad].filter(Boolean);
     root.insertAdjacentHTML('beforeend', `
 <div class="backdrop offerb" id="modal">${tag}<div class="card cream offer slim r7fail">
   <h2 class="title navy">${t('offerTitle')}</h2>
   <div class="why">${info.why || t('offerSub')}</div>
   ${info.lifeLost ? `<div class="lifeline">&#9829; ${t('lifeLost')}</div>` : ''}
   ${info.tip ? `<div class="tip">${info.tip}</div>` : ''}
-  <div class="row frow">${takeBack}<button class="btn ${takeBack ? 'teal' : ''} sm" data-act="retry">${t('retry')}</button><button class="round" data-act="home" aria-label="${t('home')}"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></button></div>
-  ${more.length ? `<button class="morechip" data-act="morehelp"><b>${t('moreHelp')}</b><i>&#9662;</i></button><div class="opts morebox n${more.length}">${more.join('')}</div>` : ''}
+  <div class="row frow">${takeBack || `<button class="btn sm" data-act="retry">${t('retry')}</button>`}<button class="round" data-act="home" aria-label="${t('home')}"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></button></div>
+  ${more.length || (short && !info.practice) ? `<button class="morechip" data-act="morehelp"><b>${t('moreHelp')}</b><i>&#9662;</i></button>${more.length ? `<div class="opts morebox n${more.length}">${more.join('')}</div>` : ''}` : ''}
   ${info.practice ? '' : short}
-  ${offer}
 </div></div>`);
   },
 
@@ -759,7 +767,7 @@ export const ui = {
     }).reverse().join('');
     const railHtml = `<div class="frail"><button class="fl hs ${house ? 'on' : ''}" data-act="${area ? 'cafeview' : 'cafearea'}" data-d="${area ? 0 : -1}" data-view="${house ? 'room' : 'house'}" aria-label="${t(house ? 'roomView' : 'houseView')}">${r7('icon_home')}</button>${rail}</div>`;
     const spk = L && L.spot && L.spot.k === 'claim' ? L.spot.what : '';
-    const sptag = (k) => (spk === k ? `<em class="sptag">${t('spotClaim')}</em>` : '');
+    const sptag = (k) => (spk === k ? `<em class="sptag">${r7('chest_wood')}${t('spotClaim')}</em>` : '');
     const jarOnCounter = !house && area && area.id === 'counter' && isBuilt('counter_counter');
     const rrail = `<div class="rrail"><button class="rr ${spk === 'quests' ? 'spot' : ''}" data-act="quests" aria-label="${t('tasks')}">${r7('icon_calendar')}${dot(info.dots && info.dots.quests)}<span>${t('tasks')}</span>${sptag('quests')}</button>${L ? liveRail({ ...L, jar: jarOnCounter || !(L.jar.coins > 0 || L.spot && L.spot.k === 'jar') ? null : L.jar, jarSpot: L.spot && L.spot.k === 'jar', spot: spk, sptag }) : `<button class="rr" data-act="daily" aria-label="${t('daily')}">${r7('hud_medal')}<span>${t('daily')}</span></button>`}</div>`;
 

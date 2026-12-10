@@ -689,12 +689,13 @@ try {
       await winCard(); await qa('slow(1)'); await sleep(500);
       const w = await ev(`(() => { const c = document.querySelector('#modal .card.win'); const out = (s) => [...document.querySelectorAll('#modal .card.win ' + s)].filter((e) => !e.closest('.dsheet')).length;
         const R = (e) => e && e.getBoundingClientRect(); const ov = (a, b) => !!a && !!b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
-        const chip = document.querySelector('#modal .stars .iqchip'), stars = [...document.querySelectorAll('#modal .stars .star')];
+        const chip = document.querySelector('#modal .iqchip'), stars = [...document.querySelectorAll('#modal .stars .star')];
         return { big: !!c && !c.classList.contains('compact'), dare: out('[data-act=daresheet]'), others: out('[data-act=share], [data-act=sharecard], [data-act=shareclip]'), hidden: !!document.querySelector('#modal .dsheet[hidden]'),
           chip: !!chip, clash: stars.some((s) => ov(R(s), R(chip))) }; })()`);
       must(w.big, 'a hard standout win uses the big card');
       must(w.dare === 1 && w.others === 0 && w.hidden, 'one Dare a friend button; link, replay and QR card wait in its sheet: ' + JSON.stringify(w));
       must(!w.clash, 'no star over the gold-time pill' + (w.chip ? '' : ' (no pill this run)'));
+      must(await ev('document.querySelectorAll("#modal .stars .star").length === 3 && !document.querySelector("#modal .stars .iqchip")'), 'R19: three fixed star slots, the pill is not inside the row');
       const nx = await nextInfo();
       must(nx && nx.h >= 54 && nx.h > nx.side, 'Next stays the one big action: ' + JSON.stringify(nx));
       must(await inView('#modal [data-act=next]') && await inView('#modal .card.win [data-act=daresheet]'), 'Next and Dare a friend fit');
@@ -726,7 +727,7 @@ try {
       must((await qa('state()')).mode === 'play', 'one tap: the dared board');
       await qa('slow(5)'); await qa('winNow()');
       await winCard(); await qa('slow(1)'); await sleep(500);
-      must(/Ana x3/.test(await ev('document.querySelector("#modal .dres .dvs")?.textContent || ""')), 'the round history sits on the result');
+      must(await ev('document.querySelectorAll("#modal .dres").length === 1 && !document.querySelector("#modal .dres .dvs")'), 'R19: the result is ONE line (no chip row)');
       must(await inView('#darename') && await inView('#modal .card.win [data-act=share], #modal .card.win [data-act=retry]'), 'the name field sits beside Dare back');
       await ev('(() => { const i = document.getElementById("darename"); i.value = "Ece"; i.dispatchEvent(new Event("change")); })()');
       must(JSON.parse(await ev('localStorage.getItem("lco_save")')).meta.nick === 'Ece', 'the name is kept for the reply');
@@ -786,6 +787,95 @@ try {
     await shot('r17-money-shop-nostore');
     await ev('document.querySelector("#sheet [data-act=stab4][data-tab=style]").click()'); await sleep(400);
     for (const k of ['skin', 'room']) { await ev(`document.querySelector("#sheet [data-act=shopcat][data-k=${k}]").click()`); await sleep(250); must(await ev('!document.querySelector("#sheet .s4soon, #sheet .cash")'), `no premium cosmetics (${k})`); }
+    await qa('noStore(false)');
+  });
+
+  // ---- R19 ui lane: win card at 320x568 (EN + TR), the fail modal, a dare loss, the map, Settings TR big, the shop ----
+  for (const lg of ['en', 'tr']) {
+    await step('r19-ui-win-' + lg, async () => {
+      await size(320, 568);
+      try {
+        await put(6, { lg }); await boot(); await qa('level(6)'); await sleep(600); await qa('slow(5)'); await qa('winNow()');
+        await winCard(); await qa('slow(1)');
+        const w = await ev(`(() => ({ stars: document.querySelectorAll('#modal .stars .star').length, off: document.querySelectorAll('#modal .stars .star.off').length, chipIn: !!document.querySelector('#modal .stars .iqchip'),
+          bars: document.querySelectorAll('#modal .cafebar').length, nres: document.querySelectorAll('#modal .nres').length }))()`);
+        must(w.stars === 3 && w.off >= 1 && !w.chipIn, 'three star slots, empty ones visible: ' + JSON.stringify(w));
+        must(w.bars <= 1 && w.nres === 0, 'one progress line: ' + JSON.stringify(w));
+        // while the coins fly: the HUD number is always whole digits, and no visible coin sits over the card's text
+        let bad = '';
+        for (let i = 0; i < 28 && !bad; i++) {
+          bad = await ev(`(() => { const c = document.getElementById('coins'); if (c && !/^\\d+$/.test(c.textContent)) return 'hud ' + c.textContent;
+            const R = (e) => e.getBoundingClientRect(); const txt = [...document.querySelectorAll('#modal .card.win .title, #modal .card.win .cbtxt, #modal .card.win .paybd')].map(R);
+            for (const f of document.querySelectorAll('.flycoin:not(.flystar)')) { if (+getComputedStyle(f).opacity < 0.2) continue; const a = R(f); if (txt.some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)) return 'coin over text'; }
+            return ''; })()`);
+          await sleep(100);
+        }
+        must(!bad, 'coin fly: ' + bad);
+        must(await inView('#modal [data-act=next]') && await inView('#modal .card.win .stars'), 'Next and the stars fit 320x568');
+        await shot('r19-ui-win-' + lg);
+      } finally { await size(375, 667); }
+    });
+  }
+  await step('r19-ui-fail', async () => {
+    await put(14); await boot(); await qa('level(14)'); await sleep(900); await closeCards();
+    await qa('failNow()'); await waitFor('window.__qa.state().screen === "fail"', 20000); await sleep(600);
+    const f = await ev(`(() => { const R = (e) => e && e.getBoundingClientRect(); const tag = R(document.querySelector('#modal .stucktag'));
+      return { primary: document.querySelectorAll('#modal .frow .btn').length, bundle: !!document.querySelector('#modal [data-act=starter], #modal .offercard'), more: !!document.querySelector('#modal [data-act=morehelp]'),
+        moreShown: !!document.querySelector('#modal .morebox') && getComputedStyle(document.querySelector('#modal .morebox')).display !== 'none', tagTop: tag ? Math.round(tag.top) : null }; })()`);
+    must(f.primary === 1 && !f.bundle && f.more && !f.moreShown, 'fail: one primary action, no bundle, the rest under More help: ' + JSON.stringify(f));
+    const lay = await qa('layout()');
+    must(f.tagTop == null || f.tagTop >= lay.beltY, `the No seat left! tag is under the belt (${f.tagTop} vs ${Math.round(lay.beltY)})`);
+    await shot('r19-ui-fail');
+    await ev('document.querySelector("#modal [data-act=morehelp]").click()'); await sleep(300);
+    await shot('r19-ui-fail-more');
+  });
+  for (const lg of ['en', 'tr']) {
+    await step('r19-ui-dare-loss-' + lg, async () => {
+      const code = await qa(`dareCode({ n: 13, b: 5, k: 'l', m: 'chain', g: 12, nm: 'Deniz', i: 'dz0002', r: 'an0002', pg: 3 })`);
+      await ev(`window.__qa?.drop?.(); localStorage.clear(); localStorage.setItem("lco_save", JSON.stringify({ v: 9, level: 1, ${cfg(lg)} }))`);
+      await boot('?c=' + code);
+      await waitFor('!!document.querySelector("#modal .card.dare")', 8000); await sleep(400);
+      await ev('document.querySelector("#modal [data-act=dareplay]").click()'); await sleep(900);
+      await qa('slow(5)'); await qa('winNow()');
+      await winCard(); await qa('slow(1)'); await sleep(400);
+      const d = await ev(`(() => ({ title: document.querySelector('#modal .card.win .title').textContent, line: document.querySelector('#modal .dres')?.textContent || '',
+        retryFirst: !!(document.querySelector('#modal [data-act=retry]')?.compareDocumentPosition(document.querySelector('#modal [data-act=next]') || document.body) & 4) }))()`);
+      must(d.title === (lg === 'en' ? 'So close!' : 'Az kaldı!'), 'a loss never cheers: ' + d.title);
+      must(/(You|Sen) \S+ vs Deniz \S+/.test(d.line), 'one line "You x vs Deniz x": ' + d.line);
+      must(d.retryFirst, 'Retry leads the loss result');
+      must(await inView('#modal .card.win [data-act=retry]') && await inView('#modal .card.win [data-act=next]'), 'Retry and Continue fit');
+      await shot('r19-ui-dare-loss-' + lg);
+    });
+  }
+  await step('r19-ui-map', async () => {
+    await put(37, { extra: `boss: { last: 36, q: [] }, bask: { s: [{ r: 'rare', end: 0 }], k: 0, g: 5, w: 1 }, lives: { n: 0, t: ${Date.now()} }` }); await boot(); await home();
+    const m = await ev(`(() => { const vis = (e) => getComputedStyle(e).display !== 'none'; const slots = [...document.querySelectorAll('#cafe .bkslot')];
+      const t = document.getElementById('lives-t'); const tag = document.querySelector('#cafe .sptag');
+      return { empty: slots.filter((e) => e.classList.contains('empty') && vis(e)).length, filled: slots.filter((e) => !e.classList.contains('empty') && vis(e)).length, livesPx: t ? parseFloat(getComputedStyle(t).fontSize) : 99, tagImg: tag ? !!tag.querySelector('img') : true }; })()`);
+    must(m.empty === 0, 'no empty basket pills on the map: ' + JSON.stringify(m));
+    must(m.livesPx >= 12 && m.tagImg, 'lives timer >= 12 px, the Claim pill has its chest icon: ' + JSON.stringify(m));
+    must(await uncovered('#cafe .hmn.cur b') && await inView('#cafe .hmn.cur'), 'the current node is visible above the strips');
+    await shot('r19-ui-map');
+  });
+  await step('r19-ui-settings-tr-big', async () => {
+    await put(30, { lg: 'tr', extra: `settings: { lang: 'tr', sound: false, music: false, haptics: false, big: true }` }); await boot(); await home();
+    await qa('screen("settings")'); await sleep(500);
+    const s = await ev(`(() => { const bad = []; const rows = {};
+      for (const tg of document.querySelectorAll('#modal .setgrid .toggle')) { const b = tg.querySelector('b'), k = tg.querySelector('i'); const rb = b.getBoundingClientRect(), rk = k.getBoundingClientRect();
+        if (b.scrollWidth > b.clientWidth + 1 || (rb.left < rk.right - 1 && rk.left < rb.right - 1)) bad.push('clip ' + b.textContent);
+        const y = tg.closest('.setrow').offsetTop; (rows[y] = rows[y] || []).push(Math.round(tg.getBoundingClientRect().top)); }
+      for (const y of Object.keys(rows)) if (Math.max(...rows[y]) - Math.min(...rows[y]) > 1) bad.push('misaligned row ' + y + ' ' + rows[y]);
+      if (document.querySelector('#modal .pfgpu')) bad.push('GPU switch shown');
+      return bad; })()`);
+    must(!s.length, 'TR toggles: word clear of the knob, rows aligned: ' + JSON.stringify(s));
+    await shot('r19-ui-settings-tr-big');
+  });
+  await step('r19-ui-shop-unaffordable', async () => {
+    await put(30, { extra: 'coins: 5, cafe: { stars: 2, built: { counter_counter: 1, counter_pastry: 1, counter_lamps: 1, counter_chalkboard: 1 } }' }); await boot();
+    await qa('noStore(true)'); await qa('screen("shop")'); await sleep(500);
+    must(await ev('!document.querySelector("#sheet .s4soon, #sheet [data-tab=coins], #sheet .cash, #sheet .s4starter")'), 'no store: no cash, no Premium, no Coins tab');
+    must(await ev('[...document.querySelectorAll("#sheet .s4buy.dim .s4need")].some((e) => /\\d/.test(e.textContent) && /more|daha/.test(e.textContent))'), 'an unaffordable price says how many coins are missing');
+    await shot('r19-ui-shop-unaffordable');
     await qa('noStore(false)');
   });
 

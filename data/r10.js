@@ -22,7 +22,7 @@ export const WEEKS = [
   { ev: { en: 'Sunny Window Week', tr: 'Güneşli Pencere Haftası' }, card: { en: 'Luna at the Window', tr: 'Luna Pencerede' }, bg: room('window'), fg: 'res7_luna_idle' },
   { ev: { en: 'Nap Week', tr: 'Şekerleme Haftası' }, card: { en: "Noodle's Long Nap", tr: 'Noodle Uzun Uykuda' }, bg: room('cushion'), fg: 'res7_noodle_idle' },
   { ev: { en: 'Bakery Bread Week', tr: 'Fırın Ekmek Haftası' }, card: { en: "Crumb's Fresh Loaves", tr: 'Crumb Taze Ekmekte' }, bg: st, mid: 'street_bakery', fg: 'keeper_bakery' },
-  { ev: { en: 'Library Reading Week', tr: 'Kütüphane Okuma Haftası' }, card: { en: "Page's Reading Hour", tr: 'Page Okuma Saatinde' }, bg: st, mid: 'street_library', fg: 'keeper_library' },
+  { ev: { en: 'Library Reading Week', tr: 'Kütüphane Okuma Haftası' }, card: { en: "Page's Reading Hour", tr: 'Page’in Okuma Saati' }, bg: st, mid: 'street_library', fg: 'keeper_library' },
   { ev: { en: 'Flower Market Week', tr: 'Çiçek Pazarı Haftası' }, card: { en: "Petal's Tulips", tr: 'Petal Lalelerle' }, bg: st, mid: 'street_florist', fg: 'keeper_florist' },
   { ev: { en: 'Tea Time Week', tr: 'Çay Saati Haftası' }, card: { en: "Earl's Tea Party", tr: 'Earl Çay Partisinde' }, bg: st, mid: 'street_tea', fg: 'keeper_tea' },
   { ev: { en: 'Lantern Week', tr: 'Fener Haftası' }, card: { en: "Maple's Lantern", tr: 'Maple Fenerle' }, bg: room('window'), fg: 'vis7_maple' },

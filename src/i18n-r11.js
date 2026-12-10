@@ -43,7 +43,7 @@ addStrings({
     curIdea_warm: 'Turuncuları kurtar: minderler kendi boşalır.',
     curTry_warm: 'Sadece bir turuncunun üstündeki kedileri park et.',
     pairSeats: '2 minder',
-    pairWait: '{c} {k} taşıyıcı sonra gelir', pairWait1: '{c} 1 taşıyıcı sonra gelir',
+    pairWait: '{c}: {k} taşıyıcı sonra', pairWait1: '{c}: sıradaki taşıyıcı',
     curTry_now: 'Minderler dolu mu? Öndeki taşıyıcının renginde en üstteki kedi hemen biner.',
     curPairPark: 'Bu ikili, yeşil sırası gelene kadar 2 minder kaptı!',
     curFull: 'Bütün minderler dolu! Öndeki taşıyıcının alacağı bir kedi gönder.',

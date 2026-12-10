@@ -46,7 +46,9 @@ const V = { tab: 'offers', cat: 'hat', sel: {} };
 let timer = 0;
 
 const chip = (k, n) => `<span class="s4chip">${k === 'coins' ? coin() : r7(ICON[k])}<b>${k === 'coins' ? num(n) : '×' + n}</b></span>`;
-const coinBtn = (price, act, data = '', dim = false) => `<button class="btn green s4buy ${dim ? 'dim' : ''}" data-act="${act}" ${data}>${coin()}<b>${num(price)}</b></button>`;
+// R19: a price the purse cannot cover says how many coins are missing ("40 more"), not just grey
+const need = (price) => `<small class="s4need">${t('shMore', { n: num(price - save.data.coins) })}</small>`;
+const coinBtn = (price, act, data = '', dim = false) => `<button class="btn green s4buy ${dim ? 'dim' : ''}" data-act="${act}" ${data}>${coin()}<b>${num(price)}</b>${dim ? need(price) : ''}</button>`;
 // a real-money price: bought through kit/iap.js where a store backend exists, else "Coming soon"
 const cashBtn = (id) => (iap.available()
   ? `<button class="btn green s4buy cash" data-act="buy" data-id="${id}"><b>${iap.PRODUCTS[id].price}</b></button>`
@@ -117,7 +119,7 @@ ${noads}${iap.available() ? `<button class="link" data-act="restore">${t('restor
 function boostersPage() {
   const d = save.data;
   const row = (k) => `<div class="s4boost">${r7(ICON[k], 's4bi')}<div class="s4dt"><b class="s4h">${t(NAME[k])}</b><small>${t(DESC[k])}</small><small class="s4have">${t('shHave', { n: S.have(d, k) })}</small></div>
-<div class="s4packs">${S.PACKS.map((p, i) => { const c = S.packPrice(k, p); return `<button class="s4pk ${d.coins < c ? 'dim' : ''}" data-act="shoppack" data-k="${k}" data-i="${i}"><span class="s4n">×${p.n}</span><span class="s4c">${coin()}${num(c)}</span>${i ? `<i class="s4pct">${t('shOff', { n: p.off })}</i>` : ''}</button>`; }).join('')}</div></div>`;
+<div class="s4packs">${S.PACKS.map((p, i) => { const c = S.packPrice(k, p); return `<button class="s4pk ${d.coins < c ? 'dim' : ''}" data-act="shoppack" data-k="${k}" data-i="${i}"><span class="s4n">×${p.n}</span><span class="s4c">${d.coins < c ? t('shMore', { n: num(c - d.coins) }) : coin() + num(c)}</span>${i ? `<i class="s4pct">${t('shOff', { n: p.off })}</i>` : ''}</button>`; }).join('')}</div></div>`;
   return S.BOOSTERS.map(row).join('');
 }
 
@@ -150,7 +152,7 @@ function stylePage() {
   const act = on ? `<button class="btn teal s4act" disabled>${t('shInUse')}</button>`
     : own ? `<button class="btn green s4act" data-act="shopcos" data-id="${sel}">${t('shUse')}</button>`
       : it.iap ? cashBtn(it.iap)
-      : `<button class="btn green s4act ${d.coins < it.cost ? 'dim' : ''}" data-act="shopcos" data-id="${sel}">${coin()}<b>${num(it.cost)}</b></button>`;
+      : `<button class="btn green s4act ${d.coins < it.cost ? 'dim' : ''}" data-act="shopcos" data-id="${sel}">${coin()}<b>${num(it.cost)}</b>${d.coins < it.cost ? need(it.cost) : ''}</button>`;
   return `<div class="s4stage"><canvas class="s4scene" data-scene="1"></canvas><i class="s4pv">${t('shPreview')}</i><b class="s4sname">${it.name[lang()] || it.name.en}</b></div>
 <div class="s4cats">${cats}</div>
 <div class="s4grid k-${V.cat}">${items.map(tile).join('')}</div>
