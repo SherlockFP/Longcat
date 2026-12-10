@@ -3,21 +3,48 @@
 // worn by three bosses with its own tint (CSS filter) and a little accessory drawn on top.
 // (which levels: src/core/generate.js isBossLevel)
 
-// art: the portrait; tint: a CSS filter over it; acc: the accessory badge (src/ui/boss.js ACC); hue: the HP bar colour
+// rule: the signature rule kind (RULES below; src/game/boss.js ruleOf checks the board really has it); art: the portrait; tint: a CSS filter over it; acc: the accessory badge (src/ui/boss.js ACC); hue: the HP bar colour
 export const BOSSES = [
-  { id: 'duke', art: 'duke', tint: '', acc: '', hue: '#d9443a', name: { en: 'Duke Fluffington', tr: 'Dük Pofuduk' } },
-  { id: 'pirate', art: 'pirate', tint: '', acc: '', hue: '#d9443a', name: { en: 'Captain Whiskerbeard', tr: 'Kaptan Bıyıksakal' } },
-  { id: 'chef', art: 'chef', tint: '', acc: '', hue: '#d9443a', name: { en: 'Chef Purrcini', tr: 'Şef Mırçini' } },
-  { id: 'wizard', art: 'wizard', tint: '', acc: '', hue: '#d9443a', name: { en: 'Merlin Meowmore', tr: 'Büyücü Miyavmor' } },
-  { id: 'baroness', art: 'duke', tint: 'hue-rotate(300deg) saturate(1.2)', acc: 'bow', hue: '#c2408f', name: { en: 'Baroness Biscuit', tr: 'Barones Bisküvi' } },
-  { id: 'admiral', art: 'pirate', tint: 'hue-rotate(190deg) saturate(.9)', acc: 'star', hue: '#3b78c4', name: { en: 'Admiral Sardine', tr: 'Amiral Sardalya' } },
-  { id: 'meringue', art: 'chef', tint: 'hue-rotate(320deg) saturate(1.3)', acc: 'bow', hue: '#d65a9a', name: { en: 'Madame Meringue', tr: 'Madam Beze' } },
-  { id: 'nightpaw', art: 'wizard', tint: 'hue-rotate(200deg) brightness(.9)', acc: 'moon', hue: '#5a55c8', name: { en: 'Professor Nightpaw', tr: 'Profesör Gecepati' } },
-  { id: 'chonk', art: 'duke', tint: 'hue-rotate(80deg) saturate(1.1)', acc: 'crown', hue: '#3f9a52', name: { en: 'Lord Chonkington', tr: 'Lord Tombulyan' } },
-  { id: 'salty', art: 'pirate', tint: 'hue-rotate(120deg) saturate(.85)', acc: 'crown', hue: '#2f9a8c', name: { en: 'Salty Sal', tr: 'Tuzlu Sal' } },
-  { id: 'crumbs', art: 'chef', tint: 'sepia(.5) hue-rotate(-10deg) saturate(1.4)', acc: 'star', hue: '#c9822c', name: { en: 'Sir Crumbsworth', tr: 'Sör Kırıntı' } },
-  { id: 'moonbeam', art: 'wizard', tint: 'hue-rotate(60deg) saturate(1.2)', acc: 'crown', hue: '#b0912a', name: { en: 'Empress Moonbeam', tr: 'İmparatoriçe Ayışığı' } },
+  { id: 'duke', art: 'duke', rule: 'court', tint: '', acc: '', hue: '#d9443a', name: { en: 'Duke Fluffington', tr: 'Dük Pofuduk' } },
+  { id: 'pirate', art: 'pirate', rule: 'deck', tint: '', acc: '', hue: '#d9443a', name: { en: 'Captain Whiskerbeard', tr: 'Kaptan Bıyıksakal' } },
+  { id: 'chef', art: 'chef', rule: 'parade', tint: '', acc: '', hue: '#d9443a', name: { en: 'Chef Purrcini', tr: 'Şef Mırçini' } },
+  { id: 'wizard', art: 'wizard', rule: 'dog', tint: '', acc: '', hue: '#d9443a', name: { en: 'Merlin Meowmore', tr: 'Büyücü Miyavmor' } },
+  { id: 'baroness', art: 'duke', rule: 'swivel', tint: 'hue-rotate(300deg) saturate(1.2)', acc: 'bow', hue: '#c2408f', name: { en: 'Baroness Biscuit', tr: 'Barones Bisküvi' } },
+  { id: 'admiral', art: 'pirate', rule: 'spring', tint: 'hue-rotate(190deg) saturate(.9)', acc: 'star', hue: '#3b78c4', name: { en: 'Admiral Sardine', tr: 'Amiral Sardalya' } },
+  { id: 'meringue', art: 'chef', rule: 'frozen', tint: 'hue-rotate(320deg) saturate(1.3)', acc: 'bow', hue: '#d65a9a', name: { en: 'Madame Meringue', tr: 'Madam Beze' } },
+  { id: 'nightpaw', art: 'wizard', rule: 'mystery', tint: 'hue-rotate(200deg) brightness(.9)', acc: 'moon', hue: '#5a55c8', name: { en: 'Professor Nightpaw', tr: 'Profesör Gecepati' } },
+  { id: 'chonk', art: 'duke', rule: 'yarn', tint: 'hue-rotate(80deg) saturate(1.1)', acc: 'crown', hue: '#3f9a52', name: { en: 'Lord Chonkington', tr: 'Lord Tombulyan' } },
+  { id: 'salty', art: 'pirate', rule: 'lock', tint: 'hue-rotate(120deg) saturate(.85)', acc: 'crown', hue: '#2f9a8c', name: { en: 'Salty Sal', tr: 'Tuzlu Sal' } },
+  { id: 'crumbs', art: 'chef', rule: 'gate', tint: 'sepia(.5) hue-rotate(-10deg) saturate(1.4)', acc: 'star', hue: '#c9822c', name: { en: 'Sir Crumbsworth', tr: 'Sör Kırıntı' } },
+  { id: 'moonbeam', art: 'wizard', rule: 'twin', tint: 'hue-rotate(60deg) saturate(1.2)', acc: 'crown', hue: '#b0912a', name: { en: 'Empress Moonbeam', tr: 'İmparatoriçe Ayışığı' } },
 ];
+// R23: a boss's identity. Each signature rule is a NAME + one telegraph line that must match what the board really holds
+// (src/game/boss.js ruleOf: the boss's own rule when its board has the thing, else the board's strongest real feature).
+// It is presentational only: no rule here changes a board, the solver or a score. {b} = bench seats, {n} = mom + kitten pairs.
+export const RULES = {
+  court: { name: { en: 'Five Royal Cushions', tr: 'Beş Kraliyet Minderi' }, line: { en: 'Only {b} cushions at court. A mom + kitten takes 2!', tr: 'Sarayda sadece {b} minder var. Anne + yavru 2 tutar!' } },
+  deck: { name: { en: 'Tight Deck', tr: 'Dar Güverte' }, line: { en: 'Just {b} cushions on deck. Park with care!', tr: 'Güvertede sadece {b} minder var. Dikkatli park et!' } },
+  parade: { name: { en: 'Kitten Parade', tr: 'Yavru Geçidi' }, line: { en: '{n} moms lead their kittens out. A parked pair takes 2 seats.', tr: '{n} anne yavrusunu önüne katıp çıkar. Park eden çift 2 yer tutar.' } },
+  dog: { name: { en: 'Sleeping Spell', tr: 'Uyku Büyüsü' }, line: { en: 'A dog dozes on the board. It wakes after 3 nearby cats leave.', tr: 'Tahtada bir köpek uyuyor. Yanındaki 3 kedi gidince uyanır.' } },
+  swivel: { name: { en: 'Twirling Bed', tr: 'Dönen Yatak' }, line: { en: 'Each cat that leaves beside the swivel bed turns it and opens a new way.', tr: 'Dönen yatağın yanından her kedi gidince yatak döner, yeni yol açılır.' } },
+  spring: { name: { en: 'Spring Hops', tr: 'Yay Zıplaması' }, line: { en: 'Spring cats hop over ONE blocker. Two in a row still stop them.', tr: 'Yaylı kediler TEK engelin üstünden atlar. Arka arkaya iki engel durdurur.' } },
+  frozen: { name: { en: 'Deep Frost', tr: 'Derin Kırağı' }, line: { en: 'Frozen cats thaw after 2 neighbours leave.', tr: 'Donmuş kediler, 2 komşu gidince çözülür.' } },
+  mystery: { name: { en: 'Secret Colours', tr: 'Gizli Renkler' }, line: { en: 'A mystery cat shows its colour once a neighbour leaves.', tr: 'Gizemli kedi, komşusu gidince rengini gösterir.' } },
+  yarn: { name: { en: 'Yarn Storm', tr: 'Yumak Fırtınası' }, line: { en: 'Yarn rolls away when a cat races past it.', tr: 'Yanından kedi geçince yumak yuvarlanıp gider.' } },
+  lock: { name: { en: 'Locked Vault', tr: 'Kilitli Kasa' }, line: { en: 'Padlocked cats wait for the gold-key cat to leave.', tr: 'Asma kilitli kediler, altın anahtarlı kedi gidene kadar bekler.' } },
+  gate: { name: { en: 'Colour Gate', tr: 'Renkli Kapı' }, line: { en: 'A gate stays shut until a carrier of its colour drives off.', tr: 'Kapı, kendi renginde bir taşıyıcı gidene kadar kapalı kalır.' } },
+  twin: { name: { en: 'Twin Dance', tr: 'İkizlerin Dansı' }, line: { en: 'Twins run together. Both ways out must be clear.', tr: 'İkizler birlikte koşar. İki yol da açık olmalı.' } },
+};
+// when a boss's own rule is not on its board (a later lap), the board's strongest real feature is named instead
+export const RULE_ORDER = ['dog', 'yarn', 'gate', 'twin', 'lock', 'frozen', 'mystery', 'swivel', 'spring', 'parade', 'deck'];
+// the boss portrait's own lines, by painted art (tinted bosses share their art's voice): a chain of 2+, a blocked tap
+// (every 3rd), and once per level when the bench is down to its last seat
+export const REACT = {
+  duke: { chain: { en: 'Preposterous! A chain!', tr: 'Saçmalık! Bir zincir!' }, bonk: { en: 'Hah! Blocked, darling.', tr: 'Hah! Tıkandın, canım.' }, gloat: { en: 'One seat left? Splendid!', tr: 'Tek yer mi kaldı? Harika!' } },
+  pirate: { chain: { en: 'Arr! Ye hop like a flea!', tr: 'Arr! Pire gibi zıplıyorsun!' }, bonk: { en: 'Bonk! Right into me barrel!', tr: 'Bonk! Tam fıçıma!' }, gloat: { en: 'Walk the plank, ye be full!', tr: 'Tahtada yürü, yerin doldu!' } },
+  chef: { chain: { en: 'Mamma mia, a combo!', tr: 'Mamma mia, kombo!' }, bonk: { en: 'Bonk! Overcooked!', tr: 'Bonk! Fazla pişti!' }, gloat: { en: 'The kitchen is nearly full!', tr: 'Mutfak neredeyse dolu!' } },
+  wizard: { chain: { en: 'My spell! You stole it!', tr: 'Benim büyüm! Çaldın!' }, bonk: { en: 'Abra-ka-BONK!', tr: 'Abra-ka-BONK!' }, gloat: { en: 'One seat left... doom!', tr: 'Tek yer kaldı... kıyamet!' } },
+};
 // R13: the first session ends on a mini boss (L10, src/game/boss.js MINI): a little chef with his own lines
 // (R14: its own kitten portrait boss_muffin; L20's Duke follows right after, the big chef boss is L60)
 export const MINI_BOSS = { id: 'muffin', art: 'muffin', hue: '#e8590c', name: { en: 'Little Chef Muffin', tr: 'Minik Şef Muffin' },

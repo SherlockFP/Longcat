@@ -1186,6 +1186,30 @@ try {
     }
   });
 
+  // ---- R23 boss identities (QA_ONLY=r23): the signature rule on the intro card + nameplate chip, the defeat gag ----
+  for (const [n, kind] of [[20, 'court'], [60, 'parade']]) {
+    await step('r23-boss-intro-L' + n, async () => {
+      await put(n, { extra: `boss: { last: ${n - 1}, q: [] }` }); await boot(); await qa(`level(${n})`);
+      await waitFor('!!document.getElementById("bossintro")', 8000); await sleep(800);
+      const r = await ev('window.__boss.rule()');
+      must(r && r.k === kind, `L${n} boss rule ${kind}: ` + JSON.stringify(r));
+      must(await ev(`document.querySelector("#bossintro .birule")?.textContent.includes(${JSON.stringify(r.name)})`), 'the intro card names the rule');
+      must(await ev(`document.querySelector("#bossbar .bsrule")?.textContent === ${JSON.stringify(r.name)}`) && await inView('#bossbar .bsrule'), 'the nameplate rule chip is on screen');
+      await shot('r23-boss-intro-L' + n);
+    });
+  }
+  await step('r23-boss-defeat', async () => {
+    await put(60, { extra: 'boss: { last: 59, q: [] }' }); await boot(); await qa('level(60)');
+    await waitFor('!!document.getElementById("bossintro")', 8000); await sleep(500);
+    await qa('slow(5)'); await qa('winNow()');
+    await waitFor('!!document.getElementById("bossdefeat")', 20000); await qa('slow(1)'); await sleep(500);
+    must(await ev('!!document.querySelector("#bossdefeat .bdprop")'), 'the chef defeat gag prop is on the card');
+    await shot('r23-boss-defeat');
+    await ev('document.getElementById("bossdefeat")?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))'); // a tap skips it
+    await waitFor('!document.getElementById("bossdefeat")', 3000);
+    await winCard();
+  });
+
   const secs = ((Date.now() - T0) / 1000).toFixed(1);
   console.log(`\nqa-fast: ${secs}s, ${fails.length} failure(s), ${errs.length} console error(s)`);
   for (const f of fails) console.log('  FAIL ' + f);

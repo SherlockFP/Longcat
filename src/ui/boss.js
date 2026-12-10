@@ -22,6 +22,7 @@ import { drawHat, drawCarrierSkin, drawSkinCat } from '../game/shop-look.js';
 import { LOOKS } from '../../data/shop.js';
 import { IMG } from '../game/assets.js';
 import { bonusOf } from '../game/orders.js';
+import * as N from './notice.js'; // R20 director: a boss line is priority 'boss'
 import * as bask from './basket.js'; // R13 timed baskets + start gifts: open with this chest opening
 import './boss.css';
 
@@ -84,7 +85,9 @@ export function init(game, c) {
   bask.init(c);
   const on = game.on;
   const wrap = (k, fn) => { const prev = on[k]; on[k] = (...a) => { const r = prev ? prev(...a) : undefined; fn(...a); return r; }; };
-  wrap('land', (e) => { if (e && e.kind === 'carrier') hit(); });
+  wrap('land', (e) => { if (e && e.kind === 'carrier') hit(); else if (e && e.kind === 'bench') gloat(); });
+  wrap('chain', (e) => { if (e && e.n >= 2) react('chain'); });
+  wrap('bonk', () => { if (cur && onPlay() && ++cur.bonks % 3 === 0) react('bonk'); });
   wrap('free', () => dismissIntro());
   wrap('layout', () => place());
   const win0 = on.win;
@@ -117,6 +120,7 @@ export function init(game, c) {
       cur: () => cur && { n: cur.n, total: cur.total, shown: cur.shown, name: bossName(cur.b) },
       st: () => JSON.parse(JSON.stringify(B.state(save.data))),
       open: () => openQueue(),
+      rule: () => cur && { k: cur.rule.k, name: loc(cur.rule.name), line: loc(cur.rule.line) },
       chestOn: () => chestOn,
       give: (t = 'wood', n = 5, i = 0) => { B.state(save.data).q.push({ t, n, i }); save.commit(); },
       cer: () => !!cer,
@@ -131,10 +135,10 @@ export function levelStart(n, special, board) {
   document.body.classList.toggle('bosslv', !!b);
   if (!b) { cur = null; bar.hidden = true; frame.hidden = true; return; }
   const total = (board.carriers || []).reduce((a, c) => a + (c.cap || 3), 0) || board.cats.length;
-  cur = { n, b, board, total, shown: 0, hurt: 0 };
+  cur = { n, b, board, total, shown: 0, hurt: 0, bonks: 0, reactAt: 0, gloated: false, rule: B.ruleOf(b, board) };
   frame.style.setProperty('--bh', b.hue);
   bar.style.setProperty('--bh', b.hue);
-  bar.innerHTML = `${portrait(b, 'bsface')}<div class="bsinfo"><b class="bsname"><i>${t('bossTag')}</i>${esc(bossName(b))}</b><div class="bshp"><i class="bsfill"></i><i class="bsghost"></i><em></em></div></div><i class="bsquip" hidden></i>`;
+  bar.innerHTML = `${portrait(b, 'bsface')}<div class="bsinfo"><b class="bsname"><i>${t('bossTag')}</i>${esc(bossName(b))}</b><div class="bshp"><i class="bsfill"></i><i class="bsghost"></i><em></em></div></div><i class="bsrule">${esc(loc(cur.rule.name))}</i><i class="bsquip" hidden></i>`;
   draw();
   place();
   if (!seen.has(n)) { seen.add(n); showIntro(); }
@@ -229,17 +233,42 @@ function hit() {
   const k = left <= 0.25 ? 3 : left <= 0.5 ? 2 : left <= 0.75 ? 1 : 0;
   if (k > cur.hurt && cur.shown < cur.total) {
     cur.hurt = k;
-    const q = bar.querySelector('.bsquip');
-    q.textContent = loc(B.hurtLine(k - 1)) + (k === 3 ? ' ' + t('bossLeft', { n: cur.total - cur.shown }) : '');
-    q.hidden = false;
-    q.classList.remove('pop');
-    void q.offsetWidth;
-    q.classList.add('pop');
-    clearTimeout(q._t);
-    q._t = setTimeout(() => { q.hidden = true; }, 1700);
+    say(loc(B.hurtLine(k - 1)) + (k === 3 ? ' ' + t('bossLeft', { n: cur.total - cur.shown }) : ''), 900);
     SFX.grunt();
     haptics.light();
   }
+}
+
+// the boss's own line in its nameplate bubble, through the notice director (a boss message: above hints / orders / talk,
+// below a crit action message)
+function say(text, ttl = 0) {
+  const q = () => bar.querySelector('.bsquip');
+  N.post(N.PRI.boss, {
+    ms: 1700, ttl,
+    show: () => { const e = q(); e.textContent = text; e.hidden = false; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); },
+    hide: () => { const e = q(); if (e) e.hidden = true; },
+  });
+}
+// the portrait's pose per painted art (tinted bosses share it): a big one for chains / the gloat, a small one for a bonk
+const POSE = {
+  duke: { big: [{ transform: 'none' }, { transform: 'translateY(-4px) rotate(-16deg) scale(1.12)', offset: 0.4 }, { transform: 'none' }], small: [{ transform: 'none' }, { transform: 'rotate(9deg) scale(1.06)', offset: 0.5 }, { transform: 'none' }] },
+  pirate: { big: [{ transform: 'none' }, { transform: 'translateX(-6px) rotate(-11deg)', offset: 0.3 }, { transform: 'translateX(6px) rotate(11deg)', offset: 0.7 }, { transform: 'none' }], small: [{ transform: 'none' }, { transform: 'translateX(4px) rotate(6deg)', offset: 0.5 }, { transform: 'none' }] },
+  chef: { big: [{ transform: 'none' }, { transform: 'translateY(-8px) scaleY(1.12)', offset: 0.35 }, { transform: 'translateY(0) scaleY(.88)', offset: 0.7 }, { transform: 'none' }], small: [{ transform: 'none' }, { transform: 'scale(1.1, .9)', offset: 0.5 }, { transform: 'none' }] },
+  wizard: { big: [{ transform: 'none' }, { transform: 'rotate(-22deg) scale(1.1)', offset: 0.3 }, { transform: 'rotate(15deg) scale(1.05)', offset: 0.65 }, { transform: 'none' }], small: [{ transform: 'none' }, { transform: 'rotate(-10deg)', offset: 0.5 }, { transform: 'none' }] },
+};
+// kind: 'chain' (a chain of 2+), 'bonk' (every 3rd blocked tap), 'gloat' (the bench is down to its last seat, once a level)
+function react(kind) {
+  const now = performance.now();
+  if (!cur || !onPlay() || (kind !== 'gloat' && now - cur.reactAt < 3500)) return;
+  cur.reactAt = now;
+  const art = B.REACT[cur.b.art] ? cur.b.art : 'chef';
+  if (!calm()) bar.querySelector('.bsface').animate((POSE[art] || POSE.chef)[kind === 'bonk' ? 'small' : 'big'], { duration: kind === 'bonk' ? 380 : 520, easing: 'ease-out' });
+  say(loc(B.REACT[art][kind]), kind === 'gloat' ? 1200 : 0);
+}
+function gloat() {
+  if (!cur || cur.gloated || !onPlay() || G.state.benchUsed < G.state.benchSize - 1) return;
+  cur.gloated = true;
+  react('gloat');
 }
 
 // ---------------- intro card ----------------
@@ -252,6 +281,7 @@ function showIntro() {
   const vip = bonusOf(cur.n, 'boss');
   intro.innerHTML = `<div class="biglow"></div><i class="bitag">${t('bossTag')}</i>${portrait(b, 'biface')}
 <b class="biname">${esc(bossName(b))}</b><span class="biwant">${esc(t('bossWants', { name: bossName(b), n: cur.total }))}</span>
+<span class="birule"><b>${esc(loc(cur.rule.name))}</b>${esc(loc(cur.rule.line))}</span>
 <span class="bitaunt">${esc(loc(b.taunt))}</span>${vip ? `<i class="bivip">${img('ord_vip')}${esc(t('bossVip', { c: vip }))}</i>` : ''}<small class="bigo">${t('bossGo')}</small>`;
   document.body.appendChild(intro);
   introT = performance.now() + 3400;
@@ -293,15 +323,46 @@ function defeat(chest, go) {
   el.innerHTML = `<div class="bdrays"></div><i class="bdtag">${t('bossBeaten')}</i><div class="bdwrap">${portrait(b, 'bdface')}<i class="bdflag"><svg viewBox="0 0 40 48"><path d="M5 2v46" stroke="#8e5530" stroke-width="3.5" stroke-linecap="round"/><path d="M7 4c8-3 13 3 20 1s9-2 11 0v18c-3-2-6-2-11 0s-12-4-20-1z" fill="#fff" stroke="#c9b9a0" stroke-width="1.6"/></svg></i></div>
 <b class="bdname">${esc(t('bossGiveUp', { name: bossName(b) }))}</b><span class="bdline">${esc(loc(b.defeat))}</span>${chest ? img('chest_gold', 'bdchest') : ''}`;
   document.body.appendChild(el);
-  if (!calm()) confetti(el, 46);
+  if (!calm()) { confetti(el, 46); defeatFx(el, b); }
   SFX.fanfare();
   audio.ui('claim');
   haptics.success();
   const done = () => { if (!cer) return; const c = cer; cer = null; clearTimeout(c.timer); c.el.classList.add('out'); setTimeout(() => c.el.remove(), 260); c.go(); };
   cer = { el, go, timer: setTimeout(done, calm() ? 1600 : 3300) };
-  el.addEventListener('pointerdown', () => { if (cer && performance.now() - t0 > 500) done(); });
+  el.addEventListener('pointerdown', () => { if (cer && performance.now() - t0 > 250) done(); }); // a tap skips the whole ceremony, the 1.2 s sequence too
   const t0 = performance.now();
   track('boss_defeat', { n: cur.n, boss: b.id });
+}
+// R23: each boss's own ~1.2 s defeat gag on the card portrait (small transforms on small elements, one shot, finite; a
+// calm / reduced-motion run gets the plain fade only). A boss with a badge (bow, star, moon, crown) loses it; the others
+// get a prop dropped on their head that bonks off: Duke's crown, the pirate's cannonball, the chef's spoon, the wizard's star.
+const PROP = {
+  duke: ACC.crown,
+  pirate: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="#3a3f4a" stroke="#14171d" stroke-width="2.5"/><circle cx="11" cy="11" r="4" fill="#8b93a3" opacity=".7"/></svg>',
+  chef: '<svg viewBox="0 0 24 48"><ellipse cx="12" cy="10" rx="9" ry="10" fill="#d9a35c" stroke="#7a4a1f" stroke-width="2.2"/><path d="M10 19h4l1.5 27h-7z" fill="#c98f45" stroke="#7a4a1f" stroke-width="2.2" stroke-linejoin="round"/></svg>',
+  wizard: ACC.star,
+};
+function defeatFx(el, b) {
+  const dir = b.i % 2 ? -1 : 1; // which way the prop tumbles off
+  const spin = 260 + (b.i % 5) * 45;
+  const wrap = el.querySelector('.bdwrap');
+  const face = el.querySelector('.bdface');
+  const acc = face.querySelector('.bsacc');
+  const opt = { duration: 1200, easing: 'ease-in', fill: 'forwards' };
+  if (acc) { // the badge slips off and tumbles away (its CSS pose is kept in each keyframe)
+    const base = 'translateX(-50%) rotate(-8deg)';
+    acc.animate([{ transform: base, opacity: 1 }, { transform: `translateX(-50%) translateY(-14px) rotate(-24deg)`, opacity: 1, offset: 0.2 },
+      { transform: `translateX(calc(-50% + ${dir * 70}px)) translateY(170px) rotate(${dir * spin}deg)`, opacity: 0 }], opt);
+    return;
+  }
+  const prop = document.createElement('i');
+  prop.className = 'bdprop';
+  prop.innerHTML = PROP[b.art] || PROP.duke;
+  wrap.appendChild(prop);
+  prop.animate([{ transform: 'translate(0,-150px) rotate(-20deg)', opacity: 1 }, { transform: 'translate(0,0) rotate(0)', opacity: 1, offset: 0.3 },
+    { transform: `translate(${dir * 20}px,-28px) rotate(${dir * 30}deg)`, opacity: 1, offset: 0.46 },
+    { transform: `translate(${dir * 100}px,160px) rotate(${dir * spin}deg)`, opacity: 0 }], opt);
+  face.querySelector('img').animate([{ transform: 'none' }, { transform: 'scaleY(.9)', offset: 0.5 }, { transform: 'none' }], { duration: 300, delay: 330, easing: 'ease-out' }); // the bonk squash
 }
 function finishCer() {
   if (!cer) return;

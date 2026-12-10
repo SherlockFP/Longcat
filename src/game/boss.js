@@ -9,9 +9,9 @@
 import { isBossLevel, BOSS_EVERY } from '../core/generate.js';
 import { COSMETICS } from '../../data/shop.js';
 import { owns, ensure as shopEnsure } from './shop.js';
-import { BOSSES, TAUNTS, HURT, DEFEAT, CH_ADJ, CH_PLACE, WOOD, BOSS_CHEST, MINI_BOSS } from '../../data/boss.js';
+import { BOSSES, TAUNTS, HURT, DEFEAT, CH_ADJ, CH_PLACE, WOOD, BOSS_CHEST, MINI_BOSS, RULES, RULE_ORDER, REACT } from '../../data/boss.js';
 
-export { BOSSES, TAUNTS, HURT, DEFEAT, isBossLevel, BOSS_EVERY };
+export { BOSSES, TAUNTS, HURT, DEFEAT, REACT, isBossLevel, BOSS_EVERY };
 
 const int = (v, lo = 0) => (Number.isInteger(v) && v >= lo ? v : lo);
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -43,6 +43,26 @@ export function bossOf(n) {
 }
 export const nextBoss = (n) => Math.ceil(Math.max(1, n) / BOSS_EVERY) * BOSS_EVERY; // the boss level at or after n
 export const hurtLine = (k) => HURT[Math.max(0, Math.min(HURT.length - 1, k))];
+
+// R23: what a board really holds -> { kind: count } over the rule kinds of data/boss.js RULES (pure; presentational only)
+export function factsOf(board) {
+  const f = { court: board.meta.benchSize >= 5 ? 1 : 0, deck: board.meta.benchSize < 5 ? board.meta.benchSize : 0 };
+  const add = (k) => { f[k] = (f[k] || 0) + 1; };
+  for (const o of board.objs || []) if (o.kind === 'dog' || o.kind === 'yarn' || o.kind === 'gate') add(o.kind);
+  for (const c of board.cats) {
+    if (c.kittenOf != null) add('parade');
+    if (c.mech && c.mech !== 'key' && RULES[c.mech]) add(c.mech); // spring swivel frozen mystery lock twin (a key cat is the lock's)
+  }
+  return f;
+}
+// the boss's signature rule for this board -> { k, name, line } (its own when the board has it, else the strongest real
+// feature of the board); {b} = bench seats, {n} = mom + kitten pairs filled in
+export function ruleOf(b, board) {
+  const f = factsOf(board);
+  const k = b.rule && f[b.rule] ? b.rule : RULE_ORDER.find((x) => f[x]) || 'deck';
+  const fill = (o) => ({ en: o.en.replace('{b}', board.meta.benchSize).replace('{n}', f.parade || 0), tr: o.tr.replace('{b}', board.meta.benchSize).replace('{n}', f.parade || 0) });
+  return { k, name: RULES[k].name, line: fill(RULES[k].line) };
+}
 
 // a map chapter past the named ones (1-based chapter number c, `named` = how many names data/hub.js has)
 export function chapterName(c, named) {
