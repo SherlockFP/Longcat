@@ -5,7 +5,7 @@
 // aside and comes back; a timed one is dropped); a lower or equal one waits up to `ttl` ms, else it is dropped.
 // post(pri, { show, hide, ms, ttl, drop }): ms = auto-hide after (0: stays until end()), drop() = never shown.
 // The chain banner calls hold(): order / flavour / talk messages wait until it is gone.
-export const PRI = { crit: 0, boss: 1, tut: 2, order: 3, flav: 4, talk: 5 };
+export const PRI = { crit: 0, boss: 1, hint: 1.5, tut: 2, order: 3, flav: 4, talk: 5 };
 
 let cur = null;
 let wait = [];

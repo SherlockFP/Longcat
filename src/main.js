@@ -44,6 +44,8 @@ import './i18n-orders.js';
 import * as ord from './game/orders.js';
 import * as ordUi from './ui/orders.js';
 import * as notice from './ui/notice.js'; // R20: the notification director
+import { clueFor } from './core/clue.js'; // R21: the free clue after two fails of one level
+import { clueText, showClue, hideClue, clueShown } from './ui/clue.js';
 import './i18n-iq.js';
 import * as iqui from './ui/iq.js'; // R10 iq lane: level clocks + time medals, Record Run, Records sheet
 import './i18n-shop.js';
@@ -570,6 +572,7 @@ function renoInfo() {
 }
 
 function startHome() {
+  hideClue();
   if (S.mode === 'play' && game) {
     game.flushWin(); // a cleared board is credited even when the player leaves early
     if (game.state && game.state.failed && !game.failFired && !game.demo) { // the fail card was still on its way: the loss counts anyway
@@ -600,6 +603,8 @@ const TUT_KEY = { 1: 'tut1', 2: 'tut2', 3: 'tutHeart', 4: 'tut4', 5: 'tutChain',
 Object.assign(TUT_KEY, cui.TUT);
 
 function startLevel(n, daily = false, show = false) {
+  hideClue();
+  if (!S.fails || S.fails.n !== n || daily || show) S.fails = null; // fails in a row: a different level, the daily or a Show board starts the count over
   S.afterClaim = null; // the "come back" note lives for one hub visit
   if (S.offerSeen) { S.offerSeen = false; save.data.shop.offerDay = dayNum(); save.commit(); }
   S.mode = 'play';
@@ -693,6 +698,7 @@ function startLevel(n, daily = false, show = false) {
   ordUi.startOrder(n, board, special, S.teach || shapeCard); // adoption order: intro card + the keeper strip (normal levels only); R16: a lesson board keeps to its one message
   bossUi.levelStart(n, !!special, board); // boss lane: intro card, HP nameplate, board frame (boss levels)
   track('level_start', { n, daily });
+  if (!special && S.fails && S.fails.k >= 2) setTimeout(() => giveClue(n, game.state), 700); // R21: a free clue once per attempt, after the intro cards settle
   if (!special && n === 4) funnel('l4_start');
   if (!special && n === 10) funnel('l10_reach');
   if (perks.length) setTimeout(() => { if (S.mode === 'play' && S.n === n) perks.forEach((p, i) => setTimeout(() => ui.toast(p, '', p === curLine ? notice.PRI.crit : notice.PRI.flav), i * 1500)); }, 500); // the curated lesson line is a rule cue (critical); perks and the board's flavour wait their turn
@@ -830,6 +836,7 @@ function onWin(stars) {
   const purr = S.daily ? '' : d.purr.pend ? t('purrReady') : d.purr.n > 0 ? t('purrProg', { n: d.purr.n, g: econ.purrGoal(d) }) : '';
   save.commit();
   track('level_win', { n: S.n, stars, firstTry });
+  S.fails = null;
   if (cur() && first) track('cur_win', { n: S.n, cur: cur(), tries: S.tries[triesKey()] || 1, undid: !!S.undid, peak: peakUsed });
   if (first) for (const [lv, k] of [[1, 'l1'], [3, 'l3'], [10, 'l10']]) if (S.n === lv) funnel(k);
   audio.clear();
@@ -1199,6 +1206,8 @@ function failInfo() {
 
 function onFail(silent = false) {
   ui.setTut('');
+  hideClue();
+  if (!S.show && !S.daily) S.fails = { n: S.n, k: S.fails && S.fails.n === S.n ? S.fails.k + 1 : 1 };
   track('level_fail', { n: S.n, show: !!S.show });
   if (cur()) track('cur_fail', { n: S.n, cur: cur(), tries: S.tries[triesKey()] || 1, moves: game.state ? game.state.moves : 0 }); // R11: did the curated board's idea land?
   track('bench_full', { n: S.n });
@@ -1227,6 +1236,17 @@ function onFail(silent = false) {
     save.commit();
     track('starter_shown', { at: 'fail' });
   }
+}
+
+// R21: after the same level failed twice in a row the next attempt names the critical cat: the Hint booster's glow plus a
+// dismissible card. Free, never plays itself; the card goes with the first tap or its close button.
+function giveClue(n, st) {
+  if (S.mode !== 'play' || S.n !== n || game.state !== st || game.over || st.moves > 0 || game.hintId != null) return;
+  const c = clueFor(st);
+  if (!c) return;
+  game.hintId = c.id;
+  showClue(clueText(game.board, c), () => { if (game.hintId === c.id) game.hintId = null; });
+  track('clue_shown', { n, fails: S.fails.k });
 }
 
 // ---- actions ----
@@ -2028,6 +2048,7 @@ async function boot() {
       S.scare = 1;
       ui.setTut(S.tut);
     }
+    if (clueShown() && (game.over || game.state.aliveCount < game.board.cats.length)) hideClue(); // the clue card goes with the first tap
     // the hint card empties after its first read, but its space stays: the board never moves under the thumb
     if (S.tutDrop && !game.scoopMode && game.state.aliveCount < game.board.cats.length && !game.busy() && !game.over) {
       S.tutDrop = false;
@@ -2120,6 +2141,7 @@ async function boot() {
         go();
       },
       // overflow the bench with real taps (bonks are free): fill 3 seats with wrong-color cats, shrink the bench to them, tap one more
+      clue: () => ({ shown: clueShown(), text: document.querySelector('.cluecard span')?.textContent || '', hint: game.hintId, fails: S.fails }), // R21 QA
       failNow() {
         let shrunk = false;
         const go = () => {

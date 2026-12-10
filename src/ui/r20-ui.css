@@ -7,3 +7,6 @@
 .pracrow .btn b i { font-style: normal; }
 .pracnote { display: block; margin-top: 4px; color: var(--oak-d, #7a4a28); font: 700 12px/1.2 var(--font); text-align: center; }
 .card.win.pracwin { gap: 10px; padding-top: 30px; }
+/* R21 free clue: a two-line card with a close button, in the toast lane */
+.toast.inplay.cluecard { display: flex; align-items: center; gap: 8px; white-space: normal; overflow: visible; font-size: 15px; line-height: 1.25; padding: 6px 6px 6px 16px; border-radius: 18px; width: max-content; max-width: calc(var(--vw, 100vw) - 24px); pointer-events: auto; }
+.cluecard .clx { flex: none; width: 44px; height: 44px; margin: -8px 0; border: 0; border-radius: 50%; background: transparent; color: #fff; font: 700 24px/1 var(--font); cursor: pointer; }

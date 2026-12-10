@@ -1162,6 +1162,24 @@ try {
     await shot('r20-ui-toast-hud');
   });
 
+  // ---- R21 forgiving recovery: the same level lost twice in a row -> the next attempt shows a free clue (card + glow) ----
+  await step('r21-clue', async () => {
+    const failRetry = async () => { await qa('failNow()'); await waitFor('window.__qa.state().screen === "fail"', 20000); await sleep(500); };
+    const retry = async () => { await ev('document.querySelector("#modal [data-act=retry]").click()'); await waitFor('window.__qa.state().screen === "play"', 8000); await sleep(1100); };
+    await put(14); await boot(); await qa('level(14)'); await sleep(900); await closeCards();
+    await failRetry(); await retry();
+    must(!(await qa('clue()')).shown, 'after ONE fail the retry shows no clue');
+    await failRetry(); await retry();
+    await waitFor('window.__qa.clue().shown', 4000);
+    const c = await qa('clue()');
+    must(c.text.length > 8 && c.hint != null, 'the clue card names the cat and the board glows: ' + JSON.stringify(c));
+    must(await ev('(() => { const r = document.querySelector(".cluecard").getBoundingClientRect(); return r.left >= 0 && r.right <= 376 && r.bottom <= 668; })()'), 'the clue card is on screen');
+    await shot('r21-clue');
+    await ev('document.querySelector(".cluecard .clx").click()'); await sleep(300);
+    const d = await qa('clue()');
+    must(!d.shown && d.hint == null, 'the player can dismiss the clue (card and glow go): ' + JSON.stringify(d));
+  });
+
   const secs = ((Date.now() - T0) / 1000).toFixed(1);
   console.log(`\nqa-fast: ${secs}s, ${fails.length} failure(s), ${errs.length} console error(s)`);
   for (const f of fails) console.log('  FAIL ' + f);
