@@ -5,7 +5,7 @@
 .btn.sharebtn { flex: 0 1 auto; width: auto; padding: 0 14px 0 12px; gap: 6px; font-size: 19px; white-space: nowrap; }
 .card.win.compact .r7row .btn.sharebtn { flex: 0 1 auto; min-height: 54px; font-size: 20px; padding: 0 10px; gap: 5px; }
 .card.win.compact .r7row .btn.sharebtn .shi { width: 21px; height: 21px; }
-.sharebtn .nudge { position: absolute; right: 4px; bottom: calc(100% + 9px); padding: 5px 11px; border-radius: 12px; background: #fffaf0; border: 3px solid var(--ink, #1d2b53); color: var(--ink, #1d2b53); font: 700 15px/1.1 var(--font); font-style: normal; white-space: nowrap; text-shadow: none; box-shadow: 0 3px 0 rgba(0,0,0,.18); pointer-events: none; animation: nudgeBob 1.6s ease-in-out infinite; }
+.sharebtn .nudge { position: absolute; right: 4px; bottom: calc(100% + 9px); padding: 5px 11px; border-radius: 12px; background: #fffaf0; border: 3px solid var(--ink, #1d2b53); color: var(--ink, #1d2b53); font: 700 15px/1.1 var(--font); font-style: normal; white-space: nowrap; text-shadow: none; box-shadow: 0 3px 0 rgba(0,0,0,.18); pointer-events: none; animation: nudgeBob 1.6s ease-in-out 4; }
 .sharebtn .nudge::after { content: ''; position: absolute; right: 28px; top: 100%; width: 10px; height: 10px; background: #fffaf0; border-right: 3px solid var(--ink, #1d2b53); border-bottom: 3px solid var(--ink, #1d2b53); transform: translateY(-6px) rotate(45deg); }
 .card.win .sharebtn:has(.nudge) { animation: sharePulse 1.6s ease-in-out 4; }
 @keyframes nudgeBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
@@ -98,6 +98,7 @@
 .arcard .arbtns { display: flex; gap: 8px; justify-content: center; }
 .arcard .arbtns .btn { flex: 0 1 auto; }
 .card.win .r7row:has(.nudge) { margin-top: 34px; } /* the once-only "Show a friend!" bubble never covers the line above */
+.card.win:has(.nudge) .rttm { display: none; } /* R19: the once-only bubble needs the room; the come-back line returns on the next win */
 /* R17: the reply name on the friend result (beside Dare back), slim */
 .card.win .dname { align-self: center; font-size: 14px; }
 .card.win .dname input { height: 32px; }
