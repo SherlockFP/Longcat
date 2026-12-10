@@ -30,24 +30,13 @@
 @keyframes osmood { from { transform: scale(0); } to { transform: scale(1); } }
 @keyframes osplus { from { transform: translateY(6px); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(-26px); opacity: 0; } }
 
-/* ---- intro card: who ordered, how many cats, why (never blocks a tap) ---- */
-.ordintro { position: fixed; left: 50%; z-index: 1; pointer-events: none; transform: translate(-50%, 0); width: min(340px, calc(100% - 24px)); box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; background: #fff6e5; border: 3px solid #8e5530; border-radius: 18px; box-shadow: 0 6px 0 rgba(60,30,10,.25); animation: oiin .35s cubic-bezier(.2,1.4,.4,1) both; }
-.ordintro .oiface { flex: none; width: 62px; height: 62px; border-radius: 50%; border: 3px solid #8e5530; background: #fde9c8 no-repeat 50% 4% / 150% auto; }
-.ordintro .oitext { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; text-align: left; }
-.ordintro .oitext b { font: 700 16px/1.15 var(--font, sans-serif); color: var(--navy, #1d2b53); }
-.ordintro .oitext small { font: 700 12.5px/1.2 var(--font, sans-serif); color: #8e5530; }
-.ordintro .ostag { position: static; transform: none; margin: 0 0 1px; font-size: 11px; }
-.ordintro.fly { animation: oifly .45s ease-in forwards; }
+/* ---- intro bubble (R20): one line in the bottom lane (the toast / hint-card lane), never over the board; the notice director shows it alone ---- */
+.ordintro { position: fixed; left: 50%; bottom: var(--lane-b, calc(112px + var(--safe-b))); z-index: 1; pointer-events: none; transform: translateX(-50%); box-sizing: border-box; display: flex; align-items: center; gap: 6px; max-width: calc(var(--vw, 100vw) - 24px); padding: 4px 12px; background: #fff6e5; border: 2.5px solid #8e5530; border-radius: 999px; box-shadow: 0 3px 0 rgba(60,30,10,.25); animation: oitin .3s cubic-bezier(.2,1.4,.4,1) both; }
+.ordintro[hidden] { display: none; }
+.ordintro b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 13px/1.2 var(--font, sans-serif); color: var(--navy, #1d2b53); }
+.ordintro .ostag { position: static; flex: none; transform: none; margin: 0; font-size: 11px; }
 .ordintro.fade { transition: opacity .25s; opacity: 0; }
-@keyframes oiin { from { transform: translate(-50%, -14px) scale(.85); opacity: 0; } to { transform: translate(-50%, 0) scale(1); opacity: 1; } }
-@keyframes oifly { to { transform: translate(calc(-50% + var(--dx, 0px)), var(--dy, 0px)) scale(.15); opacity: 0; } }
-/* R11: an ordinary order's intro is a one-line bubble right of the order row (the bench and the top cats stay in view) */
-.ordintro.tuck { width: max-content; max-width: 260px; gap: 0; padding: 4px 10px; border-width: 2.5px; border-radius: 12px; box-shadow: 0 3px 0 rgba(60,30,10,.25); transform: translate(0, -50%); animation: oitin .3s cubic-bezier(.2,1.4,.4,1) both; }
-.ordintro.tuck::before { content: ''; position: absolute; left: -8px; top: 50%; width: 10px; height: 10px; margin-top: -6px; background: #fff6e5; border: solid #8e5530; border-width: 0 0 2.5px 2.5px; transform: rotate(45deg); }
-.ordintro.tuck b { font: 700 12.5px/1.2 var(--font, sans-serif); color: var(--navy, #1d2b53); text-align: left; }
-.ordintro.tuck.fly { animation: oitfly .45s ease-in forwards; }
-@keyframes oitin { from { transform: translate(-10px, -50%) scale(.85); opacity: 0; } to { transform: translate(0, -50%) scale(1); opacity: 1; } }
-@keyframes oitfly { to { transform: translate(var(--dx, 0px), calc(-50% + var(--dy, 0px))) scale(.15); opacity: 0; } }
+@keyframes oitin { from { transform: translate(-50%, 8px) scale(.9); opacity: 0; } to { transform: translate(-50%, 0) scale(1); opacity: 1; } }
 /* R11: the order row (count, then the docked level clock as one capsule) and the Urgent / VIP icon on the door */
 .ordstrip .osdoor .ostag { left: auto; right: -9px; bottom: auto; top: -7px; padding: 0; border-width: 1.5px; transform: rotate(8deg); }
 .ordstrip .osdoor .ostag b { display: none; }
@@ -130,6 +119,6 @@
 .sh .ordstep b { margin-left: 5px; padding: 0 4px; border-radius: 999px; border: 1.5px solid var(--navy, #1d2b53); background: rgba(255,255,255,.92); font: 700 10px var(--font, sans-serif); color: var(--navy, #1d2b53); }
 
 @media (prefers-reduced-motion: reduce) {
-  .ordstrip .osdoor, .ordstrip .osmood, .ordstrip .osplus, .ordintro, .ordintro.fly, .ordintro.tuck, .ordintro.tuck.fly, .ordwin, .ordcer, .occard, .ocscene .ocbub, .ocad .ocnew, .ocrew { animation: none !important; }
+  .ordstrip .osdoor, .ordstrip .osmood, .ordstrip .osplus, .ordintro, .ordwin, .ordcer, .occard, .ocscene .ocbub, .ocad .ocnew, .ocrew { animation: none !important; }
   .ocscene .occat { animation: none !important; transform: translateX(calc(var(--i) * -30px - 34px)); }
 }

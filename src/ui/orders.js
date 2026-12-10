@@ -1,8 +1,8 @@
 // Adoption orders UI (logic: src/game/orders.js, data: data/orders.js). Every normal level is an order from a Cat Street
 // shopkeeper:
-//  - intro at the level start (first attempt): an ordinary order is a one-line speech bubble beside the order row
-//    ("Baker Crumb's bakery needs 9 cats!"), so the bench and the top cats stay in view; an Urgent / VIP order keeps the
-//    big card with its reason and tag. Neither blocks a tap; both fly into the strip after ~2.4 s or on the first cat.
+//  - intro at the level start (first attempt): a one-line bubble ("Baker Crumb's bakery needs 9 cats!", an Urgent / VIP
+//    order wears its tag) in the bottom lane, shown by the notice director (src/ui/notice.js) so it never stacks with the
+//    hint card, a toast or a talk bubble. It never blocks a tap and goes after ~2.4 s or on the first tap.
 //  - the strip at the left end of the carrier belt: the keeper in a shop door, n/N cats delivered, a mood (a heart on
 //    chains, a sweat drop when the bench is one seat from full). A full carrier drives off the left edge into that door:
 //    the count ticks when it gets there.
@@ -17,6 +17,7 @@ import { loc } from '../game/cafe.js';
 import { save } from '../kit/save.js';
 import { trGenitive } from '../kit/dare.js';
 import { openSheet } from './ui.js';
+import * as N from './notice.js';
 import * as O from '../game/orders.js';
 import './orders.css';
 
@@ -137,32 +138,13 @@ function place() {
   strip.style.top = Math.round(hdr + 9) + 'px'; // clear of the Home button
   strip.style.width = Math.round(w) + 'px';
   strip.style.setProperty('--ps', Math.round(Math.min(w - 4, G.cs * 0.74)) + 'px');
-  if (intro) placeIntro();
 }
-// the big card (Urgent / VIP) sits over the bench; the tucked bubble sits right of the order row (count + clock)
-function placeIntro() {
-  if (!intro.classList.contains('tuck')) { intro.style.top = Math.round(G.benchY - G.bw * 0.5) + 'px'; return; }
-  const row = strip && !strip.hidden ? strip.querySelector('.oscount') : null;
-  if (!row) return;
-  const r = row.getBoundingClientRect();
-  const clk = document.querySelector('#iqclk.dock');
-  const right = Math.max(r.right, clk && clk.offsetParent ? clk.getBoundingClientRect().right : 0);
-  const host = document.body.getBoundingClientRect(); // wide screens: the centred phone column
-  const left = right + 7;
-  const q = G.queueBox && G.queueBox(); // R14: never over the queue capsule (a colour gate's carrier may wait there)
-  const edge = q ? Math.min(host.right, G.canvas.getBoundingClientRect().left + q.x0) : host.right;
-  intro.style.left = Math.round(left) + 'px';
-  intro.style.maxWidth = Math.max(120, Math.round(edge - left - 6)) + 'px';
-  intro.style.top = Math.round(r.top + r.height / 2) + 'px';
-}
-
 function tick() {
   if (!strip) return;
   const vis = onPlay();
   strip.hidden = !vis;
   if (!vis) { if (intro && !(cur && G && G.board === cur.board)) dismissIntro(true); return; }
   if (pendIntro && !document.getElementById('cmodal')) { pendIntro = false; showIntro(); }
-  if (intro && intro.classList.contains('tuck') && !intro.classList.contains('fly')) placeIntro(); // the clock docks after the load
   const st = G.state;
   if (!st) return;
   // a carrier counts once it has driven off the edge into the shop (still on screen = still on its way)
@@ -195,35 +177,29 @@ function bump(n) {
 }
 
 // ---------------- intro card ----------------
+// R20: one line in the bottom lane, through the notice director (src/ui/notice.js): never over a cat, the bench or the
+// belt, and never together with the hint card, a toast or a talk bubble. An Urgent / VIP order wears its tag; its reason
+// and bonus are on the keeper's door and the win card.
 function showIntro() {
   const o = cur.o;
-  const c = O.CUSTOMERS[o.shop];
-  const tuck = o.kind === 'normal';
-  intro = document.createElement('div');
-  intro.className = 'ordintro' + (tuck ? ' tuck' : '') + (calm() ? ' calm' : '');
-  const line = o.kind === 'normal' ? loc(c.why[o.why]) : t(o.kind === 'vip' ? 'ordVipLine' : 'ordUrgentLine', { c: o.bonus });
-  intro.innerHTML = tuck
-    ? `<b>${esc(orderTitle(o, cur.total))}</b>` // the keeper's door is right beside it: no face, no reason line
-    : `<div class="oiface" style="background-image:url('${url('keeper_' + o.shop)}')"></div><div class="oitext">${tagHtml(o)}<b>${esc(orderTitle(o, cur.total))}</b><small>${esc(line)}</small></div>`;
-  document.body.insertBefore(intro, document.getElementById('ui'));
-  place();
-  const el = intro;
-  el._t = setTimeout(() => { if (intro === el) dismissIntro(); }, cur.n <= 3 ? 1900 : 2600);
+  const el = document.createElement('div');
+  intro = el;
+  el.className = 'ordintro' + (calm() ? ' calm' : '');
+  el.hidden = true;
+  el.innerHTML = `${tagHtml(o)}<b>${esc(orderTitle(o, cur.total))}</b>`;
+  document.body.insertBefore(el, document.getElementById('ui'));
+  el._m = N.post(N.PRI.order, { ttl: 4000, ms: cur.n <= 3 ? 1900 : 2600, show: () => { el.hidden = false; }, hide: () => dismissIntro(), drop: () => dismissIntro(true) });
 }
 
-// the card flies into the strip (or just fades under reduced motion)
+// the bubble fades out (instantly when the board is left)
 function dismissIntro(now = false) {
   const el = intro;
   if (!el) return;
   intro = null;
-  clearTimeout(el._t);
-  if (now || calm() || !strip || strip.hidden) { el.classList.add('fade'); setTimeout(() => el.remove(), now ? 0 : 260); return; }
-  const a = el.getBoundingClientRect();
-  const b = strip.getBoundingClientRect();
-  el.style.setProperty('--dx', Math.round(b.left + b.width / 2 - (a.left + a.width / 2)) + 'px'); // .tuck has no -50% shift
-  el.style.setProperty('--dy', Math.round(b.top + b.height / 3 - (a.top + a.height / 2)) + 'px');
-  el.classList.add('fly');
-  setTimeout(() => el.remove(), 480);
+  N.end(el._m);
+  if (now || calm()) { el.remove(); return; }
+  el.classList.add('fade');
+  setTimeout(() => el.remove(), 260);
 }
 
 // ---------------- the delivery ceremony ----------------

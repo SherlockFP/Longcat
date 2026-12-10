@@ -54,13 +54,14 @@ export function init(ctx) {
   const free = game.on.free;
   game.on.free = (e) => {
     if (free) free(e);
-    if (game.demo) return;
+    if (game.demo || prac()) return; // R20: a practice board counts nothing
     iq.noteFree(save.data, e.ids.length);
     if (inRun()) { startC(run.bc); if (isWon(game.state)) stopC(run.bc); } else if (clk) { startC(clk); if (isWon(game.state)) { stopC(clk); clk.done = true; } }
   };
+  const prac = () => !!C.S.show && C.S.show.kind === 'practice';
   const win = game.on.win;
   game.on.win = (stars) => {
-    if (game.demo) return win(stars);
+    if (game.demo || prac()) return win(stars);
     const st = game.state;
     iq.noteWin(save.data, st ? st.benchPeak : 0, game.board.cats.length, C.S.chainBest || 0);
     if (inRun()) return runWin();

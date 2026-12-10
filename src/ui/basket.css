@@ -13,7 +13,7 @@
 .t-epic > .bktag { background: #7b4bc4; }
 
 /* the win card: one line over the flame chip */
-.bknote { position: absolute; left: 8px; right: 96px; top: -72px; z-index: 6; display: flex; align-items: center; gap: 5px; margin: 0; padding: 3px 8px 3px 3px; border-radius: 13px; background: rgba(60, 25, 8, .78); border: 2px solid #ffb347; color: #ffe7c2; font: 700 11px/1.15 var(--font); }
+.bknote { display: flex; align-items: center; gap: 5px; margin: 2px 0 0; padding: 3px 8px 3px 3px; border-radius: 13px; background: #3c1908; border: 2px solid #ffb347; color: #fff; font: 700 12px/1.15 var(--font); text-align: left; } /* R20: in the card under the title (it used to float above the card, over the HUD pills) */
 .bknote img { width: 26px; height: 20px; object-fit: contain; flex: none; }
 .bknote.full { border-color: #e5484d; }
 
