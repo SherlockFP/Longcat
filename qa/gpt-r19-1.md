@@ -83,3 +83,10 @@ Next six:
 5. Café emotional memory: friendships, shared moments, memory album; fix furniture scale/layering; no dialogue over primary controls.
 6. Real playtests + real-device perf (10 first-time players; p95 <= 20 ms).
 Round-4 split suggested: balancing 40%, bosses 20%, collection/café 20%, playtest/perf 15%, polish 5%. Ceiling 9-9.5.
+
+## Round 4 (after R21 difficulty wave): overall 8.5 (fun 8.5 -> 9, retention 8 -> 8.5)
+
+Verdict: most difficulty concerns addressed; a ramp is emerging (decade safe-win ~95 / 62 / ... / 34 at 91-100).
+Remaining curve issues: L13 -> L14 still 100% -> 52% (make L14 ~70%); L15-19 too uniform (alternate tactical + recovery); normal spikes L75, L82, L89, L98 at 9-14%; boss L80 46% too soft, L100 5% too harsh (both 20-35%); hard slots L25 and L67 easier than their neighbours. "Difficulty should have rhythm, not uniformity."
+Next five: 1) finish the difficulty director (normals generally > 20%, teach > 50%, L80/L100 20-35%, legacy dare hashes unchanged); 2) five bosses with distinct rules, telegraphs, defeat animations; 3) collectible chase (12+); 4) café relationships + memory postcards (6 interactions, 3 friendships); 5) real playtests, real devices, p95 <= 20 ms, investigate gen-time outlier.
+(The clue's text card it mentions was already removed: glow + arrow only.)
