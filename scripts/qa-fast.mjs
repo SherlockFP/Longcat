@@ -1180,6 +1180,15 @@ try {
     must(!d.shown && d.hint == null, 'the player can dismiss the clue (card and glow go): ' + JSON.stringify(d));
   });
 
+  // ---- R21 retuned boards (QA_ONLY=r21-boards): L15 hard, L41 teach, L55 teach ----
+  await step('r21-boards', async () => {
+    for (const n of [15, 41, 55]) {
+      await put(n); await boot(); await qa('level(' + n + ')'); await sleep(900); await closeCards();
+      must((await qa('state()')).screen === 'play', 'L' + n + ' opens to play');
+      await shot('r21-boards-L' + n);
+    }
+  });
+
   const secs = ((Date.now() - T0) / 1000).toFixed(1);
   console.log(`\nqa-fast: ${secs}s, ${fails.length} failure(s), ${errs.length} console error(s)`);
   for (const f of fails) console.log('  FAIL ' + f);

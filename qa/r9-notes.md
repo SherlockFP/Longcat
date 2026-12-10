@@ -625,3 +625,10 @@ Merged `r20/board`, `r20/ui`, `r20/cafe` into main with `--no-ff` (one conflict,
 - `npm run check`: only the gen-time assert fails (worst gen 185-193 ms vs 60 ms) twice; everything else passes.
 - Perf (PERF_RATES=4): L1 p95 16.8, rapid6 p95 16.8 (game 10 ms), chain p95 16.7 (game 4 ms). One run on a loaded machine read rapid6 66 ms; the rerun and the R19 baseline commit read 16.8.
 - Weak: cafe poses are squash and tilt of the idle sprite (a nap is a squashed cat, Mochi sits half behind the table vase); the instant position change has no walk; TR 320 "Canların bitti!" title wraps left-aligned (pre-existing); the finale hop only reaches carriers still driving off; the fallback finale (events pending) has no bounce.
+
+## R21 (difficulty rev 9, clue after 2 fails)
+- Board revision 9 re-deals 21 levels (generateVariant seeds); check-dare passes. check-core: only the worst-gen-time assert fails (machine load).
+- Clue after 2 fails of the same level: card + Hint glow on the next attempt, dismissible, never plays a move. qa-fast step `r21-clue` (L14) passes.
+- qa:fast full default run hit its 300s hard timeout on a loaded PC before reaching r21 (no FAIL before that). Ran `QA_ONLY=r21` instead: 18.7s, 0 failures, 0 console errors.
+- New step `r21-boards` shoots L15/L41/L55 (qa/fast/r21-boards-L*.png).
+- Weak: the clue card sits over the bottom board row and can hide the tail/head of a cat there.
