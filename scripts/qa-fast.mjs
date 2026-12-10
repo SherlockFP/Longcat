@@ -1177,9 +1177,9 @@ try {
     await shot('r21-clue');
   });
 
-  // ---- R21 retuned boards (QA_ONLY=r21-boards): L15 hard, L41 teach, L55 teach ----
+  // ---- R21/R22 retuned boards (QA_ONLY=r21-boards): L15 hard, L41 teach, L55 teach, R22 spikes/bosses ----
   await step('r21-boards', async () => {
-    for (const n of [15, 41, 55]) {
+    for (const n of [15, 41, 55, 25, 67, 75, 80, 82, 89, 98, 100]) {
       await put(n); await boot(); await qa('level(' + n + ')'); await sleep(900); await closeCards();
       must((await qa('state()')).screen === 'play', 'L' + n + ' opens to play');
       await shot('r21-boards-L' + n);

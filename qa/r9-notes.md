@@ -632,3 +632,10 @@ Merged `r20/board`, `r20/ui`, `r20/cafe` into main with `--no-ff` (one conflict,
 - qa:fast full default run hit its 300s hard timeout on a loaded PC before reaching r21 (no FAIL before that). Ran `QA_ONLY=r21` instead: 18.7s, 0 failures, 0 console errors.
 - New step `r21-boards` shoots L15/L41/L55 (qa/fast/r21-boards-L*.png).
 - Weak: the clue card sits over the bottom board row and can hide the tail/head of a cat there.
+
+## R22 (difficulty director: spikes L75/82/89/98, bosses L80/L100, hard slots L25/L67)
+- Light pass at low priority, one job at a time: build ok; check-dare ok; check-core all passed (worst gen 36 ms).
+- qa:fast `QA_ONLY=r21,r20-board,f02,r13-l1,f09`: 104.6 s, 0 console errors. f02-map-l37 failed once (L40 castle not in view) under load; rerun alone 3.3 s, 0 failures.
+- `r21-boards` step now also shoots L25/67/75/80/82/89/98/100 (qa/fast/r21-boards-L*.png).
+- Frames read: L67, L80, L100. L67 shows the "Spring cat" intro card, L80/L100 the boss intro card; both cards cover most of the board, so the new boards are not visible in the frames (closeCards does not dismiss them). No layout bugs seen.
+- Weak: board look of the 8 new boards still unreviewed on screen; safe% is the novice proxy.
