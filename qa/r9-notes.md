@@ -597,3 +597,11 @@ Weak spots:
 - The friend-miss row is still three crowded buttons.
 - The CrazyGames SDK was not run against the real portal, and nothing was checked on a real phone.
 - The qa:fast run sits at 285 s, close to the 300 s limit on a loaded machine.
+
+## R19 (juice, UI fixes, living café)
+Merged `r19/ui`, `r19/cafe`, `r19/juice` into main with `--no-ff` (conflicts only in `scripts/qa-fast.mjs`, both sides kept). Nothing pushed.
+- Lanes: ui (win card three star slots, calm fail modal, dare loss one line, map/copy/shop fixes), cafe (pet reactions, resident profile card + rename, favourite spot toast), juice (deeper crouch, carrier hearts, chain x4+ nudge, blocked-tap sweat drop, bench-tension wobble).
+- Integration bugs fixed: the cafe lane never called `lifeTouch(room)` (names, move-in day and the favourite toast did nothing) -> called at the end of `layoutResidents`; big win card overflowed at 375x667 (the trim ran before the mascot had a height: now repeats at 250 ms, `.tight` gap 6px on short phones); compact win card overflowed 13px at 320x568 (gap 4px); the café order strip showed over the clip thumbnail on the win card (hidden under it); win coins started at the card top centre over the title (now from the top-right, towards the coin icon); the "Claim!" pill covered the Tasks icon (moved up); "N more" price text 10px.
+- qa-fast: the default run was past its 5 min hard limit (about 300 s before the r19 steps). Older slow steps are now gated behind `QA_ALL=1` (r13-l10, f09 boss, f19-l9, f19-marks, f21-f23 incl. mech lock/gate/twin, looks, r14-theme, f24, f18-desk, r13-l3/l5/l7, f19-album, f20, r16-talk-boss/cafe, r18-daily). `QA_ONLY=<prefix>` still reaches them. All r19-* steps stay. Default run 220 s, 0 failures, 0 console errors.
+- Perf (PERF_RATES=4, GPU): L1 p95 16.8, rapid6 p95 16.8 (game 8.5 ms), chain p95 16.8 (game 2.7 ms). No regression.
+- Weak: Luna on her window seat is half hidden behind the cushions; the "Show a friend!" bubble touches the "come back tomorrow" line on the 320 win card; the dare-loss card sits over an empty-looking board; sweat drop and heart positions are only checked by eye on frozen frames; the pet reactions were seen in one frame each.
