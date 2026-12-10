@@ -174,7 +174,7 @@ function flyCoins(from, to) {
     const k0 = card.getBoundingClientRect();
     const b = (pill?.querySelector('img') || hc).getBoundingClientRect();
     const o = document.body.getBoundingClientRect(); // the wide-screen body (translateZ) is the fixed coins' containing block
-    const x0 = k0.left + k0.width / 2 - 15, y0 = k0.top - 6;
+    const x0 = k0.right - 44, y0 = k0.top - 6; // from the card's top-right: the coin icon is up there, the title is not
     const dx = b.left + b.width / 2 - 15 - x0;
     const dy = b.top + b.height / 2 - 15 - y0;
     const n = coinCount(to - from);
@@ -582,7 +582,8 @@ export const ui = {
 </div></div>` : ''}</div></div>`);
     // R17: a busy big card (the replay now lives in the Dare sheet) drops the payout breakdown, then the badges, so Next stays on screen
     const wc = document.querySelector('#modal .card.win');
-    for (const sel of ['.paybd', '.ach.inline']) if (wc.scrollHeight > wc.clientHeight + 1) wc.querySelector(sel)?.remove();
+    const trim = () => { for (const sel of ['.paybd', '.ach.inline']) if (wc.isConnected && wc.scrollHeight > wc.clientHeight + 1) wc.querySelector(sel)?.remove(); };
+    trim(); setTimeout(trim, 250); // again once the mascot image has its size
     if (info.coins) flyCoins(info.coinsBefore, info.coinsBefore + info.coins);
     if (cn && info.cafeStars) flyStar(cn, info.cafeStars);
   },

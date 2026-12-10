@@ -370,6 +370,7 @@ export function layoutResidents() {
     bubs.push({ l: pick.bx - bw / 2, r: pick.bx + bw / 2, t: pick.by - bh, b: pick.by + 8 });
     Object.assign(u.bub.style, { left: P(pick.bx), top: P(pick.by) });
   }
+  lifeTouch(room); // R19: resident names, move-in day, the favourite-spot toast
   return res;
 }
 // the web font arrives after the first layout: the bubbles and rail labels grow, so the room is laid out again

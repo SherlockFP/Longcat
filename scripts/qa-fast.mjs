@@ -80,7 +80,9 @@ try {
   const uncovered = (sel) => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; const r = e.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!h && (e === h || e.contains(h)); })()`);
   const must = (ok, msg) => { if (!ok) { fails.push(frame + ': ' + msg); console.log('  FAIL ' + msg); } };
   // a step: its own frame name for the error log; a thrown step is a failure, the run goes on
-  const step = async (name, fn) => { if (process.env.QA_ONLY && !process.env.QA_ONLY.split(',').some((x) => name.startsWith(x))) return; frame = name; try { await fn(); } catch (e) { fails.push(`${name}: ${e.message}`); console.log(`  FAIL ${name}: ${e.message}`); } };
+  // Older rounds' slow steps only run with QA_ALL=1 (the default run must stay under the 5 min limit); QA_ONLY still reaches them.
+  const LEGACY = ['r13-l10', 'f09-', 'f19-l9', 'f19-marks', 'f21-', 'f22-', 'f23-', 'looks-', 'r14-theme', 'f24-', 'f18-desk', 'r13-l3', 'r13-l5', 'r13-l7', 'f19-album', 'f20-', 'r16-talk-boss', 'r16-talk-cafe', 'r18-daily'];
+  const step = async (name, fn) => { if (!process.env.QA_ALL && !process.env.QA_ONLY && LEGACY.some((x) => name.startsWith(x))) return; if (process.env.QA_ONLY && !process.env.QA_ONLY.split(',').some((x) => name.startsWith(x))) return; frame = name; try { await fn(); } catch (e) { fails.push(`${name}: ${e.message}`); console.log(`  FAIL ${name}: ${e.message}`); } };
   const boot = async (query = '') => { await send('Page.navigate', { url: origin + '/' + query }); await sleep(300); await waitFor('!!window.__qa && !!document.querySelector("#menu.on, #cafe.on, #hud.on")', 20000); await sleep(450); };
   const cfg = (lg) => `settings: { lang: '${lg}', sound: false, music: false, haptics: false }`;
   const put = (lv, { lg = 'en', extra = '', shape = true } = {}) => ev(`window.__qa?.drop?.(); localStorage.clear(); localStorage.setItem("lco_save", JSON.stringify({ v: 9, level: ${lv}, coins: 400, meta: { sessions: 4 }, cafe: { stars: 0, built: {} }, ${cfg(lg)}${extra ? ', ' + extra : ''} }))${shape ? '; localStorage.setItem("lco_shape", JSON.stringify({ shape: 1, fold: 1 }))' : ''}`);
@@ -805,7 +807,7 @@ try {
         let bad = '';
         for (let i = 0; i < 28 && !bad; i++) {
           bad = await ev(`(() => { const c = document.getElementById('coins'); if (c && !/^\\d+$/.test(c.textContent)) return 'hud ' + c.textContent;
-            const R = (e) => e.getBoundingClientRect(); const txt = [...document.querySelectorAll('#modal .card.win .title, #modal .card.win .cbtxt, #modal .card.win .paybd')].map(R);
+            const R = (e) => e.getBoundingClientRect(); const txt = [...document.querySelectorAll('#modal .card.win .title, #modal .card.win .cbtxt, #modal .card.win .paybd')].flatMap((e) => { const g = document.createRange(); g.selectNodeContents(e); return [...g.getClientRects()]; });
             for (const f of document.querySelectorAll('.flycoin:not(.flystar)')) { if (+getComputedStyle(f).opacity < 0.2) continue; const a = R(f); if (txt.some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)) return 'coin over text'; }
             return ''; })()`);
           await sleep(100);
