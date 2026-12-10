@@ -9,6 +9,7 @@ const defaults = () => ({
   level: 1,
   coins: 50,
   bestStars: {},
+  cafeLife: { names: {}, since: {}, fav: {}, rx: {} }, // R19 café life (src/ui/cafe-life.js): resident rename, move-in day, favourite-spot toast shown, pet rotation
   settings: { sound: true, music: true, haptics: true, lang: guessLang(), notify: false, big: false, chatter: true }, // music: older saves get it on through the defaults merge
   daily: { last: '', streak: 0, doneDay: '', shieldW: -1 }, // shieldW: the week whose one free missed day is spent
   ads: { wins: 0, lastInterstitial: 0, removeAds: false, lastReward: 0, dc: { day: -1, n: 0 } }, // lastReward: the last rewarded ad watched (no interstitial right after it); dc: double-coins ads used today
@@ -236,6 +237,7 @@ function load() {
       if (isObj(m.show) && isObj(m.show.goals)) d.show.goals = m.show.goals;
       if (isObj(m.vis)) d.vis = m.vis;
       if (isObj(m.orders)) d.orders = m.orders; // adoption orders: free-form, sanitised in src/game/orders.js
+      if (isObj(m.cafeLife)) d.cafeLife = m.cafeLife; // free-form, sanitised in src/ui/cafe-life.js life()
       if (isObj(m.hub)) d.hub = { seen: Number.isInteger(m.hub.seen) && m.hub.seen >= 0 ? m.hub.seen : 0 }; // hub lane (src/ui/hub.js): the last level the map showed
       if (isObj(m.bask)) d.bask = m.bask; // R13 timed baskets + start gifts (sanitised in src/game/basket.js state())
       if (isObj(m.boss)) d.boss = m.boss; // R11 boss lane: chests (sanitised in src/game/boss.js state())

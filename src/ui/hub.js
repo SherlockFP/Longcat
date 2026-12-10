@@ -13,6 +13,7 @@ import { taskDone } from '../game/econ.js';
 import { cardsOwned, WEEKS } from '../game/r10.js';
 import { CHAPTER_LEN, CHAPTERS, PROPS } from '../../data/hub.js';
 import { goalsHtml, featGoalHtml, featGoal } from './live.js';
+import { favSpot, lifeTouch } from './cafe-life.js'; // R19 café life: favourite spots, names
 import { retMap, retRoom, retPanel } from './r11-ret.js'; // R11 retention lane: the album card, the hang card
 import { decorateMap, dockPill, chapterName as bossChapter } from './boss.js'; // boss lane: castle nodes, chest markers, the next-chest pill
 import { nextChest, MINI } from '../game/boss.js';
@@ -274,7 +275,8 @@ export function layoutResidents() {
   // residents first, then the visitors in their nooks, then the visitor at the door (dropped first if the room is full)
   room.querySelectorAll('.guest.g7:not(.visitor)').forEach((el) => {
     const bub = bubbleOf(el.dataset.id);
-    units.push({ el, kind: 'g', x0: pct(el.style.left), y0: pct(el.style.top), w0: pct(el.style.width), hf: 1, bub, extra: bub ? bub.offsetHeight + 10 : 0 });
+    const fav = favSpot(room, el.dataset.id, S); // R19: a resident whose favourite piece is built sits on it
+    units.push({ el, kind: 'g', x0: fav ? fav.x : pct(el.style.left), y0: fav ? fav.y : pct(el.style.top), w0: pct(el.style.width), hf: 1, bub, extra: bub ? bub.offsetHeight + 10 : 0 });
   });
   room.querySelectorAll('.nook7').forEach((bed) => {
     const cat = bed.nextElementSibling;
