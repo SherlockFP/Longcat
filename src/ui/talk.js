@@ -72,6 +72,7 @@ function place(text, px, py) {
   hideT = setTimeout(() => { el.hidden = true; }, SHOW);
 }
 
+export const moodLine = (id) => pick(moodOf(id)); // the profile card's mood line (cafe-life.js)
 const hide = () => { clearTimeout(hideT); if (el) el.hidden = true; };
 
 // ---- the café: a tapped guest says a personality line in its own bubble (a guest with a request keeps that one) ----

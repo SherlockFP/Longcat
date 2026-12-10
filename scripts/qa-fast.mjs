@@ -789,6 +789,74 @@ try {
     await qa('noStore(false)');
   });
 
+  // ---- R19 café life: pet reactions, profile card (EN + TR), rename, favourite spot ----
+  const COUNTER = 'counter_counter: 1, counter_pastry: 1, counter_lamps: 1, counter_chalkboard: 1';
+  const room2 = async (lg = 'en', built = COUNTER, lv = 15) => { await put(lv, { lg, extra: `cafe: { stars: 2, built: { ${built} } }` }); await boot(); await ev('document.querySelector("#cafe .tab[data-act=cafeview]")?.click()'); await sleep(900); };
+  const gsel = (id) => `#cafe.on .guest.g7[data-id=${id}]`;
+  await step('r19-cafe-pet', async () => {
+    await room2();
+    const seen = [];
+    for (let i = 0; i < 3; i++) {
+      await ev(`document.querySelector(${JSON.stringify(gsel('mochi'))}).click()`); await sleep(420);
+      seen.push((await ev('window.__qaLife.rx("mochi")')).join(','));
+      must(await ev(`document.querySelector(${JSON.stringify(gsel('mochi'))}).classList.contains('petted')`), `tap ${i + 1}: the resident is petted`);
+      await shot('r19-cafe-pet-' + (i + 1));
+      await sleep(1700); // past the 1.5 s second-tap window: a plain pet again, never the card
+    }
+    must(seen.join('|') === 'rx-purr|rx-yawn|rx-roll', 'three distinct reactions in rotation: ' + seen.join('|'));
+    must(!(await ev('!!document.querySelector("#cafecard")')), 'slow taps never open the card');
+    must((await ev('window.__qaLife.state().rx.mochi')) === 3, 'the rotation is saved');
+  });
+  for (const lg of ['en', 'tr']) {
+    await step('r19-cafe-card-' + lg, async () => {
+      await room2(lg);
+      await ev(`document.querySelector(${JSON.stringify(gsel('mochi'))}).click()`); await sleep(300);
+      await ev(`document.querySelector(${JSON.stringify(gsel('mochi'))}).click()`); await sleep(500); // the second tap within 1.5 s
+      must(await ev('!!document.querySelector("#cafecard")'), 'a second tap opens the profile card');
+      const txt = await ev('document.querySelector("#cafecard").textContent');
+      must(lg === 'en' ? /Mochi/.test(txt) && /Likes:/.test(txt) && /Moved in today/.test(txt) && /Sleepy/.test(txt) : /Mochi/.test(txt) && /Sevdikleri:/.test(txt) && /Bugün taşındı/.test(txt) && /Uykucu/.test(txt), 'card text (name, mood, likes, days) in ' + lg + ': ' + txt.slice(0, 120));
+      must(await inView('#cafecard'), 'the card is fully on screen');
+      await shot('r19-cafe-card-' + lg);
+      if (lg === 'en') { // outside tap closes; a long press opens it without a pet
+        await ev('document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))'); await sleep(150);
+        must(!(await ev('!!document.querySelector("#cafecard")')), 'an outside tap closes the card');
+        await sleep(1700);
+        await ev(`(() => { const g = document.querySelector(${JSON.stringify(gsel('biscuit'))}); g.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 5, clientY: 5 })); })()`); await sleep(750);
+        await ev(`(() => { const g = document.querySelector(${JSON.stringify(gsel('biscuit'))}); g.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); g.click(); })()`); await sleep(300);
+        must(await ev('document.querySelector("#cafecard")?.dataset.id === "biscuit" && !document.querySelector(".guest.petted")'), 'a long press opens the card and does not pet');
+      }
+    });
+  }
+  await step('r19-cafe-rename', async () => {
+    await room2();
+    await ev('window.__qaLife.open("mochi")'); await sleep(300);
+    await ev('document.querySelector("#cafecard .ccrow .ccbtn:not(.ghost)").click()'); await sleep(200);
+    must(await ev('document.activeElement === document.querySelector("#cafecard input") && document.querySelector("#cafecard input").maxLength === 12'), 'rename: the field is focused, max 12 chars');
+    await ev('(() => { const i = document.querySelector("#cafecard input"); i.value = "  <b>Mo</b>  Chi  Mochi Wow "; document.querySelector("#cafecard form").requestSubmit(); })()'); await sleep(250);
+    const nm = await ev('document.querySelector("#cafecard .ccname").textContent');
+    must(nm.length > 0 && nm.length <= 12 && !/[<>&"']/.test(nm) && nm !== 'Mochi', 'sanitised, at most 12 chars: ' + JSON.stringify(nm));
+    await shot('r19-cafe-rename');
+    await sleep(1700); // commitSoon
+    await boot('');
+    await ev('document.querySelector("#cafe .tab[data-act=cafeview]")?.click()'); await sleep(900);
+    must((await ev(`document.querySelector(${JSON.stringify(gsel('mochi'))}).getAttribute('aria-label')`)) === nm, 'the new name survives a reload');
+    await ev('window.__qaLife.open("mochi")'); await sleep(200);
+    await ev('document.querySelector("#cafecard .ccrow .ccbtn:not(.ghost)").click(); document.querySelector("#cafecard input").value = "   "; document.querySelector("#cafecard form").requestSubmit()'); await sleep(200);
+    must((await ev('document.querySelector("#cafecard .ccname").textContent')) === 'Mochi', 'an empty name returns to the default');
+  });
+  await step('r19-cafe-favourite', async () => {
+    await room2('en', `${COUNTER}, counter_tables: 1, counter_plant: 1, window_seat: 1, window_plants: 1`, 20);
+    must(await ev('!!document.querySelector(".toast")'), 'the first-time toast shows');
+    const tx = await ev('document.querySelector(".toast")?.textContent || ""');
+    must(/Luna loves the new window seat!/.test(tx), 'toast text: ' + tx);
+    const d = await ev(`(() => { const g = document.querySelector(${JSON.stringify(gsel('luna'))}); const im = document.querySelector('.d7 img[src*="decor_window_seat.webp"]'); if (!g || !im) return -1; const a = g.getBoundingClientRect(); const b = im.parentElement.getBoundingClientRect(); return Math.round(Math.hypot((a.left + a.right) / 2 - (b.left + b.right) / 2, a.bottom - b.bottom)); })()`);
+    must(d >= 0 && d < 120, 'Luna sits at her window seat (distance ' + d + 'px)');
+    await shot('r19-cafe-favourite');
+    await sleep(2600);
+    await ev('document.querySelector("#cafe .tab[data-act=cafeview]")?.click()'); await sleep(500);
+    must(!(await ev('!!document.querySelector(".toast")')) && (await ev('window.__qaLife.state().fav.luna')) === 1, 'the toast comes once only');
+  });
+
   const secs = ((Date.now() - T0) / 1000).toFixed(1);
   console.log(`\nqa-fast: ${secs}s, ${fails.length} failure(s), ${errs.length} console error(s)`);
   for (const f of fails) console.log('  FAIL ' + f);
