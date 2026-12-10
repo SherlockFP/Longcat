@@ -1,11 +1,13 @@
 // Local analytics stub: console + counters in the save. Funnel = first time each milestone was reached (a timestamp, for D1/D7 style reads).
 import { save } from './save.js';
 import { now } from './clock.js';
+import { playtest } from './playtest.js';
 
 export function track(name, props = {}) {
   const c = save.data.counters;
   c[name] = (c[name] || 0) + 1;
   save.commit();
+  playtest.rec(name, props); // R24: a no-op unless the opt-in playtest log is on
   if (import.meta.env.DEV) console.log('[an]', name, JSON.stringify(props));
 }
 

@@ -20,6 +20,7 @@ import { track, funnel, retention } from './kit/analytics.js';
 import { now } from './kit/clock.js';
 import * as iap from './kit/iap.js';
 import { pwa, initPwa } from './kit/pwa.js';
+import { playtest } from './kit/playtest.js'; // R24: opt-in local playtest log
 import * as econ from './game/econ.js';
 import * as cafe from './game/cafe.js';
 import { makeShareClip, planClip, shareFile, canRecord } from './kit/clip.js';
@@ -67,7 +68,7 @@ import './i18n-r11-vir.js';
 const UI_BACK = /^(close|closesheet|cafeback|arriveclose|arrivalclose|pcclose|home|rtlater|dareskip)$/;
 const UI_TAB = /^(cafeview|cafearea|evtab|iqtab|shoptab|stab4|rpage|albpage|archpage|iqpage|lang|toggle|shopsel|reno)$/;
 const UI_OK = /^(play|next|retry|dailyplay|dareplay|rushplay|showplay|iqplay|iqrun|arriveplay|rematch)$/;
-const UI_SILENT = /^(build|streetbuild|treat|party|hang|rthang|rthangroom|wear|qclaim|chest|loginclaim|popclaim|catchup|jobclaim|rushclaim|jarcollect|reqclaim|buy|shoppack|shopcos|shopcat|starter|restore|liferefill|shopad|adlife|shopbundle|adcoins|adhint)$/;
+const UI_SILENT = /^(ptap|build|streetbuild|treat|party|hang|rthang|rthangroom|wear|qclaim|chest|loginclaim|popclaim|catchup|jobclaim|rushclaim|jarcollect|reqclaim|buy|shoppack|shopcos|shopcat|starter|restore|liferefill|shopad|adlife|shopbundle|adcoins|adhint)$/;
 const uiKind = (el) => {
   const a = (el && el.dataset && el.dataset.act) || '';
   return UI_BACK.test(a) ? 'back' : UI_TAB.test(a) ? 'tab' : UI_OK.test(a) ? 'ok' : UI_SILENT.test(a) ? '' : 'click';
@@ -530,11 +531,18 @@ function continued(kind) {
 // the practice level offered at zero lives: any cleared level (0: none cleared yet), the latest by default
 const pracOf = () => { const m = save.data.level - 1; if (m < 1) return 0; if (!(S.pracN >= 1 && S.pracN <= m)) S.pracN = m; return S.pracN; };
 const noLivesInfo = () => ({ ms: econ.livesMs(save.data, now()), coins: save.data.coins, cost: econ.LIFE_REFILL_COST, ad: ads.available(), practice: pracOf() });
+// R24 guided recovery: L14-L19 only, the same level lost twice in a row, once per level per day
+const guidedOk = (n) => n >= 14 && n <= 19 && !!S.fails && S.fails.n === n && S.fails.k >= 2 && save.data.meta.recov[n] !== todayKey();
 // start a level unless the life gate is shut
 function tryStart(n, daily = false, show = false) {
   if (show) { startLevel(n, false, show); return true; }
   if (daily) { startLevel(n, true); return true; } // the daily puzzle: retries are free, no life is spent // Cat Show / Café Rush retries are free and unlimited: no life is spent
-  if (lifeGate() && econ.lives(save.data, now()) <= 0) {
+  if (guidedOk(n)) { // R24: two losses on L14-19 -> one free guided retry (no life, even at zero lives; the clue glow comes with the 2nd fail)
+    save.data.meta.recov[n] = todayKey();
+    save.commit();
+    S.guidedNext = true;
+    track('recovery_used', { n });
+  } else if (lifeGate() && econ.lives(save.data, now()) <= 0) {
     ui.noLives(noLivesInfo());
     if (ads.available()) ads.offer('life');
     track('no_lives_gate', { n });
@@ -622,6 +630,8 @@ function startLevel(n, daily = false, show = false) {
   const tries = (S.tries[triesKey()] = (S.tries[triesKey()] || 0) + 1);
   S.continued = false;
   S.lifeLost = false;
+  S.guided = !!S.guidedNext && !daily && !show; // R24: this attempt is the free guided retry: a loss costs no life
+  S.guidedNext = false;
   S.seatBuys = S.seatN === triesKey() ? S.seatBuys || 0 : 0; // the seat price keeps climbing across retries of one level
   S.seatN = triesKey();
   S.undid = false;
@@ -1197,6 +1207,7 @@ function failInfo() {
     store: iap.available(),
     tip: S.daily ? t('dailyRetryFree') : cur() ? t('curTry_' + cur()) : t(st && st.carriers[0] && freeCats(st).some((i) => game.board.cats[i].color === st.carriers[0].color) ? 'failTip2' : 'failTip'),
     // the first lost bench on a level offers one free Take Back (the losing tap undone), so the lesson can be applied
+    guided: !S.show && !S.daily && guidedOk(S.n), // R24: Retry is the free guided retry
     freeBack: !S.show && !S.freeBack[triesKey()] && !!st && canUndo(st),
     backLabel: S.teach ? t('funBackTap') : '', // R11 fun
     practice: !!S.show, // the Show board: Retry is free, nothing to buy
@@ -1216,7 +1227,7 @@ function onFail(silent = false) {
     econ.purrLoss(save.data);
     save.data.purr.lost = S.n;
     bossUi.onFail(S.n); // boss lane: the boss gloats over a lost boss board
-    S.lifeLost = lifeGate() && !fun.freeLoss(S.n) && econ.loseLife(save.data, now()); // R11 fun: the opening (L1-12) is practice
+    S.lifeLost = lifeGate() && !S.guided && !fun.freeLoss(S.n) && econ.loseLife(save.data, now()); // R11 fun: the opening (L1-12) is practice
   }
   save.commit();
   if (S.lifeLost) track('life_lost', { n: S.n });
@@ -1256,6 +1267,16 @@ function giveClue(n, st) {
 
 // ---- actions ----
 const actions = {
+  // R24: 5 taps on the Settings credits line switch the playtest log; Export downloads it (no network)
+  ptap() {
+    const n = now();
+    S.ptT = S.ptT && n - S.ptT.t < 2500 ? { t: S.ptT.t, k: S.ptT.k + 1 } : { t: n, k: 1 };
+    if (S.ptT.k < 5) return;
+    S.ptT = null;
+    playtest.set(!playtest.on());
+    ui.settings(settingsInfo());
+  },
+  ptexport() { playtest.download(); },
   perfgpu() { toggleGpu(); ui.settings(settingsInfo()); }, // r10 perf: the opt-in PixiJS board renderer
   click: (el) => audio.ui(uiKind(el)),
   play: () => tryStart(save.data.level),
@@ -1961,7 +1982,7 @@ async function shareHouse({ k, to, id }) {
   } finally { S.sharing = false; }
 }
 
-const settingsInfo = () => ({ notifyOk: live.eventsOpen(save.data) && notify.supported(), settings: save.data.settings, removeAds: ads.isRemoved(), canInstall: pwa.canInstall(), store: iap.available() });
+const settingsInfo = () => ({ playtest: playtest.on(), notifyOk: live.eventsOpen(save.data) && notify.supported(), settings: save.data.settings, removeAds: ads.isRemoved(), canInstall: pwa.canInstall(), store: iap.available() });
 
 // ---- boot ----
 async function boot() {
@@ -2002,6 +2023,8 @@ async function boot() {
   ui.init(actions);
   iqui.init({ game, S, actions, ui, tryStart, startLevel, streak }); // R10 iq lane: wraps game.load/on.free/on.win, adds its actions
   initPwa();
+  playtest.init();
+  pwa.setIdle(() => S.mode !== 'play' && !ui.sheet && !document.getElementById('modal') && !document.getElementById('arrival')); // R24: a new build applies at Home only
   pwa.onChange(() => { if (ui.screen === 'settings') ui.settings(settingsInfo()); });
   document.documentElement.lang = save.data.settings.lang;
   window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
@@ -2066,6 +2089,7 @@ async function boot() {
     }
   }, 250);
   setInterval(() => {
+    pwa.apply();
     econTick();
     if (S.mode === 'cafe' && ui.screen === 'cafe' && !ui.sheet && !document.getElementById('modal') && !document.getElementById('arrival')) { // the jar filled a stage, a dot or a goal moved: redraw the hub
       const L = liveHub();
@@ -2151,6 +2175,12 @@ async function boot() {
         go();
       },
       // overflow the bench with real taps (bonks are free): fill 3 seats with wrong-color cats, shrink the bench to them, tap one more
+      // R24 QA: zero lives / recovery state / a fake "new build ready" (the reload is a counter) / the playtest log
+      recov: () => ({ guided: S.guided, lives: econ.lives(save.data, now()), used: { ...save.data.meta.recov }, fails: S.fails }),
+      zeroLives: () => { save.data.lives.n = 0; save.commit(); },
+      update: (go) => { let c = 0; pwa.qaReload(() => { c++; }); window.__qaReloads = () => c; if (go) pwa.updateReady(); return { screen: ui.screen, mode: S.mode }; },
+      ptOn: (on = true) => { playtest.set(on); return playtest.on(); },
+      ptData: () => playtest.data(),
       clue: () => ({ shown: S.clueId != null, hint: game.hintId, fails: S.fails }), // R21 QA
       failNow() {
         let shrunk = false;

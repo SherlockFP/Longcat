@@ -649,7 +649,8 @@ export const ui = {
     const takeBack = back && !info.practice ? `<button class="btn green sm tb" data-act="takeback">${img('v2/ui_undo.webp', 'mini')}<b>${info.backLabel || t('takeBack')}</b><small>${t('free')}</small></button>` : '';
     // R19: ONE primary action (Take back while it is free, else Retry); Retry moves under "More help" with the paid
     // options. The Starter Bundle and any cash item never show here (info.offer is no longer read).
-    const retryOpt = takeBack ? opt('retry', 'mint', '<i class="oi rtry">&#8635;</i>', t('retry'), '') : '';
+    const rl = info.guided ? t('guidedRetry') : t('retry'); // R24: the free guided retry (L14-19, after two losses)
+    const retryOpt = takeBack ? opt('retry', 'mint', '<i class="oi rtry">&#8635;</i>', rl, '') : '';
     const more = info.practice ? [] : [retryOpt, scoop, seat, ad].filter(Boolean);
     root.insertAdjacentHTML('beforeend', `
 <div class="backdrop offerb" id="modal">${tag}<div class="card cream offer slim r7fail">
@@ -657,7 +658,7 @@ export const ui = {
   <div class="why">${info.why || t('offerSub')}</div>
   ${info.lifeLost ? `<div class="lifeline">&#9829; ${t('lifeLost')}</div>` : ''}
   ${info.tip ? `<div class="tip">${info.tip}</div>` : ''}
-  <div class="row frow">${takeBack || `<button class="btn sm" data-act="retry">${t('retry')}</button>`}<button class="round" data-act="home" aria-label="${t('home')}"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></button></div>
+  <div class="row frow">${takeBack || `<button class="btn sm" data-act="retry">${rl}</button>`}<button class="round" data-act="home" aria-label="${t('home')}"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></button></div>
   ${more.length || (short && !info.practice) ? `<button class="morechip" data-act="morehelp"><b>${t('moreHelp')}</b><i>&#9662;</i></button>${more.length ? `<div class="opts morebox n${more.length}">${more.join('')}</div>` : ''}` : ''}
   ${info.practice ? '' : short}
 </div></div>`);
@@ -688,11 +689,11 @@ export const ui = {
 <div class="backdrop" id="modal"><div class="card cream settings">
   <h2 class="title navy">${t('settings')}</h2>
   <div class="setgrid">${tog('sound', t('sound'))}${tog('music', t('music'))}${tog('haptics', t('haptics'))}${tog('big', t('bigText'))}${tog('chatter', t('chatter'))}${info.notifyOk ? tog('notify', t('notifications')) : ''}</div>
-  <div class="setrow"><span>${t('language')}</span><div class="segs">${langs}</div></div>${gpuRow()}
+  <div class="setrow"><span>${t('language')}</span><div class="segs">${langs}</div></div>${gpuRow()}${info.playtest ? `<div class="setrow"><span>${t('playtestLog')}</span><button class="seg wide" data-act="ptexport">${t('export')}</button></div>` : ''}
   ${info.canInstall ? `<div class="setrow"><span>${t('installApp')}</span><button class="seg wide" data-act="install">${t('install')}</button></div>` : ''}
   ${info.store === false && !info.removeAds ? '' : `<div class="setrow"><span>${t('removeAds')}</span>${info.removeAds ? `<b class="owned">${t('owned')}</b>` : `<button class="seg wide" data-act="shop">${t('shop')}</button>`}</div>`}
   ${info.store === false ? '' : `<div class="setrow"><button class="link" data-act="restore">${t('restore')}</button></div>`}
-  <p class="credits" style="margin:4px 0 6px;font-size:12px;line-height:1.35;opacity:.7;text-align:center">${t('credits')}: IgnasD, Kerzoven, AntumDeluge, Traceletz, EZduzziteh, rubberduck, PWL, Spring Spring, Fupi, MintoDog (CC0, OpenGameArt.org), Zeno Studio (UI)<b class="madeby" style="display:block;margin-top:2px;font-weight:800;letter-spacing:.04em">Made by Sher</b></p>
+  <p class="credits" data-act="ptap" style="margin:4px 0 6px;font-size:12px;line-height:1.35;opacity:.7;text-align:center">${t('credits')}: IgnasD, Kerzoven, AntumDeluge, Traceletz, EZduzziteh, rubberduck, PWL, Spring Spring, Fupi, MintoDog (CC0, OpenGameArt.org), Zeno Studio (UI)<b class="madeby" style="display:block;margin-top:2px;font-weight:800;letter-spacing:.04em">Made by Sher</b></p>
   <button class="btn teal" data-act="close">${t('close')}</button>
 </div></div>`);
   },

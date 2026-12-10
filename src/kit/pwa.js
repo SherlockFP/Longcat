@@ -1,10 +1,16 @@
 // PWA glue: service worker (production only) + the "install app" prompt the browser offers on supported browsers.
 let deferred = null;
 let onChange = () => {};
+// R24: a new build waits until the player is home (map / café, nothing open); progress lives in localStorage, so a reload loses nothing
+let pending = false, idle = () => true, reload = () => location.reload();
 
 export const pwa = {
   canInstall: () => !!deferred,
   onChange: (fn) => { onChange = fn; },
+  setIdle: (fn) => { idle = fn; },
+  updateReady() { pending = true; pwa.apply(); },
+  apply() { if (pending && idle()) { pending = false; reload(); } },
+  qaReload: (fn) => { reload = fn; return pending; }, // QA: swap the reload for a counter
   async install() {
     const e = deferred;
     if (!e) return false;
@@ -32,10 +38,9 @@ export function initPwa() {
     onChange();
   });
   if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-    // a new deploy's worker takes over: reload once so the phone runs it now, not on some later open
+    // a new deploy's worker takes over: reload once at Home so the phone runs it now, not mid-puzzle
     const had = !!navigator.serviceWorker.controller;
-    let reloaded = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded) { reloaded = true; location.reload(); } });
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) pwa.updateReady(); });
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').then((r) => r.update()).catch(() => {});
     });

@@ -38,7 +38,7 @@ const defaults = () => ({
   drec: { n: 0, last: -1, got: 0 },
   jobs: { day: -1, p: [0, 0], paid: 0 },
   fr: { list: [], sent: [] },
-  meta: { firstOpen: 0, sessions: 0, funnel: {}, ret: {}, shareNudge: 0, buildNudge: 0, dares: 0, bestChain: 0, nick: '' }, // shareNudge: the first "show a friend" prompt was shown; buildNudge: the first affordable café build led a win card (R16); dares: friend challenges played; bestChain: the best bench chain ever (a new best is a share moment); nick: the optional name on this player's dares
+  meta: { firstOpen: 0, sessions: 0, funnel: {}, ret: {}, shareNudge: 0, buildNudge: 0, dares: 0, bestChain: 0, nick: '', recov: {} }, // shareNudge: the first "show a friend" prompt was shown; buildNudge: the first affordable café build led a win card (R16); dares: friend challenges played; bestChain: the best bench chain ever (a new best is a share moment); recov: level -> day of its free guided retry (R24, L14-19); nick: the optional name on this player's dares
 });
 
 function guessLang() {

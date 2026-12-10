@@ -1177,6 +1177,49 @@ try {
     await shot('r21-clue');
   });
 
+  // ---- R24 systems: guided recovery (L14-19), deferred PWA update, opt-in playtest export ----
+  await step('r24-sys-recovery', async () => {
+    const failRetryBtn = async () => { await qa('failNow()'); await waitFor('window.__qa.state().screen === "fail"', 20000); await sleep(500); };
+    const label = () => ev('document.querySelector("#modal [data-act=retry]").textContent');
+    await put(15); await boot(); await qa('level(15)'); await sleep(900); await closeCards();
+    await failRetryBtn();
+    must(!/guided|rehberli/i.test(await label()), 'after ONE fail Retry is the plain button');
+    await ev('document.querySelector("#modal [data-act=retry]").click()'); await waitFor('window.__qa.state().screen === "play"', 8000); await sleep(900);
+    await failRetryBtn();
+    must(/guided|rehberli/i.test(await label()), 'after TWO fails Retry reads as the free guided retry');
+    await qa('zeroLives()');
+    await ev('document.querySelector("#modal [data-act=retry]").click()'); await waitFor('window.__qa.state().screen === "play"', 8000);
+    await waitFor('window.__qa.clue().shown', 4000);
+    let r = await qa('recov()');
+    must(r.guided && r.used['15'], 'the guided retry starts at ZERO lives, with the clue glow, and is marked used today: ' + JSON.stringify(r));
+    await failRetryBtn();
+    r = await qa('recov()');
+    must(r.lives === 0 && !/guided|rehberli/i.test(await label()), 'a loss in the guided retry costs no life and the offer is spent for today: ' + JSON.stringify(r));
+    await shot('r24-sys-recovery');
+  });
+
+  await step('r24-sys-update-deferred', async () => {
+    await put(15); await boot(); await qa('level(15)'); await sleep(900); await closeCards();
+    await qa('update(true)');
+    await sleep(2300);
+    must((await ev('window.__qaReloads()')) === 0, 'a new build ready mid-puzzle does NOT reload');
+    await ev('document.querySelector("[data-act=home]")?.click()'); await sleep(2500);
+    await waitFor('window.__qaReloads() >= 1', 6000);
+    must((await ev('window.__qaReloads()')) === 1, 'the reload runs once, when the player is back on the map/café home');
+  });
+
+  await step('r24-sys-playtest-export', async () => {
+    await put(14); await boot();
+    await qa('ptOn(true)'); await qa('level(14)'); await sleep(900); await closeCards();
+    await qa('failNow()'); await waitFor('window.__qa.state().screen === "fail"', 20000);
+    const d = await qa('ptData()');
+    const s = d.sessions[d.sessions.length - 1];
+    const lv = s && s.levels && s.levels['14'];
+    must(d.v === 1 && Array.isArray(d.sessions) && lv && lv.attempts >= 1 && lv.benchFails >= 1 && 'clues' in lv, 'export JSON has per-level attempts / benchFails / clues: ' + JSON.stringify(d).slice(0, 400));
+    must('firstBuild' in s && 'dare' in s && Array.isArray(s.ev) && s.frame && s.frame.target === 20 && typeof s.frame.p95 === 'number', 'export JSON has firstBuild, dare, events and frame p95: ' + JSON.stringify(s).slice(0, 400));
+    await qa('ptOn(false)');
+  });
+
   // ---- R21/R22 retuned boards (QA_ONLY=r21-boards): L15 hard, L41 teach, L55 teach, R22 spikes/bosses ----
   await step('r21-boards', async () => {
     for (const n of [15, 41, 55, 25, 67, 75, 80, 82, 89, 98, 100]) {
