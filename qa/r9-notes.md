@@ -612,3 +612,16 @@ Merged `r19/ui`, `r19/cafe`, `r19/juice` into main with `--no-ff` (conflicts onl
 - Practice: the Out of lives sheet swaps its Close link (the header X stays) for `< Practice level N >` (latest cleared level, stepper wraps). `S.show = { kind: 'practice' }`: no life, no coins / stars / chests / quests / records / café / dare; HUD says "Practice N"; win card is "Nice!" + Back. Next uncleared level still needs a life.
 - The "basket dropped" note now sits inside the win card under the title on a solid background (it floated above the card, over the HUD pills).
 - QA: r20-ui-notice-375 / -320, r20-ui-practice-entry, r20-ui-practice-board (+ win card), r20-ui-toast-hud.
+
+## R20 (finale, bench clarity, notice director, practice, autonomous café)
+Merged `r20/board`, `r20/ui`, `r20/cafe` into main with `--no-ff` (one conflict, `scripts/qa-fast.mjs`, both sides kept). `qa/r20-difficulty.md` (level curve audit, 100 levels) committed. Nothing pushed.
+- Finale + director agree: `Game.startFinale` calls `on.finale`, main clears the HUD combo pill, `notice.reset()` and `notice.hold(2500, crit)`; the canvas chain popups are cleared too. No board message during the finale, then the win card.
+- Bugs fixed at integration:
+  - `notice.post` pre-empt: `old.hide()` ended the old message, whose `next()` started a waiting flavour toast under the new one (two messages at once). `cur` is now taken before `hide()`.
+  - Win card was 17 px too tall with the new basket note pill (scroll on 375x667): the note is now one plain line (no pill).
+  - Practice sheet: the two stepper arrows were squeezed to slivers at the card edge (the button was full width); practice play time was counted in `iq.play` -> not counted; the hint line was white on cream.
+  - QA only: cafe activity step built the whole counter floor (the view then moves up a floor), `winNow(ms)` paced for the finale step, notice step waits for the bubble pop-in, talk steps clear the hint card first, bench-extra frame hides the retry card.
+- qa:fast default 290 s, 0 failures. Legacy QA_ALL chunks: 245 s and 284 s. Remaining: r13-l1-hint flaked once under load (passes alone), f23-a11y shop buy buttons 37 px high (shop.css, not touched by R20).
+- `npm run check`: only the gen-time assert fails (worst gen 185-193 ms vs 60 ms) twice; everything else passes.
+- Perf (PERF_RATES=4): L1 p95 16.8, rapid6 p95 16.8 (game 10 ms), chain p95 16.7 (game 4 ms). One run on a loaded machine read rapid6 66 ms; the rerun and the R19 baseline commit read 16.8.
+- Weak: cafe poses are squash and tilt of the idle sprite (a nap is a squashed cat, Mochi sits half behind the table vase); the instant position change has no walk; TR 320 "Canların bitti!" title wraps left-aligned (pre-existing); the finale hop only reaches carriers still driving off; the fallback finale (events pending) has no bounce.
