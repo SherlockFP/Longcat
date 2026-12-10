@@ -551,15 +551,15 @@ try {
 
   // ---- R16 fix lane (sol-r15-1): one track on the early win card, L9 taught on the bench, one message per lesson, a
   // calm map (QA_ONLY=r16-fix) ----
-  const nextInfo = () => ev(`(() => { const b = document.querySelector('#modal .card.win [data-act=next]'); if (!b) return null; const r = b.getBoundingClientRect();
-    const side = [...document.querySelectorAll('#modal .card.win .r7row > :not([data-act=next])')].map((e) => e.getBoundingClientRect().height);
+  const nextInfo = () => ev(`(() => { const b = document.querySelector('#modal .card.win [data-act=winbuild]') || document.querySelector('#modal .card.win [data-act=next]'); if (!b) return null; const r = b.getBoundingClientRect();
+    const side = [...document.querySelectorAll('#modal .card.win .r7row > *')].filter((e) => e !== b).map((e) => e.getBoundingClientRect().height);
     return { h: Math.round(r.height), w: Math.round(r.width), cw: document.querySelector('#modal .card.win').clientWidth, side: Math.round(Math.max(0, ...side)), compact: !!document.querySelector('#modal .card.win.compact') }; })()`);
   for (const lg of ['en', 'tr']) {
     await step('r16-fix-win-' + lg, async () => {
       // L6, no café star yet: this first clear makes the Wooden counter (1 star) affordable
       await put(6, { lg }); await boot(); await qa('level(6)'); await sleep(600); await qa('slow(5)'); await qa('winNow()');
       await winCard(); await qa('slow(1)'); await sleep(400);
-      must(await ev('!!document.querySelector("#modal .mainrew .cafebar.go")'), 'the first affordable build leads the card');
+      must(await ev('!!document.querySelector("#modal .mainrew .cafebar.go") && !!document.querySelector("#modal [data-act=winbuild][data-id]")'), 'the first affordable build leads the card and Build names it');
       must(await ev('JSON.parse(localStorage.getItem("lco_save")).meta.buildNudge === 1'), 'the build nudge is spent once shown');
       must(await ev('!document.querySelector("#modal .purr") && document.querySelectorAll("#modal .rttm").length === 1 && !!document.querySelector("#modal .rttm.one")'), 'early: one café line, no streak, one plain come-back-tomorrow line (R17)');
       const nx = await nextInfo();
@@ -571,7 +571,7 @@ try {
       // the next clear: the build waits as the quiet café line, never the lead again
       await qa('level(7)'); await sleep(600); await closeCards(); await qa('slow(5)'); await qa('winNow()');
       await winCard(); await qa('slow(1)'); await sleep(400);
-      must(await ev('!document.querySelector("#modal .mainrew .cafebar") && !!document.querySelector("#modal .cafebar")'), 'second win: the build is the café line, not the lead');
+      must(await ev('!document.querySelector("#modal .cafebar") && !document.querySelector("#modal [data-act=winbuild]") && !!document.querySelector("#modal [data-act=next]")'), 'R24 second win: no build line, Next is the one primary button');
       await shot('r16-fix-win2-' + lg);
     });
   }
@@ -1266,6 +1266,72 @@ try {
     must(!(await ev(`!!document.querySelector(${JSON.stringify(gsel('mochi'))} + ' .acc7')`)) && (await ev('window.__qaLife.state().acc.luna')) === 'crown', 'one crown: it moves to Luna, Mochi loses it');
     await ev("window.__qaLife.equip('luna', '')"); await sleep(200);
     must(!(await ev('!!document.querySelector("#cafe .guest .acc7")')), 'taking it off clears the overlay');
+  });
+
+  // ---- R24 ui lane (sol-r24-1): the notice lane, the one-action win card, one share start ----
+  const r24Notice = (nm, w, h, lg, big, lv) => step(`r24-ui-notice-${nm}-L${lv}-${lg}${big ? '-big' : ''}`, async () => {
+    if (w !== 375) await size(w, h);
+    try {
+      await put(lv + 1, { lg, extra: `settings: { lang: '${lg}', sound: false, music: false, haptics: false, big: ${big} }` }); await boot(); await qa('level(' + lv + ')'); await sleep(900); await closeCards();
+      await sleep(800);
+      // every board message that can be visible now, then a toast and a cue forced in turn: none may touch the cells or the boosters
+      const clear = async (what) => {
+        const L = await qa('layout()');
+        const bad = await ev(`(() => { const out = []; const bo = document.querySelector('.boosters')?.getBoundingClientRect();
+          for (const s of ['.ordintro', '.toast.inplay', '#tut', '#talk', '.tut']) { const e = document.querySelector(s); if (!e || e.hidden || !e.getClientRects().length || +getComputedStyle(e).opacity < 0.05) continue; const r = e.getBoundingClientRect();
+            if (r.top < ${L.cellsB} - 1) out.push(s + ' covers the bottom row (' + Math.round(r.top) + ' < ' + ${L.cellsB} + ')'); if (bo && r.bottom > bo.top + 1) out.push(s + ' covers the boosters'); if (r.left < -1 || r.right > innerWidth + 1) out.push(s + ' off screen'); }
+          return out.join('; '); })()`);
+        must(!bad, `${what}: ${bad}`);
+      };
+      await clear('level notice');
+      await shot(`r24-ui-notice-${nm}-L${lv}-${lg}${big ? '-big' : ''}`);
+      await ev("window.__qa.toast('Notice lane check')"); await sleep(500); await clear('toast');
+      await ev("window.__qa.tutSet('Pick the green cat first')"); await sleep(500); await clear('cue');
+      await qa('tutSet("")');
+    } finally { if (w !== 375) await size(375, 667); }
+  });
+  for (const [nm, w, h] of [['375', 375, 667], ['320', 320, 568]]) {
+    for (const lv of [14, 41]) {
+      await r24Notice(nm, w, h, 'en', false, lv);
+      await r24Notice(nm, w, h, 'tr', true, lv);
+    }
+  }
+  await step('r24-ui-notice-reset', async () => {
+    await put(14); await boot(); await qa('level(14)'); await sleep(900); await closeCards();
+    await ev("window.__qa.toast('A')"); await ev("window.__qa.tutSet('B')"); await sleep(200);
+    await ev("window.__qa.noticeReset && window.__qa.noticeReset()"); await sleep(300);
+    const n = await ev(`(() => ['.ordintro', '.toast.inplay', '#tut', '#talk'].filter((s) => { const e = document.querySelector(s); return e && !e.hidden && e.getClientRects().length && +getComputedStyle(e).opacity > 0.05; }).length)()`);
+    must(n === 0, 'reset leaves zero notices: ' + n);
+  });
+  for (const [nm, w, h] of [['320', 320, 568], ['375', 375, 667]]) {
+    for (const [lg, big] of [['en', false], ['tr', true]]) {
+      await step(`r24-ui-win-${nm}-${lg}${big ? '-big' : ''}`, async () => {
+        if (w !== 375) await size(w, h);
+        try {
+          await put(6, { lg, extra: `settings: { lang: '${lg}', sound: false, music: false, haptics: false, big: ${big} }` }); await boot(); await qa('level(6)'); await sleep(600); await qa('slow(5)'); await qa('winNow()');
+          await winCard(); await qa('slow(1)'); await sleep(400);
+          const c = await ev(`(() => { const k = document.querySelector('#modal .card.win'); const vis = (e) => !e.closest('.dsheet') && e.getClientRects().length > 0;
+            return { fit: k.scrollHeight <= k.clientHeight + 1, ach: [...k.querySelectorAll('.ach li, .clipdet i, .moment')].filter(vis).length, rows: k.querySelectorAll('.rrow').length,
+              prim: [...k.querySelectorAll('.btn')].filter((e) => vis(e) && !e.classList.contains('sharebtn')).length, build: k.querySelector('[data-act=winbuild]')?.dataset.id || '', name: k.querySelector('.cafebar.go small')?.textContent || '' }; })()`);
+          must(c.fit && c.rows === 1 && c.ach <= 1 && c.prim === 1, 'one achievement, one reward row, one primary button, no scroll: ' + JSON.stringify(c));
+          must(c.build && c.name, 'the first affordable build leads: Build names its item: ' + JSON.stringify(c));
+          must(await inView('#modal [data-act=winbuild]'), 'Build is on screen');
+          await shot(`r24-ui-win-${nm}-${lg}${big ? '-big' : ''}`);
+          await ev('document.querySelector("#modal [data-act=winbuild]").click()'); await sleep(900);
+          must(await ev(`!!document.querySelector('[data-act=build][data-id="${c.build}"]')`), 'Build opens the café on the item it named: ' + c.build);
+        } finally { if (w !== 375) await size(375, 667); }
+      });
+    }
+  }
+  await step('r24-ui-share-sheet', async () => {
+    await put(60, { extra: 'meta: { sessions: 4, shareNudge: 1, bestChain: 8 }' }); await boot(); await qa('level(25)'); await sleep(600); await closeCards();
+    await qa('moment("sweep")'); await qa('slow(5)'); await qa('winNow()');
+    await winCard(); await qa('slow(1)'); await sleep(500);
+    const n = await ev(`[...document.querySelectorAll('#modal .card.win [data-act=share], #modal .card.win [data-act=shareclip], #modal .card.win [data-act=daresheet]')].filter((e) => !e.closest('.dsheet') && !e.hidden && e.getClientRects().length).length`);
+    must(n === 1, 'one share start on the card: ' + n);
+    await ev('document.querySelector("#modal .card.win [data-act=daresheet]").click()'); await sleep(300);
+    must(await inView('#modal .dsheet [data-act=share]') && !!(await ev('document.querySelector("#modal .dsheet [data-act=shareclip]")')), 'the sheet holds the link first and the clip as an option');
+    await shot('r24-ui-share-sheet');
   });
 
   const secs = ((Date.now() - T0) / 1000).toFixed(1);

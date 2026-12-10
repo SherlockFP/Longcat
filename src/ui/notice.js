@@ -72,6 +72,7 @@ export function hold(ms, minPri = PRI.order) {
 export function reset() {
   holdUntil = 0;
   holdPri = PRI.order;
-  if (cur) end(cur);
+  // R24: the queue goes first, else ending the visible one would promote a queued order while clearing
   for (const m of wait.splice(0)) { m.done = true; if (m.drop) m.drop(); }
+  if (cur) end(cur);
 }

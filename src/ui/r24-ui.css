@@ -1,0 +1,4 @@
+/* R24: win card with Build as the one primary button: Next is a quiet link under it */
+#modal .card.win .nextrow .btn[data-act=winbuild], #modal .card.win > .btn[data-act=winbuild] { min-height: 54px; }
+.card.win .wnext { display: block; margin: 0 auto; padding: 2px 14px; min-height: 28px; font-size: 14px; color: #fff; opacity: .9; text-shadow: 0 1px 0 rgba(0,40,40,.5); }
+.card.win.compact .wnext { margin-top: 0; }

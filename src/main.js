@@ -78,6 +78,7 @@ import { bigText } from './kit/a11y.js';
 import { isBoss } from './game/boss.js'; // R17: CrazyGames happytime on boss clears
 import * as bossUi from './ui/boss.js'; // R11 boss lane: boss every 20 levels, chests (src/game/boss.js)
 import './ui/r19-ui.css'; // R19 ui lane: win stars, fail modal, map, settings, HUD fixes (last, so it wins ties)
+import './ui/r24-ui.css'; // R24 ui lane: win card one action, the Next link
 import * as talk from './ui/talk.js'; // R16: talking cats (board bubbles, café guest lines, Settings > Cat chatter)
 
 const HINT_COST = 60;
@@ -305,7 +306,7 @@ function threadInfo() {
   let wins = 0;
   for (let n = d.level, got = have; got < need && wins < 50; n++, wins++) got += { boss: 3, hard: 2 }[levelKind(n)] || 1;
   const next = cafe.pending(nr.task.area)[0];
-  return { who: nr.id, name: nr.name, have, need, wins, task: cafe.loc((next || nr.task).name) };
+  return { who: nr.id, name: nr.name, have, need, wins, task: cafe.loc((next || nr.task).name), id: (next || nr.task).id };
 }
 // one funnel event per thread step and resident (map, win card, built), with the session it happened in
 function threadStep(step, th) {
@@ -840,7 +841,11 @@ function onWin(stars) {
   if (first) for (const [lv, k] of [[1, 'l1'], [3, 'l3'], [10, 'l10']]) if (S.n === lv) funnel(k);
   audio.clear();
   haptics.success();
-  const canBuild = !S.daily && d.level >= CAFE_FROM && cafe.anyAffordable();
+  const nextTask = !S.daily && d.level >= CAFE_FROM ? cafe.ALL_TASKS.find((x) => !cafe.isBuilt(x.id)) : null;
+  const th = !S.daily ? threadInfo() : null;
+  // R24: Build shows only when the very build the card names is affordable now (not just "some" build), and it opens that build
+  const bTask = th ? cafe.ALL_TASKS.find((x) => x.id === th.id) || nextTask : nextTask;
+  const canBuild = !!bTask && cafe.canAfford(bTask);
   // R16 (sol-r15 fix 1): the first ~30 minutes stay on one track: Next plus one café line on the win card, and the first
   // affordable build leads one win card only (after that the café line stays a quiet Build button)
   const early = !S.daily && S.n <= EARLY;
@@ -850,10 +855,8 @@ function onWin(stars) {
   const peak = game.state ? game.state.benchPeak : 0;
   const title = !S.undid && !S.continued && peak <= 1 ? 'winTitle' : !S.continued && peak <= 2 ? 'winTitle2' : 'winTitle1';
   const res = cafe.RESIDENTS.filter((r) => cafe.isBuilt(r.task.id)).at(-1); // the newest resident peeks over the card
-  const nextTask = !S.daily && d.level >= CAFE_FROM ? cafe.ALL_TASKS.find((x) => !cafe.isBuilt(x.id)) : null;
   const nr = nextTask && cafe.nextResident();
-  const th = !S.daily ? threadInfo() : null;
-  const cafeNext = nextTask && { sprite: nextTask.sprite, cost: nextTask.cost || 1, name: cafe.loc(nextTask.name), stars: cafe.stars(), res: nr && { id: nr.id, name: nr.name, left: Math.max(0, cafe.starsToResident(nr) - cafe.stars()) }, thread: th };
+  const cafeNext = nextTask && { buildId: bTask.id, buildSprite: bTask.sprite, buildName: cafe.loc(bTask.name), buildCost: bTask.cost || 1, sprite: nextTask.sprite, cost: nextTask.cost || 1, name: cafe.loc(nextTask.name), stars: cafe.stars(), res: nr && { id: nr.id, name: nr.name, left: Math.max(0, cafe.starsToResident(nr) - cafe.stars()) }, thread: th };
   threadStep('win', th);
   // what the player pulled off, from their own moves only: the best bench chain, a clear without parking
   const ach = [];
@@ -944,8 +947,7 @@ function clipPreview() {
     if (token !== S.winToken || ui.screen !== 'win' || !clip.has()) return;
     const cv = document.querySelector('#modal .chainclip canvas');
     if (cv) clip.start(cv);
-    const b = document.querySelector('#modal [data-act=shareclip]');
-    if (b) b.hidden = false;
+    document.querySelectorAll('#modal [data-act=shareclip], #modal .clipshare').forEach((b) => { b.hidden = false; }); // the card's thumbnail and the sheet's clip button
     vir.onWinCard(); // R11 vir: the QR card is drawn (the video waits for a tap)
   }, 60); // one frame after the card mounts: the card's pop-in starts before the replay to the peak runs
 }
@@ -983,7 +985,7 @@ function makeClip(bg) { // bg (R11 vir): started by the win card, not a tap
     x.style.removeProperty('--p');
     label(x, t(r ? 'clipSend' : 'shareClipBtn'));
     clipCap(r ? t('clipSend') : '');
-    if (r) x.classList.add('ready');
+    if (r) { x.classList.add('ready'); document.querySelector('#modal .clipshare[data-act=daresheet]')?.classList.add('ready'); }
     return r;
   });
 }
@@ -1259,6 +1261,11 @@ const actions = {
   play: () => tryStart(save.data.level),
   daily: () => tryStart(dailyLevel(), true),
   cafe: () => startHome(),
+  winbuild({ id }) { // R24: the win card's Build opens the café on the area of the build it names
+    const task = cafe.ALL_TASKS.find((x) => x.id === id);
+    startHome();
+    if (task && S.mode === 'cafe') { S.area = task.area; ui.cafe(cafeInfo()); }
+  },
   starter() { if (!starterOpen()) return; ui.starter(); track('starter_open', { from: S.mode }); },
   cafeback() { ui.cafe(cafeInfo()); },
   residents: () => ui.residents(),
@@ -2295,6 +2302,7 @@ async function boot() {
         return free.find((i) => game.board.cats.some((k) => k.kittenOf === i && st.alive[k.id])) ?? null;
       },
       tut: () => document.getElementById('tut')?.textContent || '',
+      noticeReset: () => notice.reset(), // R24 QA
       tutSet: (s) => ui.setTut(s), // R20 QA: a mid-level cue (critical) through the notice director
       practicing: () => practicing(),
       snap: () => JSON.stringify(Object.fromEntries(Object.entries(save.data).filter(([k]) => !['meta', 'lives', 'counters', 'settings', 'clock'].includes(k)))), // R20 QA: everything a win could pay or record

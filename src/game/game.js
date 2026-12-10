@@ -29,6 +29,8 @@ const CONFETTI = ['#ff7a1a', '#ffd43b', '#3fd0c4', '#ff6b9a', '#7c5cff', '#6bd36
 const RUN_EASE = 1.35; // sprint: fast launch, gentle brake into the carrier
 const rampD = (u) => 1 - Math.pow(1 - clamp(u, 0, 1), RUN_EASE);
 const LANE = 34; // px kept free above the booster bar for toasts
+const MSG_LANE = 24; // R24: extra px the r7 board keeps clear for a one-line notice (toast / order strip, ~30 px tall) above the booster bar
+const ARROW_AIR = 12; // R24: air between a lesson card and the exit arrows past the bottom row
 const PLAQUE_B = 47; // R11 pres: CSS bottom of the LEVEL plaque under the safe area (r7.css .hud-top2: 6px + a 42px row, the 40px plaque centred)
 const smooth = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 
@@ -156,10 +158,10 @@ export class Game {
         top = this.benchY + this.bw * (r7 ? 0.5 : 0.4) + (r7 ? 2 : 6);
         this.boardTop = top;
         this.laneB = (r7 ? 80 : 84) * k + this.safeB + (this.extraBottom || 0) * (r7 ? 0.55 : 1) + 2; // r7: the hint is a bubble that may overlap the rug's bottom edge // CSS bottom of the toast lane above the booster bar (and the hint card)
-        bottom = this.demo ? this.bottom : this.laneB + (r7 ? 12 : LANE) + (this.tipExtra || 0); // r7: toasts may sit over the rug's bottom edge; a 2-line hint lifts the board by its extra lines
+        bottom = this.demo ? this.bottom : this.laneB + (r7 ? 12 + MSG_LANE : LANE) + (this.tipExtra || 0); // R24: r7 reserves the one-line notice lane (MSG_LANE) so a toast / order strip never covers the bottom row // r7: toasts may sit over the rug's bottom edge; a 2-line hint lifts the board by its extra lines
         // R11 fix round 1 (pres): the teaching card gets its own slot. Its box sits 8 px under the lane line (r7.css .tut) and
         // its tail pokes 10 px above it; the rug's rim may run under the card, the cells end above the tail
-        if (r7 && !this.demo && this.tutH) bottom = Math.max(bottom, this.laneB - 8 + this.tutH + 12 - padOut);
+        if (r7 && !this.demo && this.tutH) bottom = Math.max(bottom, this.laneB - 8 + this.tutH + 12 - padOut + ARROW_AIR); // R24: + air for the exit arrows past the bottom row
       }
       const availH = H - top - bottom - 2 * padOut;
       this.cell = Math.max(16, Math.floor(Math.min(availW / w, availH / h, 74)));
