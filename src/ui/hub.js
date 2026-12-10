@@ -13,7 +13,7 @@ import { taskDone } from '../game/econ.js';
 import { cardsOwned, WEEKS } from '../game/r10.js';
 import { CHAPTER_LEN, CHAPTERS, PROPS } from '../../data/hub.js';
 import { goalsHtml, featGoalHtml, featGoal } from './live.js';
-import { favSpot, lifeTouch } from './cafe-life.js'; // R19 café life: favourite spots, names
+import { favSpot, lifeTouch, lifeLayout } from './cafe-life.js'; // R19 café life: favourite spots, names
 import { retMap, retRoom, retPanel } from './r11-ret.js'; // R11 retention lane: the album card, the hang card
 import { decorateMap, dockPill, chapterName as bossChapter } from './boss.js'; // boss lane: castle nodes, chest markers, the next-chest pill
 import { nextChest, MINI } from '../game/boss.js';
@@ -373,6 +373,7 @@ export function layoutResidents() {
   lifeTouch(room); // R19: resident names, move-in day, the favourite-spot toast
   return res;
 }
+lifeLayout(layoutResidents); // R20: a resident that moves to another piece of furniture re-lays the room
 // the web font arrives after the first layout: the bubbles and rail labels grow, so the room is laid out again
 try { document.fonts.addEventListener('loadingdone', () => { if (!mapOn && document.querySelector('#cafe.on')) layoutResidents(); }); } catch { /* no font API */ }
 
