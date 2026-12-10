@@ -1,0 +1,32 @@
+# GPT-6.2 (Extra High, browser ChatGPT) review, R19 (2026-12-10)
+
+Input: 14 phone frames (375x667) + R13-R17 notes. Four personas. Condensed by Claude.
+
+| Presentation | Appeal | Juice | Fun | Retention | Virality | Overall |
+|---:|---:|---:|---:|---:|---:|---:|
+| 8.5 | 8.5 | 6.5 | 7.5 | 7 | 6.5 | 7.5 |
+
+Persona scores: F2P 7.5, cozy 8, child 8, juice 6.5 (provisional: no motion/audio seen).
+
+## Persona notes
+- **F2P:** enough systems; stop adding horizontal content. Make "finish puzzle -> improve café" one continuous loop. Economy (coins, stars, lives, boosters, timers) risks being too complex. A visible $4.99 offer contradicts "no real-money backend". Win screen is a hierarchy problem.
+- **Cozy:** café is the strongest asset but feels like an upgrade menu, not a living home. Cats need personalities, favourite furniture, spontaneous activities; each resident should feel like a character. Failure should feel forgiving. Map has too many destinations/notifications.
+- **10-year-old:** loves long cats, talking cats, the fluffy boss. Confused by: why a cat can't move, two cats stuck together (pair), what happens when cushions fill. Wants: pet cats, name them, silly hats, rainbow cat from a chest. Doesn't care about times/records. Too many buttons.
+- **Juice:** anticipation (crouch, ear wiggle, stretch before launch); impact (carrier bounce, thump, tiny stars, latch sound on landing); chain escalation (x5 must feel far bigger than x2); failure (blocked cat bumps, compresses, reacts; no silent rejected input). Every tap: immediate, understandable, emotional response. Localised shake for big moments only.
+
+## Missing vs top-20
+Signature animation; authored difficulty curve; emotional attachment to individual cats; effortless readability; memorable victory moments; meaningful cosmetics; share-worthy moments; real-device balancing.
+
+## Ten changes to reach 9+ (ranked)
+1. **Cat movement as the signature:** anticipation, sequential stretch, curved move, recoil, carrier landing; layered sound + haptics. Accept: feedback < 100 ms on every valid tap; no dropped input in six rapid taps; reduced motion works.
+2. **Puzzle readability:** preview exit direction, destination, seats needed; mother/kitten distinct when parked. Accept: L9 shows two linked occupied seats; bench capacity matches fail message; every carrier colour has a distinct symbol.
+3. **Engineer the first 20 minutes:** instant satisfaction -> decisions -> café build -> resident arrival -> boss reward. Accept: 4 of 5 first-time playtesters finish onboarding unaided and continue after the first café build.
+4. **Puzzle depth, not more mechanics:** mix chain boards, tight planning boards, recovery levels; no consecutive frustration spikes. Accept: solver validates every board; tutorials solvable without boosters.
+5. **Café as a living home:** petting, naming, favourite activities, resident-specific animations, furniture interactions. Accept: each starter resident has 3 distinct interactions; building furniture visibly changes the room and unlocks an activity.
+6. **Simplify victories and hub:** one standout achievement, rewards, café progress, Next; secondary stats/sharing in expandable details. Accept: no overlap/clipping at 320x568 and 375x667, TR and Bigger Text included.
+7. **Bosses with personalities:** distinct telegraphed rules, surrender animations, unique reward reveals. Accept: first three bosses differ in rules, intro cues, defeat reactions.
+8. **Trustworthy rewards:** remove fake purchase offers; hide unavailable ads; 100-level progression possible without money.
+9. **Share funny moments:** auto replay clips of big chains, funny fails, boss wins. Accept: challenge opens the identical board; old tokens work; export in <= 2 taps.
+10. **Real quality gate:** local instrumentation, perf tracking, consented funnel export; real Android/iOS. Accept: p95 <= 20 ms on a mid-range phone; no lost progress on reload.
+
+Final: stop expanding features; focus on cat movement, readability, emotional attachment, progression pacing.
