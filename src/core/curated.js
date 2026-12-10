@@ -4,9 +4,9 @@
 // (v1, or the leading 2) still opens the generated board it was made on (boardOf(n, rev)), new links carry rev 3.
 // Measured with scripts/curate-probe.mjs (exhaustive: random-play odds, odds per first move, fewest seats, best chain).
 import { makeCat, makeBoard, dirOfCells } from './board.js';
-import { generate } from './generate.js';
+import { generate, generateVariant } from './generate.js';
 
-export const BOARD_REV = 8; // the newest board revision (kit/dare.js token digit): 5 = the R11x schedule (generate.js SCHED 2:
+export const BOARD_REV = 9; // the newest board revision (kit/dare.js token digit): 5 = the R11x schedule (generate.js SCHED 2:
 // bosses, shaped boards, folded quilts); 2, 3 and 4 (made before it) keep the schedule-1 board; 6 = 5 + the R12 L9 / L10
 // (the teaching pair on L9, the old L9 moved to L10); 7 = 6 + both R13 lanes, whose levels do not overlap: the R13 opening
 // (R13 below: L1-3, L5-7, L10) and schedule 3 (padlocks, colour gates and twins past L100, a board that changes shape far
@@ -17,7 +17,7 @@ export const SHAPE3_FROM = 16; // schedule 3 deals new boards from here on (L15 
 // schedules deal the same boards (scripts/check-dare.mjs), so only a link from L15 on needs the schedule-2 digit
 const SINCE = { 6: 3, 9: 6, 11: 3, 7: 4, 10: 6 };
 export const SCHED_FROM = 15;
-export const linkRev = (n) => (R14[n] ? 8 : n >= SHAPE3_FROM ? 7 : n >= SCHED_FROM ? 5 : R13[n] ? 7 : Math.max(3, CURATED[n] ? SINCE[n] : 3)); // L15: schedule 2 since 5, L16+: schedule 3 since 7, R13 opening 7, R14 retunes 8
+export const linkRev = (n) => (R21[n] ? 9 : R14[n] ? 8 : n >= SHAPE3_FROM ? 7 : n >= SCHED_FROM ? 5 : R13[n] ? 7 : Math.max(3, CURATED[n] ? SINCE[n] : 3)); // L15: schedule 2 since 5, L16+: schedule 3 since 7, R13 opening 7, R14 retunes 8
 
 const mk = (list) => list.map((c, i) => makeCat(i, c[1], c[0]));
 const O = 'tabby', B = 'tuxedo', P = 'calico', G = 'gray';
@@ -268,8 +268,16 @@ export const R14 = {
   },
 };
 
+// R21 difficulty retune (rev 9, qa/r21-difficulty.md): the levels the R20 audit flagged (L14-L19 cliff, spikes, teach levels,
+// flat hard slots, bosses) are re-dealt from another seed family of the same generator (generate.js generateVariant: same
+// params, mechanics and shape, only the layout / order / colour seeds differ), picked by scripts/probe-difficulty.mjs. Only
+// these levels change; a token 2-8 link keeps the board it was made on (scripts/check-dare.mjs)
+const V21 = { 14: 88, 15: 14, 16: 666, 17: 14, 18: 5, 19: 11, 20: 3, 30: 240, 40: 46, 41: 19, 47: 55, 49: 3, 51: 88, 52: 483, 55: 7, 56: 81, 57: 2, 61: 6, 64: 4, 87: 97, 88: 9 };
+export const R21 = Object.fromEntries(Object.entries(V21).map(([n, v]) => [n, () => generateVariant(+n, 3, v)]));
+
 // the board a level plays: a curated one from the revision it arrived in on, else the generated one on the link's schedule
 export function boardOf(n, rev = BOARD_REV) {
+  if (rev >= 9 && R21[n]) return R21[n]();
   if (rev >= 8 && R14[n]) return R14[n]();
   if (rev >= 7 && R13[n]) return R13[n]();
   if (n === 9 && rev >= 3 && rev < SINCE[9]) return bigPair(9); // a rev 3-5 L9 link: the old L9 (L10's board since R12)

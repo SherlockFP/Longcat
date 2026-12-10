@@ -924,6 +924,22 @@ const WORK_CAP = 60000;
 const BOSS_WORK = 3000;
 const MAX_EVALS = 14; // decision measurements per level (each is a few hundred solver nodes)
 
+// R21 (board rev 9): a retuned level picks another seed family of the same generator (same params, same theme), so the
+// board stays in the generator's style. variant 0 is the board every older token opens, byte for byte
+let VAR = 0;
+const ls = (n, ...x) => (VAR ? levelSeed(n, ...x, 'v' + VAR) : levelSeed(n, ...x));
+export function generateVariant(n, sv, v) {
+  const key = sv * 1e4 + n;
+  const had = [shapeOff.has(key), altRetry.get(key)]; // the shape lane's retry memory must not leak into or out of a variant
+  const was = VAR;
+  shapeOff.delete(key); altRetry.delete(key);
+  VAR = v;
+  try { return generate(n, sv); } finally {
+    VAR = was; shapeOff.delete(key); altRetry.delete(key);
+    if (had[0]) shapeOff.add(key);
+    if (had[1] != null) altRetry.set(key, had[1]);
+  }
+}
 export function generate(n, sv = SCHED) {
   n = Number.isFinite(+n) ? Math.max(1, Math.floor(+n)) : 1;
   if (n <= 4) return tutorial(n);
@@ -936,8 +952,8 @@ export function generate(n, sv = SCHED) {
   const more = () => !best || work < workCap || (boss && work < 2 * workCap && !(best.d.traps >= 4 && best.d.chain3 >= 1));
   // a layout (fill, depth, kitten pairs, long cats); ok = good enough to colour and measure
   const layoutAt = (a) => {
-    const r = runAttempt(P, makeRng(levelSeed(n, a)));
-    const units = trim(P, r.units, makeRng(levelSeed(n, 'trim', a)));
+    const r = runAttempt(P, makeRng(ls(n, a)));
+    const units = trim(P, r.units, makeRng(ls(n, 'trim', a)));
     if (!units || totalCats(units) < 6) return null;
     let filled = 0;
     let pairs = 0;
@@ -964,14 +980,14 @@ export function generate(n, sv = SCHED) {
     let lEvals = 0; // a boss gives up on a layout whose first three lines hold almost no trap (a giant open board)
     let lTraps = 0;
     for (let o = 0; o < 3 && evals < maxEvals && more(); o++) {
-      const ord = drawOrder(P, L.units, makeRng(levelSeed(n, 'final', L.a, o)));
+      const ord = drawOrder(P, L.units, makeRng(ls(n, 'final', L.a, o)));
       if (!ord) continue;
       let built = 0;
       for (let v = 0; v < 30 && built < 3 && evals < maxEvals && more(); v++) {
-        const asg = assignColors(ord.groups, P, makeRng(levelSeed(n, 'assign', L.a, o, v)), ord.holdAt);
+        const asg = assignColors(ord.groups, P, makeRng(ls(n, 'assign', L.a, o, v)), ord.holdAt);
         if (!asg || (!relax && (!spreadOk(ord.groups, asg, n) || asg.detours < P.minDetours || asg.peak < P.minPeak || (P.hold && asg.peakPre < P.benchSize - 1 && v < 20) || (boss && !asg.chains && v < 20)))) continue; // a boss line fills a whole carrier from the bench: checked here, before the costly measurement
         const board = build(P, L.units, ord, asg, L.a);
-        if (gates) placeGates(board, gates, makeRng(levelSeed(n, 'gate', L.a, o, v)), { compile, Sim, mask: P.mask }); // R13: after colours (a gate's colour is a carrier's)
+        if (gates) placeGates(board, gates, makeRng(ls(n, 'gate', L.a, o, v)), { compile, Sim, mask: P.mask }); // R13: after colours (a gate's colour is a carrier's)
         const rp = replay(board, board.meta.order);
         if (!rp.won || rp.peak > P.benchSize - 1) continue;
         if (n >= 8 && !finishMechanics(board, P.tk)) {

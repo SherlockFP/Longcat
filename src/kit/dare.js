@@ -70,7 +70,7 @@ export function encodeV1(d) {
 
 // the typeable part: board, seats, goal, share id (lower case; what the clip shows)
 export function shortCode(d) {
-  return `${d.rev && d.rev < 3 ? 2 : d.rev >= 8 ? 8 : d.rev === 7 ? 7 : d.rev === 6 ? 6 : d.rev === 5 ? 5 : d.rev === 4 ? 4 : 3}${KINDS.includes(d.k) ? d.k : 'l'}${d.n}-${d.b}-${MCH[d.m]}${d.g}${d.m === 'chain' && d.x ? 'm' : ''}${d.i && ID.test(d.i) ? '-' + d.i : ''}`;
+  return `${d.rev && d.rev < 3 ? 2 : d.rev >= 9 ? 9 : d.rev === 8 ? 8 : d.rev === 7 ? 7 : d.rev === 6 ? 6 : d.rev === 5 ? 5 : d.rev === 4 ? 4 : 3}${KINDS.includes(d.k) ? d.k : 'l'}${d.n}-${d.b}-${MCH[d.m]}${d.g}${d.m === 'chain' && d.x ? 'm' : ''}${d.i && ID.test(d.i) ? '-' + d.i : ''}`;
 }
 // R11 fix round 2 (sol-r12-2 virality): the QR (win card picture and the clip's end card) also carries the reply
 // context, compact and still lower-case: -r<target>-<answered share id> after the share id. A scanned counter-dare then
@@ -92,7 +92,7 @@ export function encode(d) {
   if (Number.isFinite(d.rd) && d.rd > 1) ex.rd = Math.min(99, Math.round(d.rd));
   return shortCode(d) + (Object.keys(ex).length ? '.' + b64url(JSON.stringify(ex)) : '');
 }
-const V2 = /^([2-8])([ldsr])(\d{1,3})-(\d{1,2})-([cst])(\d{1,4})(m?)(?:-([a-z0-9]{1,8})(?:-r(\d{1,4})-([a-z0-9]{1,8})(?:-(\d{1,2}))?)?)?$/;
+const V2 = /^([2-9])([ldsr])(\d{1,3})-(\d{1,2})-([cst])(\d{1,4})(m?)(?:-([a-z0-9]{1,8})(?:-r(\d{1,4})-([a-z0-9]{1,8})(?:-(\d{1,2}))?)?)?$/;
 const goalRange = (m, b) => (m === 'chain' ? [2, 8] : m === 'seats' ? [0, b] : [30, 9000]); // time: 3 s .. 15 min, in tenths
 function decodeV2(code, baseBench) {
   const dot = code.indexOf('.');
@@ -139,7 +139,7 @@ export const codeOf = (s) => String(s || '').replace(/\s+/g, '').replace(/^.*[?&
 // baseBench(n, rev): the board's own seat count; a link may add at most two seats (the sender's perk seats), never remove any
 export function decode(code, baseBench) {
   if (typeof code !== 'string' || !code || code.length > MAX_LEN || !/^[A-Za-z0-9_.-]+$/.test(code)) return null;
-  if ('2345678'.includes(code[0])) return decodeV2(code, baseBench); // a v1 code starts with eyJ
+  if ('23456789'.includes(code[0])) return decodeV2(code, baseBench); // a v1 code starts with eyJ
   if (code.includes('.')) return null;
   let o;
   try { o = JSON.parse(unb64url(code)); } catch { return null; }

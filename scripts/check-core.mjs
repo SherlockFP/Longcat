@@ -12,6 +12,7 @@ import { springHop, swivelSeq, swivelOpen, packOf, packPlan } from '../src/core/
 import { CURATED, R13, R14, boardOf, BOARD_REV, linkRev } from '../src/core/curated.js';
 import { searchWin, maxChain } from '../src/core/search.js';
 import { isLocked } from '../src/core/rules.js';
+import { measure } from './probe-difficulty.mjs';
 
 // Independent check that every mechanic piece MATTERS on the winning line, on the real rules state: a dog or yarn is,
 // at some step while it is there, the only thing in an unfrozen cat's lane; a frozen cat's lane is clear while the
@@ -881,7 +882,7 @@ DRANGES.forEach(([lo, hi], i) => {
   const b10 = CURATED[10]();
   ok(after(b10, 9) === 0 && after(b10, 0) === 1, `curated L10: the pair park must lose (${after(b10, 9)}) and orange win (${after(b10, 0)})`);
   ok([3, 4, 5].every((r) => JSON.stringify({ ...boardOf(9, r), meta: { ...boardOf(9, r).meta, n: 10 } }) === JSON.stringify(b10) && JSON.stringify(boardOf(10, r)) === JSON.stringify(generate(10, r >= 5 ? 2 : 1))), 'curated L9 / L10: an old link opens the board it was made on');
-  ok(linkRev(9) === 8 && linkRev(10) === 7 && linkRev(15) === 5 && linkRev(34) === 7 && linkRev(101) === 8, 'curated L9: new links say 8 (R14), L10 (R13 mini boss) 7, L15 5, L16+ 7 (schedule 3), L101 8 (R14)');
+  ok(linkRev(9) === 8 && linkRev(10) === 7 && linkRev(15) === 9 && linkRev(34) === 7 && linkRev(101) === 8, 'curated L9: new links say 8 (R14), L10 (R13 mini boss) 7, L15 9 (R21), L16+ 7 (schedule 3, 9 on the R21 levels), L101 8 (R14)');
   const b11 = CURATED[11]();
   ok(winsWith(b11, 4) && !winsWith(b11, 3), 'curated L11: four seats win, three do not');
   // R11 fix round 1: L7 is a short consolidation board (three seats are enough, a chain of 5 is there), and only a
@@ -1041,6 +1042,24 @@ DRANGES.forEach(([lo, hi], i) => {
   ok(names.size >= 9, `only ${names.size} shapes in L1-600: ${[...names].join(',')}`);
   ok(shaped >= 100 && folded >= 40, `shaped ${shaped}, folded ${folded} of 600`);
   console.log(`shape lane: ${shaped} shaped boards (${[...names].join(', ')}), ${folded} folded (${twoFolds} with two flaps)`);
+}
+// R21 difficulty gate (board rev 9 only; the sim is seeded per board, so it reads the same every run): every level solvable
+// with its real bench, teach levels gentle (safe >= 45 over 30 novice-proxy playouts, <= 3 seats), no two adjacent normal levels
+// from L21 at safe <= 15 (a low pair is re-read with 300 runs), the retuned bosses need 2+ seats. About 5 s at low priority (probe-difficulty.mjs, qa/r21-difficulty.md)
+if (BOARD_REV >= 9) {
+  const t0 = Date.now();
+  const M = {};
+  for (let n = 1; n <= 100; n++) M[n] = measure(boardOf(n), 30, false);
+  for (let n = 1; n <= 100; n++) ok(M[n].win === 1, `R21 gate: L${n} is solvable with its real bench`);
+  for (const n of [8, 41, 55, 61]) ok(M[n].safe >= 45 && M[n].seats <= 3, `R21 gate: teach level L${n} is gentle (safe ${M[n].safe}%, seats ${M[n].seats}; want >= 45 and <= 3)`);
+  for (let n = 21; n < 100; n++) if (levelKind(n) === 'normal' && levelKind(n + 1) === 'normal') {
+    if (M[n].safe > 15 || M[n + 1].safe > 15) continue;
+    const [x, y] = [n, n + 1].map((k) => measure(boardOf(k), 300, false).safe); // 30 runs is +-9: a pair that looks low is re-read with 300
+    ok(!(x <= 15 && y <= 15), `R21 gate: L${n} and L${n + 1} are both <= 15% safe (${x}, ${y})`);
+  }
+  for (const n of [20, 40, 60]) ok(M[n].seats >= 2, `R21 gate: boss L${n} needs ${M[n].seats} seats (want >= 2)`);
+  const soft = [80, 100].filter((n) => M[n].seats < 2);
+  console.log(`R21 gate: ${Date.now() - t0}ms; teach L8/41/55/61 safe ${[8, 41, 55, 61].map((n) => M[n].safe).join('/')}%; bosses L20/40/60 seats ${[20, 40, 60].map((n) => M[n].seats).join('/')}${soft.length ? '; soft note: boss L' + soft.join(', L') + ' needs under 2 seats (not retuned in R21)' : ''}`);
 }
 console.log('schedule 3 board variety (non-boss): ' + VR.map(([lo, hi], i) => `L${lo}-${hi} ${vStat[i].varied}/${vStat[i].boards} (shaped ${vStat[i].shaped}, quilt ${vStat[i].folded}, other box ${vStat[i].alt})`).join('; '));
 console.log(`levels missing the full band (floor still held): ${bandMiss}; normal levels from L10 with a delayed trap: ${lateOk}/${lateN}`);

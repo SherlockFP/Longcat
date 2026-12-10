@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { encode, encodeV1, decode, judge, cleanName, trGenitive, shortCode, qrCode, codeOf } from '../src/kit/dare.js';
 import { qrMatrix } from '../src/kit/qr.js';
-import { boardOf, linkRev, R13, R14 } from '../src/core/curated.js';
+import { boardOf, linkRev, R13, R14, R21 } from '../src/core/curated.js';
 import { generate, levelKind } from '../src/core/generate.js';
 
 const bad = [];
@@ -69,13 +69,14 @@ must(decode('4l34-4-c3', bb)?.b === 4 && sha(boardOf(34, 4)) === OLD34, 'a token
     must(b && !b.shape && !b.folds && sha(b) === OLD[d.n], `old token ${tok} opens the old plain board`);
   }
   const h = boardOf(16, linkRev(16));
-  must(linkRev(16) === 7 && h.shape && h.shape.name === 'heart', 'a new L16 link opens the heart');
+  must(linkRev(16) === 9 && h.shape && h.shape.name === 'heart', 'a new L16 link opens the heart (the R21 re-deal is a heart too)');
+  must(boardOf(16, 8).shape.name === 'heart' && linkRev(24) === 7, 'an 8 / 7 L16 link keeps the R13 heart');
   const q = boardOf(22, decode(shortCode({ n: 22, b: 5, k: 'l', m: 'chain', g: 2, rev: linkRev(22) }), bb).rev);
   must(q.folds && q.folds.length >= 1, 'a new L22 link opens the quilt');
   // below L15 both schedules deal the same boards, so linkRev keeps those links on their old digit
   const strip = (b) => { const m = { ...b.meta }; delete m.shape; delete m.folds; return JSON.stringify({ ...b, meta: m }); };
   for (let n = 1; n < 15; n++) must(strip(generate(n, 1)) === strip(generate(n, 2)), `L${n} is the same board on both schedules`);
-  for (let n = 1; n < 15; n++) must(linkRev(n) === (R14[n] ? 8 : R13[n] ? 7 : 3), `L${n} link digit ${linkRev(n)}`);
+  for (let n = 1; n < 15; n++) must(linkRev(n) === (R21[n] ? 9 : R14[n] ? 8 : R13[n] ? 7 : 3), `L${n} link digit ${linkRev(n)}`);
   // R12: the teaching pair took L9 and the old L9 moved to L10. A token 3-5 L9 link still opens the old L9 (a 2 the
   // generated one), a token 3-5 L10 link the generated L10; a new 6 link opens the new boards
   const OL9 = JSON.stringify({ ...boardOf(10, 6), meta: { ...boardOf(10, 6).meta, n: 9 } });
@@ -109,8 +110,8 @@ must(decode('4l34-4-c3', bb)?.b === 4 && sha(boardOf(34, 4)) === OLD34, 'a token
     const d = decode(`${r}l${n}-5-c3`, bb);
     must(d && d.rev === r && sha(boardOf(n, d.rev)) === OLD2[n], `old token ${r} L${n} opens its schedule-2 board`);
   }
-  must(sha(generate(15, 2)) === 'c2f601c4fd179f0519a9a73a2f8428312c89704b9ad032f443d0280a12460d89' && JSON.stringify(generate(15, 2)) === JSON.stringify(generate(15)) && linkRev(15) === 5, 'L15: one board on schedules 2 and 3, links keep 5');
-  for (const n of [16, 50, 141]) {
+  must(sha(generate(15, 2)) === 'c2f601c4fd179f0519a9a73a2f8428312c89704b9ad032f443d0280a12460d89' && JSON.stringify(generate(15, 2)) === JSON.stringify(generate(15)) && linkRev(15) === 9 && JSON.stringify(boardOf(15, 8)) === JSON.stringify(generate(15)), 'L15: one board on schedules 2 and 3 (an 8 link keeps it; R21 re-dealt it, new links say 9)');
+  for (const n of [21, 50, 141]) {
     const code = shortCode({ n, b: 5, k: 'l', m: 'chain', g: 3, rev: linkRev(n) });
     const d = decode(code, bb);
     must(code.startsWith('7l') && d && d.rev === 7 && JSON.stringify(boardOf(n, d.rev)) === JSON.stringify(generate(n)), `a new L${n} link (token 7) opens the schedule-3 board`);
@@ -121,7 +122,25 @@ must(decode('4l34-4-c3', bb)?.b === 4 && sha(boardOf(34, 4)) === OLD34, 'a token
   must(sha(boardOf(101, decode('7l101-5-c3', bb).rev)) === R13L101 && JSON.stringify(boardOf(101, 7)) === JSON.stringify(generate(101)), 'old token 7 L101 opens the R13 padlock lesson');
   const c101 = shortCode({ n: 101, b: 5, k: 'l', m: 'chain', g: 3, rev: linkRev(101) });
   must(c101 === '8l101-5-c3' && decode(c101, bb)?.rev === 8 && JSON.stringify(boardOf(101, 8)) === JSON.stringify(R14[101]()) && sha(boardOf(101, 8)) !== R13L101, 'a new L101 link (token 8) opens the R14 lesson ' + c101);
-  must(decode('9l16-5-c3', bb) === null, 'an unknown token digit is refused');
+  must(decode('al16-5-c3', bb) === null && decode('1l16-5-c3', bb) === null, 'an unknown token digit is refused');
+  // R21 (rev 9): the difficulty retune. 21 listed levels are re-dealt from another generator seed; a token 2-8 link made on one
+  // keeps the board it was made on (sha256 of the rev-8 board, commit 6f785ff + R20), a new token (9) opens the retuned one;
+  // every other level keeps its digit and its board on both revisions
+  const OLD14_S1 = '29bef26feb30140eeab5c254f83181d3c4b1bab774c17d478b755bfe2f781d16';
+  const OLD21 = {"14":"588c3bafd5f616c8314ae0a3512535169fb3722ea0e6e0a93a40572876ffc487","15":"c2f601c4fd179f0519a9a73a2f8428312c89704b9ad032f443d0280a12460d89","16":"e70bcbc2c70bb7eec4f2783a337de973e16c4044fa10fa11bac8047056a91607","17":"6674290c7018e83523db06cddfdb3715b1fe9f965624ccf45cd1b9bf45e9796f","18":"762cf1da15196f5a783c5deb8abdd8ab62373037fbf2f324b9d340c3712c3705","19":"fb6b96612318d5248c8f65c07c8d9d3ea647e9b75f95ff07869ee8025ba8bfe2","20":"7660e9261ac0be68403baa0d8f466d5e93aa38c4c3af4a9aee9f9748f1fd120e","30":"fc7a7a4a66a3f6423abacf9d94cf1908ce533753b9093c699c300c8f8423103c","40":"5daab64f87755efb2662bc65e6c5063300f7665d8c01f9811a015fb03ecaaa6a","41":"138f40de01c8c16108688c0d727a3b5d7709aaa8098597fae149ccbdf037b714","47":"c0e82611f032a7af0e094b1d64060a2afeda5bc655341563e02c2e6fe86de18c","49":"4d3a50057d077f43b75424ff367743144861053df01e87a67e67d9058f9ced46","51":"be42d3b9ca92601cbde172b18251aa083acb7d066836bc859b6d9685e040e28c","52":"086878ea28839fca1d9ffd091adb4020f1e01f9a3fad0eb73ce741a5cc3b644f","55":"2486b3f6f17b0e25b50e019045ccbc0576aff73fa2cd937bf7a6835111db6f3f","56":"be5e847dcdde786f8814ddfea39eac1df897b4609dee3756a3f4158ce25967a7","57":"81fbc2ca66fc14ea0eacca765692567a575f7a20a5db681b10f5a0ae9368bc38","61":"50faad38a901f04e4248879f23b22c241861cb86d58a766b132859316ed2781e","64":"f732d5bfcf54a754409b29f3db22048d353e17691fcf299ccbd72f9ac67044b6","87":"60cf66e082bbcf86a8d57f69ea418de4033da5a1af00fe24c702a393fe38a89b","88":"a56a5b3a38db70bfa205e185deccb775d3ec77ceadb2c98ef8bea4863c0f82cd"};
+  for (const n of Object.keys(R21).map(Number)) {
+    const old = n < 15 ? 3 : n === 15 ? 5 : 7; // the digit a link made on that level said before R21
+    const d = decode(`${old}l${n}-5-c3`, bb);
+    must(d && sha(boardOf(n, d.rev || 2)) === (n === 14 ? OLD14_S1 : OLD21[n]), `old token ${old} L${n} opens the board it was made on`); // L14: a token 3 link is the schedule-1 board, which differs from the rev-8 one in its meta
+    if (n === 14) for (const r of [5, 7]) must(sha(boardOf(14, r)) === OLD21[14], `old token ${r} L14 opens the rev-8 board`);
+    must(sha(boardOf(n, 8)) === OLD21[n], `L${n}: a rev-8 link opens the rev-8 board`);
+    const code = shortCode({ n, b: 5, k: 'l', m: 'chain', g: 3, rev: linkRev(n) });
+    const d9 = decode(code, bb);
+    must(code === `9l${n}-5-c3` && d9?.rev === 9 && JSON.stringify(boardOf(n, d9.rev)) === JSON.stringify(R21[n]()) && sha(boardOf(n, 9)) !== OLD21[n], `a new L${n} link (token 9) opens the R21 board: ${code}`);
+  }
+  // every other level: the same board and the same link digit on rev 8 and 9
+  for (const n of [1, 2, 3, 8, 9, 13, 21, 25, 31, 50, 53, 60, 86, 100, 101, 120]) must(sha(boardOf(n, 9)) === sha(boardOf(n, 8)) && linkRev(n) !== 9, `L${n} is unchanged by R21`);
+  must(linkRev(9) === 8 && linkRev(101) === 8, 'R21 leaves the R14 levels alone');
 }
 must(decode(s2.toUpperCase(), base)?.i === 'ab12cd', 'a typed (capitalised) core still decodes');
 must(decode('2d4-5-s0', base)?.m === 'seats' && decode('2d4-5-s0', base).g === 0 && decode('2d4-5-s0', base).k === 'd', 'daily no-park core');
@@ -189,4 +208,4 @@ must(qa && qa.size <= 33, 'a dare link fits a 33-module code ' + (qa && qa.size)
 must(qrMatrix('z'.repeat(300)) === null, 'qr: too long is refused');
 
 if (bad.length) { console.error('check-dare FAILED:\n  ' + bad.join('\n  ')); process.exit(1); }
-console.log('check-dare ok');
+console.log('check-dare ok');
