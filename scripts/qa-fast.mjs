@@ -1172,12 +1172,9 @@ try {
     await failRetry(); await retry();
     await waitFor('window.__qa.clue().shown', 4000);
     const c = await qa('clue()');
-    must(c.text.length > 8 && c.hint != null, 'the clue card names the cat and the board glows: ' + JSON.stringify(c));
-    must(await ev('(() => { const r = document.querySelector(".cluecard").getBoundingClientRect(); return r.left >= 0 && r.right <= 376 && r.bottom <= 668; })()'), 'the clue card is on screen');
+    must(c.hint != null, 'the clue glows the critical cat: ' + JSON.stringify(c));
+    must(!(await ev('!!document.querySelector(".cluecard")')), 'no text card, only the glow (owner)');
     await shot('r21-clue');
-    await ev('document.querySelector(".cluecard .clx").click()'); await sleep(300);
-    const d = await qa('clue()');
-    must(!d.shown && d.hint == null, 'the player can dismiss the clue (card and glow go): ' + JSON.stringify(d));
   });
 
   // ---- R21 retuned boards (QA_ONLY=r21-boards): L15 hard, L41 teach, L55 teach ----

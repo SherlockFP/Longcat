@@ -45,7 +45,6 @@ import * as ord from './game/orders.js';
 import * as ordUi from './ui/orders.js';
 import * as notice from './ui/notice.js'; // R20: the notification director
 import { clueFor } from './core/clue.js'; // R21: the free clue after two fails of one level
-import { clueText, showClue, hideClue, clueShown } from './ui/clue.js';
 import './i18n-iq.js';
 import * as iqui from './ui/iq.js'; // R10 iq lane: level clocks + time medals, Record Run, Records sheet
 import './i18n-shop.js';
@@ -1238,14 +1237,18 @@ function onFail(silent = false) {
   }
 }
 
-// R21: after the same level failed twice in a row the next attempt names the critical cat: the Hint booster's glow plus a
-// dismissible card. Free, never plays itself; the card goes with the first tap or its close button.
+// R21: after the same level failed twice in a row the next attempt glows the critical cat (the Hint booster's glow and
+// arrow, no text: owner). Free, never plays itself; the glow goes with the first tap.
+function hideClue() {
+  if (S.clueId != null && game.hintId === S.clueId) game.hintId = null;
+  S.clueId = null;
+}
 function giveClue(n, st) {
   if (S.mode !== 'play' || S.n !== n || game.state !== st || game.over || st.moves > 0 || game.hintId != null) return;
   const c = clueFor(st);
   if (!c) return;
   game.hintId = c.id;
-  showClue(clueText(game.board, c), () => { if (game.hintId === c.id) game.hintId = null; });
+  S.clueId = c.id;
   track('clue_shown', { n, fails: S.fails.k });
 }
 
@@ -2048,7 +2051,7 @@ async function boot() {
       S.scare = 1;
       ui.setTut(S.tut);
     }
-    if (clueShown() && (game.over || game.state.aliveCount < game.board.cats.length)) hideClue(); // the clue card goes with the first tap
+    if (S.clueId != null && (game.over || game.state.aliveCount < game.board.cats.length)) hideClue(); // the clue glow goes with the first tap
     // the hint card empties after its first read, but its space stays: the board never moves under the thumb
     if (S.tutDrop && !game.scoopMode && game.state.aliveCount < game.board.cats.length && !game.busy() && !game.over) {
       S.tutDrop = false;
@@ -2141,7 +2144,7 @@ async function boot() {
         go();
       },
       // overflow the bench with real taps (bonks are free): fill 3 seats with wrong-color cats, shrink the bench to them, tap one more
-      clue: () => ({ shown: clueShown(), text: document.querySelector('.cluecard span')?.textContent || '', hint: game.hintId, fails: S.fails }), // R21 QA
+      clue: () => ({ shown: S.clueId != null, hint: game.hintId, fails: S.fails }), // R21 QA
       failNow() {
         let shrunk = false;
         const go = () => {
