@@ -54,3 +54,32 @@ Next eight (ranked):
 6. Notification director: one message at a time; never cover cats, carriers or buttons at 375x667 and 320x568.
 7. 12+ chase-worthy collectibles (accessories, fur, animations) via baskets/milestones.
 8. Viral chain highlights (two taps, deterministic board).
+
+## Round 3 (after R20 build): overall 8 -> 8.5
+
+| | R1 | R2 | R3 |
+|---|---:|---:|---:|
+| Presentation | 8.5 | 8.5 | 9 |
+| Appeal | 8.5 | 9 | 9 |
+| Juice | 6.5 | 8 | 8.5 |
+| Fun | 7.5 | 8 | 8.5 |
+| Retention | 7 | 7.5 | 8 |
+| Virality | 6.5 | 7 | 7 |
+| Overall | 7.5 | 8 | 8.5 |
+
+Personas: F2P 8.5 (practice mode good; audit shows retention risk L15-19 and L41-71), cozy 9 (Mochi oversized vs furniture; big dialogue bubble covers progression info).
+
+Difficulty audit (qa/r20-difficulty.md), top 3 board changes (needs board revision 9, old dare links keep old boards):
+1. Smooth L14-19 (target safe-win 45-60%, L15 40-50%): early retention cliff.
+2. Rebuild teaching levels L41, L55, L61, improve L8 (50%+, max 3 seats needed).
+3. Remove spikes L30, L51 (3% safe-win), L56-57 cluster (35-50% for ordinary levels).
+Use 300 sim runs per policy on revised boards.
+
+Next six:
+1. Difficulty director: rhythm of easy/tactical/hard/recovery; no adjacent normal levels below 15% safe-win; a 55%+ recovery board every 4 levels; legacy dare hashes unchanged.
+2. Bosses mechanically memorable: 5 bosses with distinct rules, shown before first danger.
+3. Collectible chase: 12 earnable collectibles, sets, equipped looks.
+4. Forgiving recovery: after 2 fails a free contextual clue (solver-verified).
+5. Café emotional memory: friendships, shared moments, memory album; fix furniture scale/layering; no dialogue over primary controls.
+6. Real playtests + real-device perf (10 first-time players; p95 <= 20 ms).
+Round-4 split suggested: balancing 40%, bosses 20%, collection/café 20%, playtest/perf 15%, polish 5%. Ceiling 9-9.5.
