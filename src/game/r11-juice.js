@@ -29,7 +29,7 @@ export function landKick(g) {
 
 // the chain counter's scale: each tick pops a little bigger than the last; the final one lands huge and settles
 export function stampScale(g, f, t, last) {
-  const big = last ? 1.45 : 1 + Math.min(0.18, 0.06 * (f.land - 1));
+  const big = last ? 1.25 + 0.2 * Math.min(3, f.n - 2) : 1 + Math.min(0.18, 0.06 * (f.land - 1)); // R19: x2 1.25 .. x5+ 1.85
   if (g.calm) return big;
   const dur = last ? 0.42 : 0.28;
   if (t >= dur) return big;
@@ -82,7 +82,7 @@ export function closeSquash(q, calm) {
 let stampCache = null;
 export function stampSprite(g, text, size, tw, last) {
   if (typeof document === 'undefined') return null;
-  const big = last ? 1.45 : 1.18;
+  const big = last ? 1.85 : 1.18;
   const fonts = typeof document.fonts !== 'undefined' ? document.fonts.status : '';
   const key = `${text}|${size}|${last}|${g.dpr}|${fonts}`;
   if (stampCache && stampCache.key === key) return stampCache;

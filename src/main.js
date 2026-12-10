@@ -2235,6 +2235,9 @@ async function boot() {
       meta: () => ({ ...game.board.meta, order: undefined }),
       tap: (id) => { const r = game.tapCat(id); return !!r; },
       alive: (id) => !!game.state && !!game.state.alive[id],
+      clock: () => game.clock,
+      hearts: () => game.parts.filter((p) => p.heart).length, // R19 juice QA: carrier landing hearts alive
+      chainDemo(n) { const c = game.clock, f = { n, k: n, kT: -9, t0: c, t1: c, land: n, landT: c }; game.chainFx = f; game.chainBurst(f); }, // R19 juice QA: the last landing of an xN chain
       chainFx: () => game.chainFx && { n: game.chainFx.n, k: game.chainFx.k, land: game.chainFx.land || 0 },
       trot: () => { const a = game.anims.find((x) => x.type === 'trot'); return a ? game.clock - a.t0 : -1; },
       // a free mother whose kitten trails her (the usual trap of a generated board), or null

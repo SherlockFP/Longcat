@@ -449,6 +449,7 @@ export class Game {
       const { w, h } = this.state;
       const o = gx >= 0 && gy >= 0 && gx < w && gy < h ? this.state.grid[gy * w + gx] : -1;
       if (o < -1) this.wiggleObj[-2 - o] = { t: this.clock, dx: 0, dy: -1 };
+      else if (gx >= 0 && gy >= 0 && gx < w && gy < h) this.dust(px, py, 2); // R19: an empty cell answers with a soft puff
     }
     if (id >= 0) {
       e.preventDefault();
@@ -959,6 +960,7 @@ export class Game {
     vc.sqT = this.clock;
     vc.popT = this.clock;
     this.sparks(this.slotX(0), this.beltY - this.cs * 0.5, COLOR_PAL[vc.color].base, 7);
+    this.hearts(this.slotX(0), this.beltY - this.cs * 0.55, 3); // R19: a few hearts float out of the mouth
     if (this.on.land) this.on.land({ kind: 'carrier', fill: vc.fill, cap: vc.cap });
   }
 
@@ -990,6 +992,7 @@ export class Game {
       fx.land = (fx.land || 0) + 1; // the counter beside the bench ticks when each cat lands, not when it jumps
       fx.landT = this.clock;
       if (fx.land === fx.n) this.chainBurst(fx);
+      else if (!this.demo) { const p = this.chainPos(); this.sparks(p.x, p.y, '#ff6b9a', 2 + fx.land * 2); } // R19: each tick sparks a little more
       if (this.on.chainLand) this.on.chainLand({ k: fx.land, n: fx.n, last: fx.land === fx.n });
     } });
   }
@@ -1000,10 +1003,12 @@ export class Game {
   }
 
   // the chain's last landing: gold sparkles burst out of the counter
-  chainBurst() {
+  chainBurst(f) {
     if (this.demo) return;
     const p = this.chainPos();
-    const n = this.calm ? 4 : 14;
+    const k = Math.min(3, Math.max(0, f.n - 2)); // x2 small .. x5+ biggest
+    const n = this.calm ? 4 : 10 + 6 * k;
+    if (k >= 2 && !this.calm) this.shake = { t0: this.clock, dx: 0, dy: 0.5 * k }; // R19: x4+ nudges the board
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
       const v = 90 + Math.random() * 80;
@@ -1220,6 +1225,29 @@ export class Game {
     }
   }
 
+  hearts(x, y, n) {
+    if (this.demo) return;
+    if (this.calm) n = 1;
+    for (let i = 0; i < n; i++) this.parts.push({ kind: 'spark', heart: true, x: x + (i - (n - 1) / 2) * 9, y, vx: (i - (n - 1) / 2) * 28, vy: -70 - Math.random() * 40, life: 0.6, max: 0.7, color: i % 2 ? '#ff6b9a' : '#ff8fb3', s: 6 + Math.random() * 2 });
+  }
+
+  // a little sweat drop (worry): bonked cats and the seated cats of a nearly full bench
+  drawDrop(ctx, x, y, s, a = 1) {
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.translate(x, y);
+    ctx.fillStyle = '#7fd4ff';
+    ctx.strokeStyle = NAVY;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -s);
+    ctx.quadraticCurveTo(s * 0.9, s * 0.2, 0, s * 0.8);
+    ctx.quadraticCurveTo(-s * 0.9, s * 0.2, 0, -s);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
   sparks(x, y, color, n = 6) {
     if (this.calm) n = Math.min(n, 3);
     for (let i = 0; i < n; i++) {
@@ -1353,6 +1381,14 @@ export class Game {
         ctx.fillStyle = p.color;
         const s = p.s * (0.5 + p.life / p.max);
         ctx.beginPath();
+        if (p.heart) { // R19: a heart spark
+          ctx.moveTo(0, s * 0.9);
+          ctx.bezierCurveTo(-s * 1.4, -s * 0.2, -s * 0.6, -s * 1.1, 0, -s * 0.4);
+          ctx.bezierCurveTo(s * 0.6, -s * 1.1, s * 1.4, -s * 0.2, 0, s * 0.9);
+          ctx.fill();
+          ctx.restore();
+          continue;
+        }
         ctx.moveTo(0, -s); ctx.lineTo(s * 0.3, -s * 0.3); ctx.lineTo(s, 0); ctx.lineTo(s * 0.3, s * 0.3);
         ctx.lineTo(0, s); ctx.lineTo(-s * 0.3, s * 0.3); ctx.lineTo(-s, 0); ctx.lineTo(-s * 0.3, -s * 0.3);
         ctx.closePath();
@@ -1856,7 +1892,11 @@ export class Game {
         const woke = !this.demo && fc && !fc.closed && fc.fill < fc.cap && fc.color === this.board.cats[id].color;
         const lift = woke && !this.calm ? bw * (0.1 + 0.05 * Math.abs(Math.sin(this.clock * 12))) : 0;
         const kit = this.board.cats[id].kittenOf != null ? 0.68 : 1; // R17: a parked kitten stays visibly smaller than its mother
+        const ph = free === 1 && !this.demo && !this.calm ? ((this.clock * 0.3 + i * 0.37) % 1) : 1; // R19: a nearly full bench: the seated cats fidget
+        const fid = ph < 0.14;
+        if (fid) { ctx.save(); ctx.translate(x, y + bw * 0.2); ctx.rotate(Math.sin((ph / 0.14) * Math.PI * 3) * 0.09); ctx.translate(-x, -(y + bw * 0.2)); }
         this.drawCurled(ctx, x, y - bw * 0.04 * kit - lift, bw * pop * kit, this.board.cats[id].color, id);
+        if (fid) { ctx.restore(); this.drawDrop(ctx, x + bw * 0.34, y - bw * 0.3 + ph * bw, bw * 0.08, 1 - ph / 0.14); }
         if (woke) drawBadge(ctx, x + bw * 0.3, y - bw * 0.5 - lift, bw * 0.15, '!', COLOR_PAL[fc.color].base);
       }
     }
@@ -2553,7 +2593,7 @@ export class Game {
       this.paintCat(ctx, cats[m.id], m.path, aa, Math.max(aa + 0.5, bb), {
         wScale: squash * thin * bunch * (1 - 0.35 * fold),
         alpha: fade,
-        headScale: (1 + 0.3 * h) * (1 - 0.55 * fold) * (t < ANT ? 0.94 : 1),
+        headScale: (1 + 0.3 * h) * (1 - 0.55 * fold) * (t < ANT ? 0.88 : 1), // R19: the head ducks lower in the crouch
         run: t > ANT && !arrived ? d / (c * 0.28) : null,
         wag: 0.5,
         lite: t > ANT && !arrived, // R11 fix 2: mid-leap the fabric composites are invisible; skipping them keeps busy sends smooth
@@ -2681,6 +2721,10 @@ export class Game {
     }
     this.paintCat(ctx, cat, path, 0, b, { wScale: ws });
     this.mechOver(ctx, cat, path, b);
+    if (t > 0.05 && t < 0.9) { // R19: a sweat drop pops off the bumped head and runs down
+      const hp = sample(path, Math.max(0.2 * c, L + Math.max(0, e)));
+      this.drawDrop(ctx, hp.x + c * 0.3, hp.y - c * 0.3 + (this.calm ? 0 : (t - 0.05) * c * 0.5), c * 0.14, Math.min(1, (0.9 - t) / 0.3));
+    }
     if (t > 0.1 && t < 0.8 && IMG.stars && a.blockerCell) {
       const hp = sample(path, Math.max(0.2 * c, L + Math.max(0, e)));
       const fade = t > 0.55 ? Math.max(0, 1 - (t - 0.55) / 0.25) : Math.min(1, (t - 0.1) / 0.1);

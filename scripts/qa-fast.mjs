@@ -947,6 +947,44 @@ try {
     must(!(await ev('!!document.querySelector(".toast")')) && (await ev('window.__qaLife.state().fav.luna')) === 1, 'the toast comes once only');
   });
 
+  // ---- R19 juice: frozen mid-animation (freezeAt), the board feel ----
+  await step('r19-juice-crouch', async () => {
+    await put(14); await boot(); await qa('level(14)'); await sleep(900); await closeCards();
+    const id = await qa('matchId()');
+    must(id != null && (await qa(`tap(${id})`)), 'a free matching cat taps');
+    await qa('freezeAt(0.05)'); // inside the 0.1 s crouch
+    await shot('r19-juice-crouch');
+  });
+  await step('r19-juice-carrier', async () => {
+    await put(14); await boot(); await qa('level(14)'); await sleep(900); await closeCards();
+    must((await qa('tapColor(true)')) != null, 'a matching cat taps');
+    for (let i = 0; i < 80 && !(await qa('hearts()')); i++) await qa('freezeAt(0.03)');
+    must((await qa('hearts()')) > 0, 'hearts float out when the cat lands in the carrier');
+    await qa('freezeAt(0.1)');
+    await shot('r19-juice-carrier-sparks');
+  });
+  await step('r19-juice-chain-x4', async () => {
+    await put(14); await boot(); await qa('level(14)'); await sleep(900); await closeCards();
+    await qa('chainDemo(4)'); await qa('freezeAt(0.1)');
+    await shot('r19-juice-chain-x4');
+    await qa('chainDemo(2)'); await qa('freezeAt(0.1)');
+    await shot('r19-juice-chain-x2');
+  });
+  await step('r19-juice-blocked', async () => {
+    await put(14); await boot(); await qa('level(14)'); await sleep(900); await closeCards();
+    const id = await qa('blockedId()');
+    must(id != null, 'L14 has a blocked cat');
+    await qa(`tap(${id})`); await qa('freezeAt(0.3)'); // the bump, the drop, the red lane
+    await shot('r19-juice-blocked');
+  });
+  await step('r19-juice-bench', async () => {
+    await put(14); await boot(); await qa('level(14)'); await sleep(900); await closeCards();
+    const [, size] = (await qa('state()')).bench;
+    await qa(`benchTo(${size - 1})`); await waitFor(`window.__qa.state().bench[0] >= ${size - 1} && !window.__qa.state().busy`, 12000);
+    for (let i = 0; i < 80; i++) { const c = await qa('clock()'); if ([0, 1, 2, 3, 4].some((k) => (c * 0.3 + k * 0.37) % 1 < 0.08)) break; await qa('freezeAt(0.05)'); }
+    await shot('r19-juice-bench');
+  });
+
   const secs = ((Date.now() - T0) / 1000).toFixed(1);
   console.log(`\nqa-fast: ${secs}s, ${fails.length} failure(s), ${errs.length} console error(s)`);
   for (const f of fails) console.log('  FAIL ' + f);
