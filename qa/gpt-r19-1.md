@@ -30,3 +30,27 @@ Signature animation; authored difficulty curve; emotional attachment to individu
 10. **Real quality gate:** local instrumentation, perf tracking, consented funnel export; real Android/iOS. Accept: p95 <= 20 ms on a mid-range phone; no lost progress on reload.
 
 Final: stop expanding features; focus on cat movement, readability, emotional attachment, progression pacing.
+
+## Round 2 (after R19 build): overall 7.5 -> 8
+
+| | R1 | R2 |
+|---|---:|---:|
+| Presentation | 8.5 | 8.5 |
+| Appeal | 8.5 | 9 |
+| Juice | 6.5 | 8 |
+| Fun | 7.5 | 8 |
+| Retention | 7 | 7.5 |
+| Virality | 6.5 | 7 |
+| Overall | 7.5 | 8 |
+
+Personas: F2P 8 (win screen still busy; zero lives + 25 min timer kills momentum; is L30-100 fun?), cozy 8.5, juice 8 (chain banner, order bubble and tutorial strip can occupy the board at once: coordinate effects).
+
+Next eight (ranked):
+1. Difficulty curve audit L1-100 (solver; tutorials solvable without boosters; no spikes).
+2. Signature finale: last cat's big leap, carrier closes, cats celebrate, win card arrives in rhythm (0.8-1.2 s, tap to skip).
+3. Bench clarity: displayed capacity always matches state (the fail text said 4 seats vs 5 default), pairs, carrier order.
+4. Autonomous café: residents sleep/eat/explore furniture/interact (3 activities + 2 furniture interactions each).
+5. Practice mode at zero lives (no duplicate rewards).
+6. Notification director: one message at a time; never cover cats, carriers or buttons at 375x667 and 320x568.
+7. 12+ chase-worthy collectibles (accessories, fur, animations) via baskets/milestones.
+8. Viral chain highlights (two taps, deterministic board).
