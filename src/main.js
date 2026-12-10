@@ -1941,6 +1941,7 @@ async function boot() {
   game.on.bonk = onBonk;
   game.on.mech = (e) => { if (game.demo) return; if (e.type === 'wake' || e.type === 'thaw') audio.pop(); else if (e.type === 'knock' || e.type === 'reveal') audio.land(); };
   game.on.win = onWin;
+  game.on.finale = () => { document.querySelectorAll('#hud .combo').forEach((x) => x.remove()); notice.reset(); notice.hold(2500, notice.PRI.crit); }; // R20: no board message during the finale; the win card follows
   cui.init({ game, audio });
   sui.init({ game, audio, toast: (s) => ui.toast(s, '', notice.PRI.flav) });
   clip = makeShareClip();
@@ -2271,14 +2272,14 @@ async function boot() {
       tut: () => document.getElementById('tut')?.textContent || '',
       tutSet: (s) => ui.setTut(s), // R20 QA: a mid-level cue (critical) through the notice director
       practicing: () => practicing(),
-      snap: () => JSON.stringify(Object.fromEntries(Object.entries(save.data).filter(([k]) => !['meta', 'lives', 'counters', 'settings'].includes(k)))), // R20 QA: everything a win could pay or record
+      snap: () => JSON.stringify(Object.fromEntries(Object.entries(save.data).filter(([k]) => !['meta', 'lives', 'counters', 'settings', 'clock'].includes(k)))), // R20 QA: everything a win could pay or record
       moment: (k) => { S.qaMoment = k; }, // R17 QA: the next wins are share moments (the big card's Dare a friend sheet)
-      winNow() {
+      winNow(ms = 60) {
         const go = () => {
           if (!game.state || game.state.aliveCount === 0) return;
           const id = solverHint(game.state);
           if (id != null) game.tapCat(id);
-          setTimeout(go, 60);
+          setTimeout(go, ms);
         };
         go();
       },

@@ -1070,6 +1070,8 @@ export class Game {
     this.winFired = true;
     this.winPending = false;
     this.finale = { t0: now };
+    this.popups = []; // a chain word on the canvas is a board message too: nothing talks over the finale
+    if (this.on.finale) this.on.finale(); // the UI clears and holds its board messages: nothing talks over the finale
     const calm = this.calm;
     if (!calm) {
       if (vc) {

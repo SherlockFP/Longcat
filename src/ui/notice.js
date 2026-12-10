@@ -12,6 +12,7 @@ let wait = [];
 let seq = 0;
 let holdUntil = 0;
 let holdT = 0;
+let holdPri = PRI.order;
 const now = () => performance.now();
 
 function start(m) {
@@ -30,7 +31,7 @@ function next() {
     return alive;
   });
   const held = t0 < holdUntil;
-  const c = wait.filter((m) => !(held && m.pri >= PRI.order)).sort((a, b) => a.pri - b.pri || a.seq - b.seq)[0];
+  const c = wait.filter((m) => !(held && m.pri >= holdPri)).sort((a, b) => a.pri - b.pri || a.seq - b.seq)[0];
   if (c) { wait.splice(wait.indexOf(c), 1); start(c); }
 }
 
@@ -44,11 +45,11 @@ export function end(m) {
 
 export function post(pri, m) {
   Object.assign(m, { pri, seq: ++seq, done: false, shown: false, until: now() + (m.ttl || 0) });
-  const held = now() < holdUntil && pri >= PRI.order;
+  const held = now() < holdUntil && pri >= holdPri;
   if (!cur && !held) start(m);
   else if (cur && !held && (pri < cur.pri || (pri === PRI.crit && cur.pri === PRI.crit))) {
     const old = cur;
-    cur = null;
+    cur = m; // taken first: old.hide() may end() itself, and its next() must not start another message under this one
     clearTimeout(old.timer);
     old.hide();
     if (old.ms) old.done = true; // a timed message is dropped; a persistent one waits to come back
@@ -60,7 +61,8 @@ export function post(pri, m) {
 }
 
 // a chain banner (ui.combo) owns the board for its ~0.9 s
-export function hold(ms) {
+export function hold(ms, minPri = PRI.order) {
+  if (now() >= holdUntil) holdPri = minPri; else holdPri = Math.min(holdPri, minPri);
   holdUntil = Math.max(holdUntil, now() + ms);
   clearTimeout(holdT);
   holdT = setTimeout(next, holdUntil - now() + 20);
@@ -68,6 +70,8 @@ export function hold(ms) {
 
 // a new screen: nothing carries over
 export function reset() {
+  holdUntil = 0;
+  holdPri = PRI.order;
   if (cur) end(cur);
   for (const m of wait.splice(0)) { m.done = true; if (m.drop) m.drop(); }
 }

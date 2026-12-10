@@ -93,7 +93,7 @@ export function init(ctx) {
     lastT = tn;
     const S = C.S;
     if (S.mode !== 'play' || !game.state || game.demo) return;
-    if (!document.hidden) { iq.notePlay(save.data, dt); if (++ticks % 150 === 0) save.commit(); }
+    if (!document.hidden && !prac()) { iq.notePlay(save.data, dt); if (++ticks % 150 === 0) save.commit(); }
     if (inRun()) {
       if (run.bc.t0 && isWon(game.state)) stopC(run.bc);
       let el = document.getElementById('iqrunclk');
