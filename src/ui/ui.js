@@ -534,6 +534,7 @@ export const ui = {
     // levels, a chain replay, a resident ready to move in, the daily and the Show / Rush boards
     const compact = !info.show && !info.again && info.stars < 2 && !(nr && nr.left <= 0); // a chain loops as a thumbnail in it
     if (compact) {
+      // R19 declutter: no achievement chips when the moment already names the feat, no QR card button (share keeps the link)
       const main = info.adopt || (barMain ? cafeBar(true) : '');
       const head = info.chain ? `<div class="cliphd"><div class="chainclip mini"><canvas width="180" height="320" aria-hidden="true"></canvas>${CLIP_BTN(info.rec)}</div><i class="clipcap" aria-hidden="true"></i></div>` : info.res ? r7c('res7_' + info.res + '_idle', 'cpeek') : r7c('cat_head_' + info.peek + '_happy', 'cpeek');
       root.insertAdjacentHTML('beforeend', `
@@ -541,11 +542,11 @@ export const ui = {
   <div class="cwtop">${head}<div class="cwt"><h2 class="title yellow">${t(info.title)}</h2>${moment}${info.pay && !main ? `<div class="paybd">${info.pay}</div>` : ''}</div><div class="stars n${info.stars}">${stars}</div></div>
   ${main ? `<div class="mainrew">${main}</div>` : ''}
   ${rrow}
-  ${ach ? `<ul class="ach inline">${ach}</ul>` : ''}
+  ${ach && !info.moment ? `<ul class="ach inline">${ach}</ul>` : ''}
   ${barMain ? '' : cafeBar(true)}
   ${drecRow(info.drec)}
   ${info.purr ? `<div class="purr">${info.purr}</div>` : ''}
-  <div class="row r7row nextrow"><button class="btn" data-act="next">${t('next')}</button>${info.dare ? '' : homeRound}${shareBtn}</div>
+  <div class="row r7row nextrow"><button class="btn" data-act="next">${t('next')}</button>${info.dare ? '' : homeRound}${shareBtn.replace(cardBtn(), '')}</div>
 </div></div>`);
       if (info.coins) flyCoins(info.coinsBefore, info.coinsBefore + info.coins);
       if (cn && info.cafeStars) flyStar(cn, info.cafeStars);
