@@ -54,7 +54,7 @@ body.bosslv #hud .lvl-pill { visibility: hidden; }
 #bossintro .biname { position: relative; font: 700 24px/1.05 var(--font); color: var(--bx-gold); text-shadow: 0 2px 0 var(--bx-red-d), 0 0 8px rgba(0, 0, 0, .4); }
 #bossintro .biwant { position: relative; font: 700 16px/1.2 var(--font); }
 #bossintro .bitaunt { position: relative; margin-top: 4px; padding: 5px 12px; border-radius: 12px; background: var(--bx-cream); color: var(--bx-red-d); font: 700 13px/1.2 var(--font); font-style: italic; }
-#bossintro .birule { position: relative; max-width: 270px; font: 700 12px/1.25 var(--font); opacity: .95; }
+#bossintro .birule { position: relative; max-width: 270px; font: 700 12px/1.25 var(--font); opacity: .95; text-wrap: balance; }
 #bossintro .birule b { display: block; color: var(--bx-gold); font-size: 13px; }
 #bossintro .bivip { position: relative; display: flex; align-items: center; gap: 5px; margin-top: 4px; font: 700 12px/1 var(--font); font-style: normal; color: var(--bx-gold); }
 #bossintro .bivip img { width: 20px; height: 20px; }

@@ -639,3 +639,10 @@ Merged `r20/board`, `r20/ui`, `r20/cafe` into main with `--no-ff` (one conflict,
 - `r21-boards` step now also shoots L25/67/75/80/82/89/98/100 (qa/fast/r21-boards-L*.png).
 - Frames read: L67, L80, L100. L67 shows the "Spring cat" intro card, L80/L100 the boss intro card; both cards cover most of the board, so the new boards are not visible in the frames (closeCards does not dismiss them). No layout bugs seen.
 - Weak: board look of the 8 new boards still unreviewed on screen; safe% is the novice proxy.
+
+## R23 (boss identities + collectible accessories)
+- Checks (low priority, one at a time): build ok, check-dare ok, check-econ ok (accessories 14/14 by day 120), check-core all passed (no gen-time failures).
+- qa-fast QA_ONLY=r23,f09-f13,r19-cafe,r20-cafe,f15: 96s. First run had 2 FAILs in r23-acc-equip: the in-box test demanded the hat top stay within 6px of the sprite box, but hats sit above the head by design. Relaxed to 60px (and top on screen); frames showed the crown correctly seated, also in nap pose. Rerun: 0 failures, 0 console errors.
+- Fix: boss intro rule line wrapped with a lone "2!" widow (L20); `text-wrap: balance` on `.birule`.
+- Frames read: r23-boss-intro-L20/L60, r23-boss-defeat, r23-acc-chest, r23-acc-collection-en/-garden, -tr/-tr-garden, r23-acc-equip-crown/-nap, f13-boss-chest-reveal. Art verdict: Collection SVGs are clean, consistent outline/fill style, readable at phone size; silhouettes for missing pieces work. Crown on Mochi is small but seated.
+- Weak spots: r23-acc-chest/f13 frames capture the cosmetic ("Ribbon bow") tile, not the Party Hat tile (assert passes, frame is just early). The "Set reward" toast covers the sources text on the Collection page for ~2s. Defeat-gag spoon covers the chef's eyes mid-drop. Crown not checked on other residents/poses.

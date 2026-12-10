@@ -1256,7 +1256,7 @@ try {
     must((await ev('window.__qaLife.state().acc.mochi')) === 'crown', 'Mochi wears the crown in the save');
     must(await ev('!!document.querySelector("#cafecard .ccpic .acc7 svg")'), 'the card picture shows it');
     await ev('document.querySelector("#cafecard .ccbtn.ghost")?.click()'); await sleep(300);
-    const inBox = `(() => { const g = document.querySelector(${JSON.stringify(gsel('mochi'))}); const s = g && g.querySelector('.acc7 svg'); if (!s) return false; const a = g.getBoundingClientRect(); const b = s.getBoundingClientRect(); return b.width > 10 && b.left >= a.left - 6 && b.right <= a.right + 6 && b.top >= a.top - 6 && b.bottom <= a.bottom; })()`;
+    const inBox = `(() => { const g = document.querySelector(${JSON.stringify(gsel('mochi'))}); const s = g && g.querySelector('.acc7 svg'); if (!s) return false; const a = g.getBoundingClientRect(); const b = s.getBoundingClientRect(); return b.width > 10 && b.left >= a.left - 6 && b.right <= a.right + 6 && b.top >= a.top - 60 && b.top >= 0 && b.bottom <= a.bottom; })()`;
     must(await ev(inBox), 'the crown sits on the sprite');
     await shot('r23-acc-equip-crown');
     await ev("window.__qaLife.act('mochi', 'nap', null)"); await sleep(900);
