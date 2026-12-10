@@ -337,7 +337,7 @@ function afterWin(bk) {
     const card = document.querySelector('#modal .card.win');
     if (!card && ++n < 60) return;
     clearInterval(poll);
-    if (!card) return;
+    if (!card || card.classList.contains('pracwin')) return; // R20: a practice card never gets a chest or a basket note
     card.classList.add('bxhas');
     chestButton(card);
     if (bk && bk.gift && bk.gift.chest && B.pending(save.data)) setTimeout(openQueue, 700); // start gift 5: the milestone chest opens by itself

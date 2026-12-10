@@ -8,14 +8,16 @@ import { lang } from '../i18n.js';
 import { save } from '../kit/save.js';
 import { bossOf } from '../game/boss.js';
 import { TALK } from '../i18n-talk.js';
+import * as N from './notice.js';
 import './talk.css';
 
 // the café residents' personalities; a visitor or a new resident gets one from its id
 const MOOD = { mochi: 'sleepy', pudding: 'greedy', noodle: 'proud', captain: 'proud', luna: 'shy', clover: 'shy', biscuit: 'playful', pepper: 'playful' };
 const MOODS = ['sleepy', 'greedy', 'proud', 'shy', 'playful'];
 export const moodOf = (id) => MOOD[id] || MOODS[[...String(id)].reduce((a, c) => a + c.charCodeAt(0), 0) % MOODS.length];
-// anything open over the board: a card, a sheet, the boss intro / defeat, a chest, the hint card
-const BLOCK = '#modal, #sheet, #cmodal, #smodal, #ordcer, #bossintro, #bossdefeat, #pcard, #chestfx, #cxreveal, #arrival, #tut:not([hidden])';
+// anything open over the board: a card, a sheet, the boss intro / defeat, a chest (the hint card, a toast and the order
+// bubble are the notice director's: src/ui/notice.js shows one message at a time, a talk bubble is its lowest)
+const BLOCK = '#modal, #sheet, #cmodal, #smodal, #ordcer, #bossintro, #bossdefeat, #pcard, #chestfx, #cxreveal, #arrival';
 const GAP = 2500; // ms between two ordinary bubbles
 const SHOW = 1100; // Sol r16: about a second, then the board is clear again
 
@@ -46,12 +48,19 @@ function say(kind, x, y, force = false) {
     if (lv && lv <= 3) return false; // the opening stays clean
     if (!force && now() - lastAt < GAP) return false;
   }
-  lastAt = now();
-  const text = pick(kind);
-  const r = G.canvas.getBoundingClientRect();
-  place(text, r.left + x, r.top + y);
-  announce(text);
-  return true;
+  // R20: through the director (the boss's closing line is a boss message; a chain line may wait out the banner)
+  return N.post(kind === 'bossWin' ? N.PRI.boss : N.PRI.talk, {
+    ms: SHOW,
+    ttl: kind === 'chain' ? 1000 : 0,
+    show: () => {
+      lastAt = now();
+      const text = pick(kind);
+      const r = G.canvas.getBoundingClientRect();
+      place(text, r.left + x, r.top + y);
+      announce(text);
+    },
+    hide,
+  }).shown;
 }
 
 // one layout read per show: the bubble's size, then it is clamped inside the screen with its tail still on the cat
@@ -142,8 +151,11 @@ export function init(opts) {
   });
   wrap('chain', (e) => {
     if (G.demo || !e || e.n < 3) return; // big chains only
-    const p = G.benchPos(Math.floor(G.state.benchSize / 2)); // Sol r16: over the bench, clear of the carrier counts
-    say('chain', p.x, p.y - p.bw * 0.5, true);
+    setTimeout(() => { // R20: a beat after the chain banner has taken the board (the director then holds the line until it is gone)
+      if (!G.state) return;
+      const p = G.benchPos(Math.floor(G.state.benchSize / 2)); // Sol r16: over the bench, clear of the carrier counts
+      say('chain', p.x, p.y - p.bw * 0.5, true);
+    }, 60);
   });
 
   document.addEventListener('click', (e) => { const g = e.target.closest && e.target.closest('#cafe.on .guest'); if (g) g.classList.toggle('talky', line(g)); }, true); // before ui.pet shows the bubble

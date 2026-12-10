@@ -58,7 +58,9 @@ export function onWin(n) {
 export function winCard(card, r) {
   if (!r) return;
   const line = r.drop === 'full' ? t('bkFull') : r.drop ? t('bkDrop', { tier: name(r.drop) }) : r.gift && r.gift.basket ? t('bkFirst') : '';
-  if (line) card.insertAdjacentHTML('beforeend', `<p class="bknote${r.drop === 'full' ? ' full' : ''}" role="status">${img(CAT[r.drop] || CAT.common)}<b>${line}</b></p>`);
+  const ti = card.querySelector('.title'); // R20: the note sits in the card under the title (it floated above the card, over the HUD pills)
+  const note = `<p class="bknote${r.drop === 'full' ? ' full' : ''}" role="status">${img(CAT[r.drop] || CAT.common)}<b>${line}</b></p>`;
+  if (line) ti ? ti.insertAdjacentHTML('afterend', note) : card.insertAdjacentHTML('beforeend', note);
   if (r.gift && r.gift.e) setTimeout(() => { if (!chestBusy()) { audio.ui('sparkle'); showChest(r.gift, save.data.coins - r.gift.loot.coins, sync); } }, 700); // main's onWin paid the level since
 }
 const sync = () => { if (ctx.sync) ctx.sync(); if (ctx.hubRedraw && document.querySelector('#cafe .hubmap')) ctx.hubRedraw(); };

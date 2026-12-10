@@ -43,6 +43,7 @@ import { toggleGpu } from './ui/perf.js';
 import './i18n-orders.js';
 import * as ord from './game/orders.js';
 import * as ordUi from './ui/orders.js';
+import * as notice from './ui/notice.js'; // R20: the notification director
 import './i18n-iq.js';
 import * as iqui from './ui/iq.js'; // R10 iq lane: level clocks + time medals, Record Run, Records sheet
 import './i18n-shop.js';
@@ -217,9 +218,12 @@ function econTick() {
   if ((r || ru) && S.mode === 'cafe' && !ui.sheet && ui.screen === 'cafe' && !document.getElementById('arrival')) ui.cafe(cafeInfo());
 }
 // today's resident jobs count the same moments as the resident requests (R10)
+// R20: a practice board (zero lives, an already-cleared level) pays and counts nothing
+const PRACTICE = { kind: 'practice', k: 'p' };
+const practicing = () => !!S.show && S.show.kind === 'practice';
 const jobEv = (ev, n = 1) => r10.jobsEvent(save.data, dayNum(), resOwned(), ev, n);
 function quest(ev, n = 1) {
-  if (S.noQuest && S.mode === 'play') return; // a replayed daily puzzle farms no task progress
+  if (practicing() || (S.noQuest && S.mode === 'play')) return; // a replayed daily puzzle farms no task progress
   if (ev === 'carrier') { live.reqEvent(save.data, ev, n); jobEv(ev, n); } // resident requests count the same moments ('win' only counts new levels, the daily and new Show medals)
   if (econ.questEvent(save.data, ev, dayNum(), n)) {
     if (ev === 'cat' || ev === 'carrier') save.commitSoon(); // R17 perf: no whole-save write inside a send
@@ -521,12 +525,15 @@ function continued(kind) {
   save.commit();
   track('continue_taken', { kind, n: S.n });
 }
+// the practice level offered at zero lives: any cleared level (0: none cleared yet), the latest by default
+const pracOf = () => { const m = save.data.level - 1; if (m < 1) return 0; if (!(S.pracN >= 1 && S.pracN <= m)) S.pracN = m; return S.pracN; };
+const noLivesInfo = () => ({ ms: econ.livesMs(save.data, now()), coins: save.data.coins, cost: econ.LIFE_REFILL_COST, ad: ads.available(), practice: pracOf() });
 // start a level unless the life gate is shut
 function tryStart(n, daily = false, show = false) {
   if (show) { startLevel(n, false, show); return true; }
   if (daily) { startLevel(n, true); return true; } // the daily puzzle: retries are free, no life is spent // Cat Show / Café Rush retries are free and unlimited: no life is spent
   if (lifeGate() && econ.lives(save.data, now()) <= 0) {
-    ui.noLives({ ms: econ.livesMs(save.data, now()), coins: save.data.coins, cost: econ.LIFE_REFILL_COST, ad: ads.available() });
+    ui.noLives(noLivesInfo());
     if (ads.available()) ads.offer('life');
     track('no_lives_gate', { n });
     return false;
@@ -680,7 +687,7 @@ function startLevel(n, daily = false, show = false) {
   clip.clear();
   S.bench0 = board.meta.benchSize; // the seats this attempt started with (a friend challenge link carries them)
   ui.none();
-  ui.play({ ...hudInfo(), level: n, daily, show: show ? (show.kind === 'friend' ? t('dareTitle') : show.kind === 'rush' ? t('rush') : t('showBoardN', { k: show.k.toUpperCase() })) : false, rush: !!show && (show.kind === 'rush' || (show.kind === 'friend' && show.m === 'time')), tut });
+  ui.play({ ...hudInfo(), level: n, daily, show: show ? (show.kind === 'practice' ? t('practiceHud', { n }) : show.kind === 'friend' ? t('dareTitle') : show.kind === 'rush' ? t('rush') : t('showBoardN', { k: show.k.toUpperCase() })) : false, rush: !!show && (show.kind === 'rush' || (show.kind === 'friend' && show.m === 'time')), tut });
   cui.levelStart(n, !!special, board); // pack room + chip, pack / new-piece cards
   const shapeCard = sui.levelStart(n, !!special, board); // shape lane: one-time card for the first shaped / folded board
   ordUi.startOrder(n, board, special, S.teach || shapeCard); // adoption order: intro card + the keeper strip (normal levels only); R16: a lesson board keeps to its one message
@@ -688,7 +695,7 @@ function startLevel(n, daily = false, show = false) {
   track('level_start', { n, daily });
   if (!special && n === 4) funnel('l4_start');
   if (!special && n === 10) funnel('l10_reach');
-  if (perks.length) setTimeout(() => { if (S.mode === 'play' && S.n === n) perks.forEach((p, i) => setTimeout(() => ui.toast(p), i * 1500)); }, 500);
+  if (perks.length) setTimeout(() => { if (S.mode === 'play' && S.n === n) perks.forEach((p, i) => setTimeout(() => ui.toast(p, '', p === curLine ? notice.PRI.crit : notice.PRI.flav), i * 1500)); }, 500); // the curated lesson line is a rule cue (critical); perks and the board's flavour wait their turn
 }
 
 // Café Rush: the run clock under the board (starts on the first cat out, freezes on the win card)
@@ -700,7 +707,7 @@ setInterval(() => {
 function onFree({ ids, step, purrfect }) {
   if (game.demo) return;
   if (!S.undid) quest('cat', ids.length); // replays after a paid undo do not count twice
-  if (!S.undid && !(S.noQuest && S.mode === 'play')) { for (const id of ids) live.reqEvent(save.data, 'cat', 1, game.board.cats[id].color); jobEv('cat', ids.length); }
+  if (!S.undid && !practicing() && !(S.noQuest && S.mode === 'play')) { for (const id of ids) live.reqEvent(save.data, 'cat', 1, game.board.cats[id].color); jobEv('cat', ids.length); }
   if (timed() && !S.rushT0) S.rushT0 = performance.now();
   if (S.show && S.show.kind === 'friend' && !S.dareMoved) { S.dareMoved = true; track('dare_first_move', { i: S.show.i || '', m: S.show.m }); }
   audio.mrrp(step);
@@ -759,6 +766,7 @@ function onWin(stars) {
   ui.setTut('');
   S.dailyFirst = false;
   if (timed()) S.lastMs = S.rushT0 ? performance.now() - S.rushT0 : 0; // before the clip: its burned-in dare carries the time
+  if (practicing()) { audio.clear(); haptics.success(); return ui.practiceWin({ peek: peekColor() }); }
   prepClip();
   if (S.show) return onShowWin();
   const d = save.data;
@@ -1615,6 +1623,20 @@ const actions = {
     ui.setLives(livesInfo());
     syncCoins();
   },
+  // zero lives: replay a cleared level for nothing (no life, no rewards, nothing saved)
+  pracstep({ d }) {
+    const m = pracOf();
+    if (ui.sheet !== 'nolives' || !m) return;
+    S.pracN = ((S.pracN - 1 + +d + save.data.level - 1) % (save.data.level - 1)) + 1;
+    const e = document.getElementById('prac-n');
+    if (e) e.textContent = S.pracN;
+  },
+  practice() {
+    if (ui.sheet !== 'nolives' || !pracOf()) return;
+    ui.hideSheet();
+    track('practice_start', { n: S.pracN });
+    startLevel(S.pracN, false, PRACTICE);
+  },
   close: () => ui.hideModal(),
   // the free Take Back on a level's first lost bench: the losing tap is undone, nothing is charged
   takeback() {
@@ -1920,7 +1942,7 @@ async function boot() {
   game.on.mech = (e) => { if (game.demo) return; if (e.type === 'wake' || e.type === 'thaw') audio.pop(); else if (e.type === 'knock' || e.type === 'reveal') audio.land(); };
   game.on.win = onWin;
   cui.init({ game, audio });
-  sui.init({ game, audio, toast: (s) => ui.toast(s) });
+  sui.init({ game, audio, toast: (s) => ui.toast(s, '', notice.PRI.flav) });
   clip = makeShareClip();
   game.on.fail = onFail;
   game.on.depart = ({ chain }) => { if (game.demo) return; audio.depart(chain - 1); haptics.success(); if (!game.demo && !S.undid) quest('carrier'); };
@@ -2065,7 +2087,7 @@ async function boot() {
         else if (name === 'quests') actions.quests();
         else if (name === 'show') actions.show();
         else if (name === 'starter') ui.starter();
-        else if (name === 'nolives') ui.noLives({ ms: econ.livesMs(save.data, now()), coins: save.data.coins, cost: econ.LIFE_REFILL_COST, ad: ads.available() });
+        else if (name === 'nolives') ui.noLives(noLivesInfo());
         else if (name === 'residents') actions.residents();
         else if (name === 'settings') actions.settings();
       },
@@ -2247,6 +2269,9 @@ async function boot() {
         return free.find((i) => game.board.cats.some((k) => k.kittenOf === i && st.alive[k.id])) ?? null;
       },
       tut: () => document.getElementById('tut')?.textContent || '',
+      tutSet: (s) => ui.setTut(s), // R20 QA: a mid-level cue (critical) through the notice director
+      practicing: () => practicing(),
+      snap: () => JSON.stringify(Object.fromEntries(Object.entries(save.data).filter(([k]) => !['meta', 'lives', 'counters', 'settings'].includes(k)))), // R20 QA: everything a win could pay or record
       moment: (k) => { S.qaMoment = k; }, // R17 QA: the next wins are share moments (the big card's Dare a friend sheet)
       winNow() {
         const go = () => {

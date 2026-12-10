@@ -1,0 +1,8 @@
+/* R20 ui lane: practice at zero lives (the Out of lives sheet), the practice win card. Flat, finite, no new layers. */
+.nolives .bigheart img { width: 72px; height: 72px; } /* the practice row takes the Close link's place plus a line: the heart gives it back */
+.pracrow { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.pracrow .btn { flex: 1 1 auto; min-width: 0; }
+.pracrow .round.sm { flex: none; width: 36px; height: 36px; font-size: 24px; line-height: 1; padding: 0; }
+.pracrow .btn b i { font-style: normal; }
+.pracnote { display: block; margin-top: 4px; color: #fff; font: 700 12px/1.2 var(--font); text-align: center; text-shadow: 0 1px 0 var(--teal-d); }
+.card.win.pracwin { gap: 10px; padding-top: 30px; }

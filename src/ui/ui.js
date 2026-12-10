@@ -14,10 +14,22 @@ import { gpuRow } from './perf.js';
 import { hubAfter } from './hub.js'; // hub lane: level map, resident layout, wide-screen panels, keys
 import { coinCount, coinLand } from './r11-juice.js'; // R11 juice: more coins by payout, a tick + burst on arrival
 import { cardBtn } from './r11-vir.js'; // R11 vir: Share QR card beside Dare a friend
+import * as N from './notice.js'; // R20: one on-board message at a time
+import './r20-ui.css';
+import '../i18n-r20.js';
 
 const root = document.getElementById('ui');
 let actions = {};
 let cur = { screen: 'none', info: null };
+
+// the hint card (#tut) is one persistent message of the notice director: it steps aside (hidden, its slot kept) while a
+// higher message speaks and comes back after
+let tutM = null;
+const tutVis = (v) => { const e = document.getElementById('tut'); if (e) e.style.visibility = v; };
+const tutPost = (pri) => {
+  tutM = N.post(pri, { show: () => tutVis(''), hide: () => tutVis('hidden'), ms: 0, ttl: Infinity });
+  if (!tutM.shown) tutVis('hidden');
+};
 
 const img = (name, cls = '') => `<img class="${cls}" src="${assetUrl(name)}" alt="" draggable="false">`;
 
@@ -81,6 +93,7 @@ function jobsHtml(J) {
   return `<div class="qsec">${t('jobsTitle')}<small>${J.paid ? '' : t('jobsRule')}</small></div><div class="jobs">${J.list.map(tile).join('')}</div>`;
 }
 function mount(html) {
+  N.reset(); // a new screen: no message carries over
   root.innerHTML = html;
   sheetName = '';
 }
@@ -438,6 +451,8 @@ export const ui = {
   ${info.show ? (info.rush ? `<div class="rushclock" id="rushclock" aria-live="off">0.0s</div>` : `<div class="goalpill" id="goalpill" hidden>${r7('hud_medal')}<b></b></div>`) : `<div class="boosters">${bst('hint')}${bst('scoop')}${bst('undo')}</div>`}
 </div>`);
     ui.setHud(info);
+    tutM = null;
+    if (info.tut) tutPost(N.PRI.tut); // the level's hint card is the lowest of the lesson messages; a mid-level cue is critical (setTut)
     hubAfter('play', info);
   },
 
@@ -642,6 +657,7 @@ export const ui = {
   combo(text) {
     const hud = document.getElementById('hud');
     if (!hud) return;
+    N.hold(900); // the chain banner owns the board: order / flavour / talk messages wait
     hud.querySelectorAll('.combo').forEach((x) => x.remove());
     const el = document.createElement('div');
     el.className = 'combo';
@@ -999,7 +1015,19 @@ ${tasks}
 <div class="lt">${t('nextLife', { t: `<b id="life-t">${fmtMs(info.ms)}</b>` })}</div>
 ${info.ad === false ? '' : `<button class="btn green sm" data-act="adlife">${adSvg}<b>${t('adLife')}</b></button>`}
 <button class="btn gold sm ${info.coins >= info.cost ? '' : 'dim'}" data-act="liferefill">${img('ui_coin.webp', 'mini')}<b>${t('refillLives', { n: info.cost })}</b></button>
-<button class="link" data-act="closesheet">${t('close')}</button>`);
+${info.practice ? `<div class="pracrow"><button class="round sm" data-act="pracstep" data-d="-1" aria-label="${t('back')}">&lsaquo;</button><button class="btn teal sm" data-act="practice"><b>${t('practiceBtn', { n: `<i id="prac-n">${info.practice}</i>` })}</b></button><button class="round sm" data-act="pracstep" data-d="1" aria-label="${t('next')}">&rsaquo;</button></div><small class="pracnote">${t('practiceNote')}</small>` : `<button class="link" data-act="closesheet">${t('close')}</button>`}`);
+  },
+
+  // a practice board cleared (no life, no rewards): a plain "Nice!" and the way back
+  practiceWin(info) {
+    cur = { screen: 'win', info };
+    document.getElementById('modal')?.remove();
+    root.insertAdjacentHTML('beforeend', `
+<div class="backdrop winb" id="modal"><div class="card teal win pracwin">
+  ${r7c('cat_head_' + info.peek + '_happy', 'peek')}
+  <h2 class="title yellow">${t('winTitle2')}</h2>
+  <button class="btn" data-act="home">${t('back')}</button>
+</div></div>`);
   },
 
   // live timers: lives pill and the out-of-lives countdown
@@ -1041,15 +1069,19 @@ ${info.ad === false ? '' : `<button class="btn green sm" data-act="adlife">${adS
     if (cur.screen === 'settings') cur = cur.prev || { screen: 'none', info: null }; // a closed Settings card is not the screen any more
   },
 
-  toast(text, cls = '') {
+  // pri: in play every toast goes through the notice director (src/ui/notice.js): an action's feedback is critical by
+  // default, a level's flavour / perk line passes PRI.flav and waits its turn. Elsewhere (map, café, cards) it is plain.
+  toast(text, cls = '', pri = N.PRI.crit) {
     const el = document.createElement('div');
-    el.className = (cur.screen === 'play' ? 'toast inplay' : 'toast') + (cls ? ' ' + cls : '');
     el.textContent = text;
-    // one lane for the hint card and status lines: the hint card steps aside while a toast speaks
-    const tut = cur.screen === 'play' ? document.getElementById('tut') : null;
-    if (tut && !tut.hidden) tut.style.visibility = 'hidden';
-    document.body.appendChild(el);
-    setTimeout(() => { el.remove(); if (tut && !document.querySelector('.toast.inplay')) tut.style.visibility = ''; }, 1400);
+    if (cur.screen !== 'play') {
+      el.className = 'toast' + (cls ? ' ' + cls : '');
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 1400);
+      return;
+    }
+    el.className = 'toast inplay' + (cls ? ' ' + cls : '');
+    N.post(pri, { show: () => document.body.appendChild(el), hide: () => el.remove(), ms: 1400, ttl: pri === N.PRI.crit ? 0 : 4000 });
   },
 
   // the share sheet where the platform has no share sheet of its own (desktop browsers): the link was copied in the
@@ -1103,10 +1135,11 @@ ${info.ad === false ? '' : `<button class="btn green sm" data-act="adlife">${adS
 
   setTut(text) {
     const el = document.getElementById('tut');
-    if (el) {
-      el.textContent = text || '';
-      el.hidden = !text;
-    }
+    if (!el) return;
+    el.textContent = text || '';
+    el.hidden = !text;
+    if (tutM && !tutM.done && (!text || tutM.pri !== N.PRI.crit)) { N.end(tutM); tutM = null; el.style.visibility = ''; }
+    if (text && (!tutM || tutM.done)) tutPost(N.PRI.crit);
   },
 
   get screen() {

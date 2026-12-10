@@ -626,6 +626,7 @@ try {
   for (const [kind, lg] of [['bench', 'tr'], ['chain', 'en'], ['bossWin', 'tr']]) {
     await step('r16-talk-' + kind, async () => {
       await put(12, { lg }); await boot(); await qa('level(12)'); await sleep(900); await closeCards();
+      await waitFor('!document.querySelector(".ordintro:not([hidden])")', 6000); // R20: a talk bubble waits for the order bubble (one message at a time)
       must(await ev(`window.__qaTalk.say('${kind}')`), `L12: a ${kind} bubble shows`);
       await sleep(250);
       const s = await ev('window.__qaTalk.text()');
@@ -985,6 +986,87 @@ try {
     await qa(`benchTo(${size - 1})`); await waitFor(`window.__qa.state().bench[0] >= ${size - 1} && !window.__qa.state().busy`, 12000);
     for (let i = 0; i < 80; i++) { const c = await qa('clock()'); if ([0, 1, 2, 3, 4].some((k) => (c * 0.3 + k * 0.37) % 1 < 0.08)) break; await qa('freezeAt(0.05)'); }
     await shot('r19-juice-bench');
+  });
+
+  // ---- R20 ui lane: the notification director (one board message at a time, docked under the board, never over the cats),
+  // practice at zero lives (no life, no rewards, nothing saved), the basket note inside the win card ----
+  const msgs = `(() => { const v = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && +getComputedStyle(e).opacity > 0.05;
+    return ['.ordintro', '.toast.inplay', '#talk', '#tut'].filter((s) => v(document.querySelector(s))); })()`;
+  // the message sits under the board's last row (a few px of the rug's rim are shared by design) and inside the screen
+  const underBoard = async (sel, w) => { const L = await qa('layout()'); const r = await ev(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { t: r.top, l: r.left, r: r.right }; })()`); return r.t >= L.cellsB - 8 && r.l >= 0 && r.r <= w + 1; };
+  for (const [nm, w, h] of [['375', 375, 667], ['320', 320, 568]]) {
+    await step('r20-ui-notice-' + nm, async () => {
+      if (w !== 375) await size(w, h);
+      try {
+        await put(13); await boot(); await qa('level(13)');
+        await waitFor('!!document.querySelector(".ordintro:not([hidden])")', 8000);
+        must((await ev(msgs)).join() === '.ordintro' && await underBoard('.ordintro', w), 'the order bubble shows alone, under the board: ' + (await ev(msgs)));
+        // a talk bubble arrives while the order bubble speaks (~2.6 s, so no screenshot yet): dropped, the lowest message
+        must(!(await ev("window.__qaTalk.say('bench')")), 'a talk bubble does not join the order bubble');
+        // a critical toast pre-empts it; a hint-card cue pre-empts the toast; the toast then steps aside for it again and the cue returns
+        await ev("window.__qa.toast('Critical!')"); await sleep(450);
+        must((await ev(msgs)).join() === '.toast.inplay' && await underBoard('.toast.inplay', w), 'a critical toast replaces the order bubble: ' + (await ev(msgs)));
+        await ev("window.__qa.tutSet('Pick the green cat first')"); await sleep(450);
+        must((await ev(msgs)).join() === '#tut' && await underBoard('#tut', w), 'the cue replaces the toast: ' + (await ev(msgs)));
+        await ev("window.__qa.toast('Again!')"); await sleep(450);
+        must((await ev(msgs)).join() === '.toast.inplay', 'the toast speaks over the cue: ' + (await ev(msgs)));
+        await shot('r20-ui-notice-toast-' + nm);
+        await sleep(1500);
+        must((await ev(msgs)).join() === '#tut', 'the cue is back when the toast is gone: ' + (await ev(msgs)));
+        await shot('r20-ui-notice-cue-' + nm);
+        await qa('tutSet("")'); await sleep(200);
+        must(!(await ev(msgs)).length, 'nothing left on the board');
+      } finally { if (w !== 375) await size(375, 667); }
+    });
+  }
+  await step('r20-ui-practice-entry', async () => {
+    await put(14, { extra: `lives: { n: 0, t: ${Date.now()} }` }); await boot(); await qa('screen("nolives")'); await sleep(400);
+    must(await ev('!!document.querySelector("#sheet [data-act=practice]")') && await ev('!!document.querySelector("#sheet [data-act=adlife]")'), 'zero lives: Practice, and the +1 life ad offer stays');
+    must((await ev('document.getElementById("prac-n").textContent')) === '13', 'Practice starts at the latest cleared level');
+    await ev('document.querySelector("#sheet [data-act=pracstep][data-d=\'1\']").click()'); await sleep(100);
+    must((await ev('document.getElementById("prac-n").textContent')) === '1', 'the stepper wraps to level 1');
+    await ev('document.querySelector("#sheet [data-act=pracstep][data-d=\'-1\']").click()'); await sleep(100);
+    must((await ev('document.getElementById("prac-n").textContent')) === '13', 'and back to 13');
+    must(await inView('#sheet [data-act=practice]') && await inView('#sheet [data-act=liferefill]'), 'every button is on screen');
+    await shot('r20-ui-practice-entry');
+    await put(1, { extra: `lives: { n: 0, t: ${Date.now()} }` }); await boot(); await qa('screen("nolives")'); await sleep(300);
+    must(!(await ev('!!document.querySelector("#sheet [data-act=practice]")')), 'nothing cleared yet: no Practice button');
+    await size(320, 568);
+    try {
+      await put(14, { lg: 'tr', extra: `lives: { n: 0, t: ${Date.now()} }` }); await boot(); await qa('screen("nolives")'); await sleep(400);
+      must(await inView('#sheet [data-act=practice]') && await inView('#sheet [data-act=liferefill]'), 'TR 320x568: every button is on screen');
+      await shot('r20-ui-practice-entry-tr-320');
+    } finally { await size(375, 667); }
+  });
+  await step('r20-ui-practice-board', async () => {
+    await put(7, { extra: `lives: { n: 0, t: ${Date.now()} }` }); await boot(); await qa('screen("nolives")'); await sleep(300);
+    const s0 = await qa('snap()');
+    await ev('document.querySelector("#sheet [data-act=practice]").click()'); await sleep(900); await closeCards();
+    const st = await qa('state()');
+    must(st.mode === 'play' && st.level === 6 && (await qa('practicing()')), 'a practice board of level 6 with no life: ' + JSON.stringify([st.mode, st.level]));
+    must(/Practice 6/.test(await ev('document.querySelector(".lvl-pill").textContent')), 'the HUD says Practice');
+    must(!(await ev('!!document.querySelector(".boosters")')) && !(await ev('!!document.querySelector(".ordintro")')), 'no boosters, no order bubble on a practice board');
+    await shot('r20-ui-practice-board');
+    await qa('slow(5)'); await qa('winNow()');
+    await waitFor('window.__qa.state().screen === "win"', 30000); await waitFor('!!document.querySelector("#modal .pracwin")', 10000); await sleep(700); await qa('slow(1)');
+    const w = await ev(`(() => ({ title: document.querySelector('#modal .title').textContent, btns: document.querySelectorAll('#modal button').length, extra: document.querySelectorAll('#modal .stars, #modal .reward, #modal .cafebar, #modal .rrow, #modal .sharebtn, #modal .bknote').length }))()`);
+    must(w.title === 'Nice!' && w.btns === 1 && w.extra === 0, 'the practice win card is a plain Nice! and Back: ' + JSON.stringify(w));
+    must((await qa('snap()')) === s0, 'practice paid and recorded nothing (coins, stars, level, chests, records, daily, café)');
+    must((await qa('lives()')) === 0, 'no life used or given');
+    await shot('r20-ui-practice-win');
+    await ev('document.querySelector("#modal [data-act=home]").click()'); await sleep(700);
+    must((await qa('state()')).mode === 'cafe' && (await qa('lives()')) === 0, 'Back goes home; the next level still needs a life');
+  });
+  await step('r20-ui-toast-hud', async () => {
+    await put(6, { extra: 'bask: { s: [], k: 0, g: 5, w: 1 }' }); await boot(); // L6 drops a rare basket (basket.js roll)
+    await qa('level(6)'); await sleep(500); await qa('slow(5)'); await qa('winNow()');
+    await winCard(); await qa('slow(1)');
+    const m = await ev(`(() => { const n = document.querySelector('#modal .bknote'); if (!n) return null; const a = n.getBoundingClientRect(), c = document.querySelector('#modal .card.win').getBoundingClientRect();
+      const ov = (b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const hud = [...document.querySelectorAll('#hud .pill, #hud .round, #hud .lvl-pill')].filter((e) => e.getClientRects().length && ov(e.getBoundingClientRect())).length;
+      return { inCard: a.top >= c.top && a.bottom <= c.bottom && a.left >= c.left && a.right <= c.right, hud, solid: !/rgba/.test(getComputedStyle(n).backgroundColor) }; })()`);
+    must(m && m.inCard && m.hud === 0 && m.solid, 'the basket note is inside the win card, clear of the HUD pills, on a solid background: ' + JSON.stringify(m));
+    await shot('r20-ui-toast-hud');
   });
 
   const secs = ((Date.now() - T0) / 1000).toFixed(1);
