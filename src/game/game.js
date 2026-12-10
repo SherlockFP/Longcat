@@ -82,6 +82,7 @@ export class Game {
     canvas.addEventListener('pointerup', (e) => this.onRelease(e));
     canvas.addEventListener('pointermove', (e) => this.onMove(e));
     canvas.addEventListener('pointercancel', (e) => this.onRelease(e, true));
+    window.addEventListener('pointerdown', () => this.skipFinale(), true); // R20: a tap anywhere skips the win finale
     window.addEventListener('resize', () => this.resize());
     this.resize();
     this.pf = perfAttach(this); // r10 perf: frame gate, baked underlay layers and sprites (src/game/perf.js)
@@ -214,6 +215,9 @@ export class Game {
     this.over = false;
     this.winFired = false;
     this.winPending = false;
+    this.finale = null;
+    this.extraSeats = []; // R20: seats added on top of the board's own (continue offer): drawn with a gold + tag
+    if (typeof window !== 'undefined' && window.__qa) window.__qa.g = this; // dev QA only: the QA hooks reach the live game
     this.sweep = null;
     this.edgeT = -9;
     this.failFired = false;
@@ -363,7 +367,7 @@ export class Game {
   }
 
   stuckPos(k) {
-    const n = Math.max(5, this.vis.bench.length);
+    const n = this.vis.bench.length; // R20: the real seat count (a 4-seat bench no longer parks the cat beyond its last seat)
     const p = this.benchPos(n - 1, n);
     return { x: p.x + 4, y: p.y - p.bw * (0.85 + 0.55 * k) };
   }
@@ -374,6 +378,7 @@ export class Game {
     const r = addSeat(this.state);
     this.log.push({ op: 'seat', t: this.clock });
     this.vis.bench.push(-1);
+    this.extraSeats.push(this.vis.bench.length - 1);
     this.seatNew = { i: this.vis.bench.length - 1, t0: this.clock };
     this.failFired = false;
     this.over = false;
@@ -437,6 +442,7 @@ export class Game {
   // bench cushions it would take, numbered in arrival order, or a red warning when it would find no seat). Sliding off
   // the cat cancels. Blocked and frozen cats bonk at once; Scoop acts at once.
   onPointer(e) {
+    if (this.press && !this.demo && this.state && !this.over) { const q = this.press; this.press = null; this.tapCat(q.id); } // R20: a second finger lands before the first lifts: the first cat is sent now, not lost
     this.press = null;
     if (this.demo || !this.state || this.clock < this.inputAt) return;
     if (document.querySelector('#modal, .fake-ad')) return;
@@ -723,7 +729,7 @@ export class Game {
   // returns the rules result, or null when ignored
   tapCat(id) {
     if (!this.state || this.over) return null;
-    if (this.anims.some((a) => a.type === 'bonk' && a.id === id)) return null;
+    this.anims = this.anims.filter((a) => !(a.type === 'bonk' && a.id === id)); // R20: a repeat tap restarts the bump, it is never dropped
     if (this.state.alive[id] === 0) return null;
     const n = this.board.cats.length;
     const was = this.demo ? null : this.board.cats.map((c) => this.state.alive[c.id] && canExit(this.state, c.id));
@@ -794,7 +800,7 @@ export class Game {
   }
 
   // path for one cat: its cells (plus the cells it trails behind), out along the exit ray, then a curve to the target
-  buildPath(cells, dirKey, ray, target) {
+  buildPath(cells, dirKey, ray, target, lift = 0) {
     const c = this.cell;
     const pts = cells.map(([x, y]) => this.center(x, y));
     const head = cells[cells.length - 1];
@@ -807,11 +813,11 @@ export class Game {
       const dist = Math.hypot(target.x - E[0], target.y - E[1]);
       const k1 = Math.min(dist * 0.18, 0.8 * c); // turn toward the carrier right at the rug edge (no long swing off screen)
       const k2 = Math.min(dist * 0.35, 2.2 * c);
-      const p1 = [clamp(E[0] + dx * k1, 10, this.W - 10), clamp(E[1] + dy * k1, 10, this.H - 10)]; // keep the leap on screen
+      const p1 = [clamp(E[0] + dx * k1, 10, this.W - 10), clamp(E[1] + dy * k1 - lift, 10, this.H - 10)]; // keep the leap on screen
       // a leap, not a slide: the arc bows out to the side and tops out just over the mouth, so the paws come down into it
       const side = Math.abs(dx) > 0 ? 0 : (target.x >= E[0] ? -1 : 1) * Math.min(dist * 0.22, 0.9 * c);
       p1[0] = clamp(p1[0] + side, 10, this.W - 10);
-      const p2 = [target.x + side * 0.4, target.y - Math.min(k2 * 0.25, 0.45 * c)];
+      const p2 = [target.x + side * 0.4, target.y - Math.min(k2 * 0.25, 0.45 * c) - lift * 0.6];
       for (let i = 1; i <= 18; i++) {
         const u = i / 18, v = 1 - u;
         const a = v * v * v, b = 3 * v * v * u, d = 3 * v * u * u, e = u * u * u;
@@ -848,7 +854,7 @@ export class Game {
       const own = id === mate ? { dir: cat.dir, ray: cat.ray } : { dir: dirKey, ray: ex.ray };
       const tg = this.targetOf(id, events);
       if (tg.kind === 'stuck') tg.pos = this.stuckPos(stuckK++);
-      const path = this.buildPath(cells, own.dir, ray ? own.ray : -1, tg.pos);
+      const path = this.buildPath(cells, own.dir, ray ? own.ray : -1, tg.pos, r.won && !this.calm && !this.demo && tg.kind === 'carrier' ? 1.1 * c : 0); // R20: the last cat's leap tops out higher
       members.push({ id, path, headBase: path.marks[cat.cells.length - 1], len: path.len, tg, edgeS: ray ? path.marks[cells.length - 1] + (own.ray + 0.5) * c : -1, puffed: false, arrived: false, arrAt: 0 });
     }
     const Dmax = Math.max(...members.map((m) => m.len));
@@ -1051,9 +1057,39 @@ export class Game {
     this.dust(vc.x + this.cs * 0.3, this.beltY, 4);
     if (this.chain >= 2 && !(this.chainFx && this.clock < this.chainFx.t1 + 1.9)) { // the chain counter already speaks (it holds 1.5 s after the last landing)
       this.popup(this.chain >= 3 ? 2 : 1);
-      if (!this.demo) this.inputAt = Math.max(this.inputAt, this.clock + 0.3); // a short beat so a stray tap cannot bury the chain
     }
     if (this.on.depart) this.on.depart({ n: e.n, chain: this.chain });
+    if (!this.demo && this.winPending && !this.winFired && isWon(this.state) && !this.vis.carriers.length && !this.pending.some((p) => p.vis)) this.startFinale(vc);
+  }
+
+  // R20 signature finale (every level): the last carrier snaps shut with a bigger bounce, holds and hops, the ones
+  // that left just before hop after it in turn, a warm burst, then the win card (1.1 s; 0.45 s with reduced motion).
+  // A tap anywhere skips to the card.
+  startFinale(vc) {
+    const now = this.clock;
+    this.winFired = true;
+    this.winPending = false;
+    this.finale = { t0: now };
+    const calm = this.calm;
+    if (!calm) {
+      if (vc) {
+        vc.fin = true;
+        vc.hold = 0.5; // the door bounces and it hops in place before it drives off
+      }
+      this.vis.leaving.forEach((c, i) => { c.hopAt = now + 0.1 + i * 0.12; }); // leaving is in departure order: the last carrier hops last
+      this.sweep = { t0: now + 0.05 };
+      const x = vc ? vc.x0 : this.slotX(0), y = this.beltY - this.cs * 0.5;
+      this.sparks(x, y, '#ffd43b', 14);
+      this.sparks(x, y, '#fff3b0', 8);
+    }
+    this.confetti();
+    this.pending.push({ at: now + (calm ? 0.45 : 1.1), blk: true, win: true, fn: () => { this.finale = null; if (this.on.win) this.on.win(starsOf(this.state)); } });
+  }
+
+  skipFinale() {
+    if (!this.finale) return;
+    this.finale = null;
+    this.flushWin();
   }
 
   // combo text: the HUD shows it in the band above the conveyor, never over the bench or the board
@@ -1165,11 +1201,7 @@ export class Game {
     if (this.state && this.winPending && !this.busy() && isWon(this.state) && !this.winFired) {
       this.winFired = true;
       this.winPending = false;
-      if (!this.demo) {
-        if (!this.calm) this.sweep = { t0: now + 0.05 }; // the last cat is in: a sparkle sweep across the cleared rug, then the card
-        this.confetti();
-        this.pending.push({ at: now + 0.9, blk: true, win: true, fn: () => this.on.win && this.on.win(starsOf(this.state)) });
-      }
+      if (!this.demo) this.startFinale(null); // normally the last carrier's departure starts it (visDepart); this is the fallback
     }
     if (this.demo) this.updateDemo();
   }
@@ -1199,7 +1231,7 @@ export class Game {
   }
 
   leaveX(vc) {
-    const t = this.clock - vc.leaveT - 0.2;
+    const t = this.clock - vc.leaveT - 0.2 - (vc.hold || 0);
     return t <= 0 ? vc.x0 : vc.x0 - t * 120 - t * t * (this.calm ? 900 : 1800);
   }
 
@@ -1876,6 +1908,7 @@ export class Game {
           ctx.restore();
           drawBadge(ctx, x + cw * 0.36, y - ch * 0.42, Math.max(8, bw * 0.13), '!', '#f08c00');
         }
+        if (this.extraSeats.includes(i)) drawBadge(ctx, x - cw * 0.36, y - ch * 0.42, Math.max(8, bw * 0.13), '+', '#f59f00'); // R20: the seat added by Continue wears a gold +
       } else if (art) ctx.drawImage(art, x - bw * 0.5, y - bw * 0.5, bw, bw);
       else {
         ctx.fillStyle = '#ffd51f';
@@ -1972,7 +2005,8 @@ export class Game {
       const t = this.clock - vc.leaveT;
       const x = this.leaveX(vc);
       const wob = t < 0.2 ? Math.sin(t * 70) * 0.07 * (1 - t / 0.2) : -0.08 * Math.min(1, (t - 0.2) * 6);
-      const hop = this.calm ? 0 : -Math.abs(Math.sin(clamp(t - 0.2, 0, 1) * 18)) * this.cs * 0.05;
+      const hh = vc.hopAt != null ? this.clock - vc.hopAt : -1; // R20 finale: one small happy hop each, in sequence
+      const hop = this.calm ? 0 : hh >= 0 && hh < 0.4 ? -Math.sin((hh / 0.4) * Math.PI) * this.cs * 0.2 : vc.fin ? 0 : -Math.abs(Math.sin(clamp(t - 0.2, 0, 1) * 18)) * this.cs * 0.05;
       this.drawCarrier(ctx, vc, x, 1.16 * (1 - 0.2 * clamp(t / 0.6, 0, 1)), false, wob, hop);
     }
     for (let i = carriers.length - 1; i >= 0; i--) {
@@ -2072,7 +2106,7 @@ export class Game {
     }
     if (vc.closed && vc.leaveT != null) {
       const q = this.clock - vc.leaveT;
-      const k = closeSquash(q, this.calm); // R11 juice: the lid slams, squash then stretch
+      const k = closeSquash(q, this.calm) * (vc.fin ? 1.6 : 1); // R11 juice: the lid slams, squash then stretch (R20: the finale bounces harder)
       sy *= 1 - k; sx *= 1 + k * 0.8;
     }
     const dl = this.clock - (vc.popT ?? -9);
@@ -2150,7 +2184,7 @@ export class Game {
     }
     if (vc.closed && vc.leaveT != null) {
       const q = this.clock - vc.leaveT;
-      const k = closeSquash(q, this.calm); // R11 juice: the lid slams, squash then stretch
+      const k = closeSquash(q, this.calm) * (vc.fin ? 1.6 : 1); // R11 juice: the lid slams, squash then stretch (R20: the finale bounces harder)
       sy *= 1 - k; sx *= 1 + k * 0.8;
     }
     // R11 contact beat: a cat lands and the carrier dips into the belt, then settles (inside the 0.35 s pop)
