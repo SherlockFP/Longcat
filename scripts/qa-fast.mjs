@@ -951,6 +951,40 @@ try {
   });
 
   // ---- R19 juice: frozen mid-animation (freezeAt), the board feel ----
+  // ---- R20 autonomous café: three activities, a furniture interaction, a two-resident moment ----
+  const poseOk = `(id) => { const g = document.querySelector(${JSON.stringify('#cafe.on .guest.g7[data-id=')} + id + ']'); const r = g.getBoundingClientRect(); const st = document.querySelector('#cafe .stage').getBoundingClientRect(); return r.left >= st.left - 2 && r.right <= st.right + 2 && r.top >= 0 && r.bottom <= innerHeight && document.documentElement.scrollHeight <= innerHeight + 1; }`;
+  await step('r20-cafe-activities', async () => {
+    await room2('en', `${COUNTER}, counter_tables: 1, counter_plant: 1`, 20);
+    for (const [pose, at] of [['nap', null], ['eat', 'counter_pastry'], ['groom', null]]) {
+      must(await ev(`window.__qaLife.act('mochi', '${pose}', ${JSON.stringify(at)})`), pose + ' is accepted'); await sleep(900);
+      must((await ev('window.__qaLife.poses().mochi')) === pose, 'mochi shows ' + pose);
+      must(await ev(`(${poseOk})('mochi')`), pose + ': inside the room, no page scroll');
+      await shot('r20-cafe-' + pose);
+    }
+    // one scheduler step changes at most one resident (a pair ends with the partner's pose only)
+    const before = await ev('JSON.stringify(window.__qaLife.poses())');
+    await ev('window.__qaLife.step()'); await sleep(300);
+    const a = JSON.parse(before), b = await ev('window.__qaLife.poses()');
+    must(Object.keys(a).filter((k) => a[k] !== b[k]).length <= 1, 'one resident changes at a time: ' + before + ' -> ' + JSON.stringify(b));
+  });
+  await step('r20-cafe-furniture', async () => {
+    await room2('en', `${COUNTER}, counter_tables: 1`, 20);
+    must(!(await ev("window.__qaLife.act('mochi', 'look', 'counter_plant')")), 'an unbuilt piece is refused');
+    must(await ev("window.__qaLife.act('mochi', 'nap', 'counter_tables')"), 'a built piece is accepted'); await sleep(900);
+    const d = await ev(`(() => { const g = document.querySelector(${JSON.stringify(gsel('mochi'))}); const im = document.querySelector('.d7 img[src*="decor_counter_tables.webp"]'); if (!g || !im) return -1; const a = g.getBoundingClientRect(); const b = im.parentElement.getBoundingClientRect(); return Math.round(Math.hypot((a.left + a.right) / 2 - (b.left + b.right) / 2, a.bottom - b.bottom)); })()`);
+    must(d >= 0 && d < 140, 'Mochi naps at the table (distance ' + d + 'px)');
+    must(await ev(`(${poseOk})('mochi')`), 'on screen, no page scroll');
+    await shot('r20-cafe-furniture');
+  });
+  await step('r20-cafe-pair', async () => {
+    await room2('en', `${COUNTER}, counter_tables: 1`, 20);
+    must(await ev("window.__qaLife.pair('mochi', 'biscuit', 'counter_tables')"), 'pair hook'); await sleep(900);
+    const p = await ev('window.__qaLife.poses()');
+    must(p.mochi === 'pair' && p.biscuit === 'pair', 'both residents are together: ' + JSON.stringify(p));
+    must(await ev(`(${poseOk})('mochi') && (${poseOk})('biscuit')`), 'both on screen, no page scroll');
+    await shot('r20-cafe-pair');
+  });
+
   await step('r19-juice-crouch', async () => {
     await put(14); await boot(); await qa('level(14)'); await sleep(900); await closeCards();
     const id = await qa('matchId()');
