@@ -60,3 +60,25 @@ Full table at 1000 runs, rev 9 (level:safe%/seats): 1:100/0 2:100/1 3:100/1 4:85
 - L15 51% and L40 30% sit at the edge of their ranges; L16 stays at 12 cats; L18 gains a second yarn (dog1, yarn1 -> dog1, yarn2).
 - L21-L100 is still flat in the average (R20 finding 6, a real ramp, not done).
 - check-core "worst gen time" (< 60 ms) fails here (338 ms) because the PC is busy; not chased.
+
+## R22 (difficulty director, still board revision 9)
+Same method as R21 (`probe-difficulty.mjs`, `generateVariant(n, 3, v)`, variants 1-400 scanned at 100 runs, finalists re-read at 1000). Same mechanic set, same shape, same cat count on every pick. Eight levels join `V21` (`R22` in curated.js); their link digit goes 7 > 9, a token 7 link keeps the old board (check-dare pins the sha256 of each old board). Boards of the 21 levels already in V21 are untouched: sha256 of boardOf(n, 9) for L1-150 before/after differs on exactly these 8 levels, boardOf(n, 8) differs on none.
+
+| L | why | variant | cats | mech | seats before > after | safe% before > after |
+|--:|---|--:|--:|---|--:|--:|
+| 25 | hard slot (cathead) | 92 | 15 | - | 2 > 2 | 74 > 31 |
+| 67 | hard slot (house) | 346 | 15 | frozen1,spring1 | 1 > 3 | 75 > 31 |
+| 75 | spike | 76 | 18 | spring2,dog1 | 3 > 2 | 9 > 30 |
+| 80 | boss | 290 | 27 | spring1,dog1 | 1 > 2 | 46 > 27 |
+| 82 | spike | 228 | 15 | fold1 | 4 > 2 | 14 > 30 |
+| 89 | spike | 58 | 15 | spring1 | 3 > 2 | 13 > 29 |
+| 98 | spike (star) | 99 | 18 | swivel1 | 2 > 2 | 11 > 30 |
+| 100 | boss | 110 | 27 | swivel1 | 2 > 2 | 5 > 26 |
+
+Neighbours (1000 runs): L24 23, L26 77, L66 23, L68 71, L74 43, L76 44, L81 51, L99 22.
+
+Skipped: item 1 (L14) and item 2 (L15-19 rhythm). L14-L19 are already in V21, and the rev-9 token carries no extra bit, so a rev-9 link made before this change could not keep its board if they were re-dealt. They stay at 52/51/55/53/52/48 (R21). L24 (23%) is not harder than L25 (31%) only in the sense that L25 is the softer of the pair; L25 is a hard slot after a 23% level, so it reads "about equal", not "harder than the neighbour". The wanted effect (a hard slot, next level 55%+) holds: L26 77, L68 71.
+
+Gates: check-core R21 gate now asserts boss seats >= 2 for L20/40/60/80/100 (soft note removed); check-dare pins the 8 old boards (token 7 and rev-8 link) and the new token 9 board, and L25/L100 left the "unchanged" list. Run at low priority: check-dare ok, check-core all checks passed (gen worst 35 ms this time).
+
+Weak: safe% is a proxy (owner playtest gate); L67 needs 3 seats (was 1); picks not viewed on screen; L99 22% now sits between L98 30% and boss L100 26%.

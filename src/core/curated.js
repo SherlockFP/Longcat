@@ -272,7 +272,9 @@ export const R14 = {
 // flat hard slots, bosses) are re-dealt from another seed family of the same generator (generate.js generateVariant: same
 // params, mechanics and shape, only the layout / order / colour seeds differ), picked by scripts/probe-difficulty.mjs. Only
 // these levels change; a token 2-8 link keeps the board it was made on (scripts/check-dare.mjs)
-const V21 = { 14: 88, 15: 14, 16: 666, 17: 14, 18: 5, 19: 11, 20: 3, 30: 240, 40: 46, 41: 19, 47: 55, 49: 3, 51: 88, 52: 483, 55: 7, 56: 81, 57: 2, 61: 6, 64: 4, 87: 97, 88: 9 };
+// R22 (still rev 9, qa/r21-difficulty.md): spikes L75/82/89/98 up, bosses L80/L100 down, hard slots L25/L67; links to these levels said 7 before, so they keep their boards
+const R22 = {25:92,67:346,75:76,80:290,82:228,89:58,98:99,100:110};
+const V21 = { 14: 88, 15: 14, 16: 666, 17: 14, 18: 5, 19: 11, 20: 3, 30: 240, 40: 46, 41: 19, 47: 55, 49: 3, 51: 88, 52: 483, 55: 7, 56: 81, 57: 2, 61: 6, 64: 4, 87: 97, 88: 9, ...R22 };
 export const R21 = Object.fromEntries(Object.entries(V21).map(([n, v]) => [n, () => generateVariant(+n, 3, v)]));
 
 // the board a level plays: a curated one from the revision it arrived in on, else the generated one on the link's schedule

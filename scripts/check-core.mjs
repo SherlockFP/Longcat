@@ -1057,9 +1057,8 @@ if (BOARD_REV >= 9) {
     const [x, y] = [n, n + 1].map((k) => measure(boardOf(k), 300, false).safe); // 30 runs is +-9: a pair that looks low is re-read with 300
     ok(!(x <= 15 && y <= 15), `R21 gate: L${n} and L${n + 1} are both <= 15% safe (${x}, ${y})`);
   }
-  for (const n of [20, 40, 60]) ok(M[n].seats >= 2, `R21 gate: boss L${n} needs ${M[n].seats} seats (want >= 2)`);
-  const soft = [80, 100].filter((n) => M[n].seats < 2);
-  console.log(`R21 gate: ${Date.now() - t0}ms; teach L8/41/55/61 safe ${[8, 41, 55, 61].map((n) => M[n].safe).join('/')}%; bosses L20/40/60 seats ${[20, 40, 60].map((n) => M[n].seats).join('/')}${soft.length ? '; soft note: boss L' + soft.join(', L') + ' needs under 2 seats (not retuned in R21)' : ''}`);
+  for (const n of [20, 40, 60, 80, 100]) ok(M[n].seats >= 2, `R21 gate: boss L${n} needs ${M[n].seats} seats (want >= 2)`);
+  console.log(`R21 gate: ${Date.now() - t0}ms; teach L8/41/55/61 safe ${[8, 41, 55, 61].map((n) => M[n].safe).join('/')}%; bosses L20/40/60/80/100 seats ${[20, 40, 60, 80, 100].map((n) => M[n].seats).join('/')}`);
 }
 console.log('schedule 3 board variety (non-boss): ' + VR.map(([lo, hi], i) => `L${lo}-${hi} ${vStat[i].varied}/${vStat[i].boards} (shaped ${vStat[i].shaped}, quilt ${vStat[i].folded}, other box ${vStat[i].alt})`).join('; '));
 console.log(`levels missing the full band (floor still held): ${bandMiss}; normal levels from L10 with a delayed trap: ${lateOk}/${lateN}`);
