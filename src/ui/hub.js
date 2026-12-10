@@ -276,7 +276,7 @@ export function layoutResidents() {
   room.querySelectorAll('.guest.g7:not(.visitor)').forEach((el) => {
     const bub = bubbleOf(el.dataset.id);
     const fav = favSpot(room, el.dataset.id, S); // R19: a resident whose favourite piece is built sits on it
-    units.push({ el, kind: 'g', x0: fav ? fav.x : pct(el.style.left), y0: fav ? fav.y : pct(el.style.top), w0: pct(el.style.width), hf: 1, bub, extra: bub ? bub.offsetHeight + 10 : 0 });
+    units.push({ el, kind: 'g', zMin: fav ? fav.z : 0, x0: fav ? fav.x : pct(el.style.left), y0: fav ? fav.y : pct(el.style.top), w0: pct(el.style.width), hf: 1, bub, extra: bub ? bub.offsetHeight + 10 : 0 });
   });
   room.querySelectorAll('.nook7').forEach((bed) => {
     const cat = bed.nextElementSibling;
@@ -335,7 +335,7 @@ export function layoutResidents() {
       Object.assign(u.el.style, { left: P(x), top: P(y), width: P(w), zIndex: z - 1 });
       Object.assign(u.cat.style, { left: P(x), top: P(y - w * 0.18), width: P(w * 0.8), zIndex: z });
     } else {
-      Object.assign(u.el.style, { left: P(x), top: P(y), width: P(w), zIndex: z });
+      Object.assign(u.el.style, { left: P(x), top: P(y), width: P(w), zIndex: Math.max(z, u.zMin || 0) });
       const gb = u.el.querySelector('.gbub');
       if (gb) gb.className = `gbub ${x > box.l + width * 0.62 ? 'l' : x < box.l + width * 0.3 ? 'r' : ''}`;
     }
