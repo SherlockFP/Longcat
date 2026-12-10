@@ -9,6 +9,7 @@
 import { isBossLevel, BOSS_EVERY } from '../core/generate.js';
 import { COSMETICS } from '../../data/shop.js';
 import { owns, ensure as shopEnsure } from './shop.js';
+import { drop as accDrop, grant as accGrant } from './acc.js';
 import { BOSSES, TAUNTS, HURT, DEFEAT, CH_ADJ, CH_PLACE, WOOD, BOSS_CHEST, MINI_BOSS, RULES, RULE_ORDER, REACT } from '../../data/boss.js';
 
 export { BOSSES, TAUNTS, HURT, DEFEAT, REACT, isBossLevel, BOSS_EVERY };
@@ -83,11 +84,18 @@ const EPIC = COSMETICS.filter((x) => x.cost && x.kind === 'room').sort((a, b) =>
 const firstFree = (d, list) => { shopEnsure(d); return list.find((x) => !owns(d, x.id)) || null; };
 export const nextLook = (d) => firstFree(d, RARE); // the cheapest outfit / carrier skin not owned yet (or null)
 
-// what a queued chest holds -> { t, tier, coins, items: { hint, undo, scoop }, cos: cosmetic id | null }
+// R23: a chest / basket may hold an accessory (game/acc.js drop): loot.acc = its id, loot.accDup = the coins a duplicate
+// paid instead (already in loot.coins; 0 = a new one). src: 'wood' | 'boss' | 'bask'
+export function withAcc(d, L, src, seed) {
+  const a = accDrop(d, src, L.tier, seed);
+  if (a) { L.acc = a.acc; L.accDup = a.dup; L.coins += a.dup; }
+  return L;
+}
+// what a queued chest holds -> { t, tier, coins, items: { hint, undo, scoop }, cos: cosmetic id | null, acc?, accDup? }
 export function lootOf(d, e) {
   if (e.t === 'wood') {
     const k = Math.floor(e.n / WOOD.step);
-    return { t: 'wood', tier: 'common', coins: Math.min(WOOD.cap, WOOD.coins + 5 * Math.floor(e.n / 50)), items: { [WOOD.boosters[k % WOOD.boosters.length]]: 1 }, cos: null };
+    return withAcc(d, { t: 'wood', tier: 'common', coins: Math.min(WOOD.cap, WOOD.coins + 5 * Math.floor(e.n / 50)), items: { [WOOD.boosters[k % WOOD.boosters.length]]: 1 }, cos: null }, 'wood', e.n);
   }
   const i = int(e.i);
   const tier = tierOf(i);
@@ -101,7 +109,7 @@ export function lootOf(d, e) {
     const it = firstFree(d, RARE);
     if (it) L.cos = it.id; else L.coins += BOSS_CHEST.rareCoins;
   }
-  return L;
+  return withAcc(d, L, 'boss', e.n);
 }
 
 // ---- earning ----
@@ -141,5 +149,6 @@ export function pay(d, loot) {
   d.coins += loot.coins;
   for (const [k, v] of Object.entries(loot.items)) if (k in d.boosters) d.boosters[k] += v;
   if (loot.cos) { shopEnsure(d); d.shop.own[loot.cos] = 1; }
+  if (loot.acc && !loot.accDup) accGrant(d, loot.acc);
   return loot;
 }

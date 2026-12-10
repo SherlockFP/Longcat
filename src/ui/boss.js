@@ -24,6 +24,8 @@ import { IMG } from '../game/assets.js';
 import { bonusOf } from '../game/orders.js';
 import * as N from './notice.js'; // R20 director: a boss line is priority 'boss'
 import * as bask from './basket.js'; // R13 timed baskets + start gifts: open with this chest opening
+import { accSvg, hasArt } from './acc-art.js';
+import { accName } from './acc-ui.js';
 import './boss.css';
 
 let G = null; // the Game
@@ -446,11 +448,12 @@ export function showChest({ e, loot }, coins0, done) {
   if (loot.coins) items.push({ k: 'coins', n: loot.coins });
   for (const [k, n] of Object.entries(loot.items)) items.push({ k, n });
   if (loot.cos) items.push({ k: 'cos', id: loot.cos });
+  if (loot.acc && hasArt(loot.acc)) items.push({ k: 'acc', id: loot.acc, dup: loot.accDup }); // R23: a café accessory (a duplicate's coins are in the coins above)
   const cosIt = loot.cos ? SH.item(loot.cos) : null;
   el.innerHTML = `<div class="cxrays"></div><div class="cxflash"></div>
 <div class="cxhead"><b>${t(KIND[e.t])}</b>${gold ? `<i class="cxtier">${t(TIER[tier])}</i>` : ''}</div>
 <div class="cxstage">${img(art, 'cxshut')}${img(art + '_open', 'cxopen')}</div>
-<div class="cxloot">${items.map((it, i) => `<div class="cxit k-${it.k}" style="--i:${i}">${itemArt(it)}<b>${it.k === 'coins' ? '+0' : it.k === 'cos' ? esc(loc(cosIt.name)) : '+' + it.n}</b></div>`).join('')}</div>
+<div class="cxloot">${items.map((it, i) => `<div class="cxit k-${it.k}" style="--i:${i}">${itemArt(it)}<b>${it.k === 'coins' ? '+0' : it.k === 'cos' ? esc(loc(cosIt.name)) : it.k === 'acc' ? esc(it.dup ? t('accDupTag') : accName(it.id)) : '+' + it.n}</b></div>`).join('')}</div>
 <small class="cxhint">${t(e.t === 'bask' ? 'bkTapWake' : 'chTapOpen')}</small>
 <button class="btn cxgo" hidden>${t('chCollect')}</button>
 <div class="cxpill">${img('hud_coin')}<b>${coins0}</b></div>`;
@@ -550,6 +553,7 @@ export function showChest({ e, loot }, coins0, done) {
 
 function itemArt(it) {
   if (it.k === 'coins') return img('hud_coin');
+  if (it.k === 'acc') return `<span class="cxacc${it.dup ? ' dup' : ''}">${accSvg(it.id)}</span>`;
   if (it.k === 'cos') {
     const x = SH.item(it.id);
     return x.kind === 'room' ? img(LOOKS[x.look].room, 'cxroom') : `<canvas class="cxcv" data-cos="${it.id}" width="96" height="96"></canvas>`;

@@ -1210,6 +1210,64 @@ try {
     await winCard();
   });
 
+  // ---- R23 accessories (QA_ONLY=r23-acc): the chest reveal, the Collection page (EN + TR), wearing one in the café ----
+  const accRoom = async (lg, extra) => { await put(20, { lg, extra: `cafe: { stars: 2, built: { ${COUNTER} } }, ${extra}` }); await boot(); await ev('document.querySelector("#cafe .tab[data-act=cafeview]")?.click()'); await sleep(900); };
+  await step('r23-acc-chest', async () => {
+    await put(12, { extra: 'boss: { last: 10, q: [] }' }); await boot();
+    await ev('window.__boss.give("boss", 10, 0); window.__boss.open()');
+    await waitFor('!!document.getElementById("chestfx")', 4000);
+    for (let k = 0; k < 6; k++) { await ev('document.getElementById("chestfx")?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))'); await sleep(120); }
+    await waitFor('!document.querySelector("#chestfx .cxgo").hidden', 15000); await sleep(500);
+    must(await ev('!!document.querySelector("#chestfx .cxit.k-acc svg")'), 'the first boss chest shows an accessory with its art');
+    must(/Party Hat/.test(await ev('document.querySelector("#chestfx .cxit.k-acc b")?.textContent || ""')), 'the first accessory is the Party Hat (guaranteed)');
+    await shot('r23-acc-chest');
+    await ev('document.querySelector("#chestfx .cxgo").click()'); await sleep(600);
+    must((await ev('window.__qaLife.acc().acc.own.party_hat')) === 1, 'the accessory is in the save');
+  });
+  const colSteps = async (lg) => {
+    await accRoom(lg, 'acc: { own: { party_hat: 1, bow: 1, star_clips: 1, bell_collar: 1, sunhat: 1 } }');
+    await ev('document.querySelector("#cafe .tab[data-act=residents]")?.click()'); await sleep(700);
+    must(await ev('!!document.querySelector("#resi .accbtn")'), 'the Residents tab has the Collection button');
+    must(/5\/14/.test(await ev('document.querySelector("#resi .accbtn").textContent')), 'it shows 5/14');
+    await ev('document.querySelector("#resi .accbtn").click()'); await sleep(500);
+    must(await ev('!!document.querySelector("#resi .acol")') && await inView('#resi .acol .acset') && await inView('#resi .rpager'), 'the Collection page is on screen');
+    must(await ev('document.querySelectorAll("#resi .agt.on").length') === 4 && !!(await ev('document.querySelector("#resi .acclaim")')), 'the Party set is complete and can be claimed');
+    must(lg === 'en' ? /Collection/.test(await ev('document.querySelector("#resi .title").textContent')) : /Koleksiyon/.test(await ev('document.querySelector("#resi .title").textContent')), 'page title in ' + lg);
+    must(lg === 'en' ? /Boss chests: always one/.test(await ev('document.querySelector("#resi .acsrc").textContent')) : /Patron sandıkları/.test(await ev('document.querySelector("#resi .acsrc").textContent')), 'the sources are written out in ' + lg);
+    await shot('r23-acc-collection-' + lg);
+    const c0 = await ev('window.__qaLife.acc().coins');
+    await ev('document.querySelector("#resi .acclaim").click()'); await sleep(500);
+    must((await ev('window.__qaLife.acc().coins')) === c0 + 120 && !(await ev('!!document.querySelector("#resi .acclaim")')), 'claiming pays 120 coins once');
+    await ev('document.querySelector("#resi [data-act=accpage][data-p=\\"1\\"]").click()'); await sleep(400);
+    must((await ev('document.querySelectorAll("#resi .agt:not(.on)").length')) >= 2, 'the Garden set shows silhouettes for what is missing');
+    must(await inView('#resi .acol .acset') && (await ev('document.documentElement.scrollHeight')) <= (await ev('innerHeight')) + 1, 'no page scroll');
+    await shot('r23-acc-collection-' + lg + '-garden');
+    await ev('document.querySelector("#resi [data-act=accback]").click()'); await sleep(400);
+    must(await ev('!!document.querySelector("#resi .rgrid") && !document.querySelector("#resi .acol")'), 'back returns to the residents');
+  };
+  await step('r23-acc-collection', async () => { await colSteps('en'); });
+  await step('r23-acc-collection-tr', async () => { await colSteps('tr'); });
+  await step('r23-acc-equip', async () => {
+    await accRoom('en', 'acc: { own: { crown: 1, scarf: 1, round_glasses: 1 } }');
+    await ev(`document.querySelector(${JSON.stringify(gsel('mochi'))}).click()`); await sleep(300);
+    await ev(`document.querySelector(${JSON.stringify(gsel('mochi'))}).click()`); await sleep(500);
+    must(await ev('document.querySelectorAll("#cafecard .ccacc button").length') === 3, 'the card lists the 3 owned accessories');
+    await ev('document.querySelector("#cafecard .ccacc button[data-acc=crown]").click()'); await sleep(300);
+    must((await ev('window.__qaLife.state().acc.mochi')) === 'crown', 'Mochi wears the crown in the save');
+    must(await ev('!!document.querySelector("#cafecard .ccpic .acc7 svg")'), 'the card picture shows it');
+    await ev('document.querySelector("#cafecard .ccbtn.ghost")?.click()'); await sleep(300);
+    const inBox = `(() => { const g = document.querySelector(${JSON.stringify(gsel('mochi'))}); const s = g && g.querySelector('.acc7 svg'); if (!s) return false; const a = g.getBoundingClientRect(); const b = s.getBoundingClientRect(); return b.width > 10 && b.left >= a.left - 6 && b.right <= a.right + 6 && b.top >= a.top - 6 && b.bottom <= a.bottom; })()`;
+    must(await ev(inBox), 'the crown sits on the sprite');
+    await shot('r23-acc-equip-crown');
+    await ev("window.__qaLife.act('mochi', 'nap', null)"); await sleep(900);
+    must(await ev(inBox), 'it stays on the sprite in the nap pose');
+    await shot('r23-acc-equip-nap');
+    await ev("window.__qaLife.equip('luna', 'crown')"); await sleep(200);
+    must(!(await ev(`!!document.querySelector(${JSON.stringify(gsel('mochi'))} + ' .acc7')`)) && (await ev('window.__qaLife.state().acc.luna')) === 'crown', 'one crown: it moves to Luna, Mochi loses it');
+    await ev("window.__qaLife.equip('luna', '')"); await sleep(200);
+    must(!(await ev('!!document.querySelector("#cafe .guest .acc7")')), 'taking it off clears the overlay');
+  });
+
   const secs = ((Date.now() - T0) / 1000).toFixed(1);
   console.log(`\nqa-fast: ${secs}s, ${fails.length} failure(s), ${errs.length} console error(s)`);
   for (const f of fails) console.log('  FAIL ' + f);

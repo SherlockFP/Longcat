@@ -6,7 +6,8 @@
 // CSS translate/rotate/scale on the .guest (data-pose), a move is a layout anchor (hub.js keeps it clear of everything).
 // setTimeout only: it stops when the café closes or the tab hides, and a re-layout or tap re-arms it. A pet wakes it up.
 // Pure view over the existing ui.pet tap (data-act="pet" -> main.js: mrrp, haptic, the day's first heart): this file only
-// adds the variation. Saves under save.data.cafeLife { names, since, fav, rx }, always read through life().
+// adds the variation. Saves under save.data.cafeLife { names, since, fav, rx, acc }, always read through life().
+// R23: acc = { resident id: accessory id }: a small SVG overlay on the sprite (acc-art.js, anchored by data/cafe-life.js HD), picked on the card.
 import './cafe-life.css';
 import '../i18n-cafe-life.js';
 import { t, lang } from '../i18n.js';
@@ -17,6 +18,9 @@ import { RESIDENTS, ALL_TASKS, loc } from '../game/cafe.js';
 import { dayOf } from '../game/econ.js';
 import { LIFE, DEFAULT } from '../../data/cafe-life.js';
 import { moodOf, moodLine } from './talk.js';
+import { ACCS, owns as accOwns, wornBy, equip as accEquip, count as accCount, state as accState } from '../game/acc.js';
+import { accSvg, accOverlay } from './acc-art.js';
+import { accName } from './acc-ui.js';
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const SEL = '#cafe.on .guest.g7:not(.visitor)';
@@ -28,7 +32,7 @@ const today = () => dayOf(Date.now());
 function life() {
   const d = save.data;
   if (!isObj(d.cafeLife)) d.cafeLife = {};
-  for (const k of ['names', 'since', 'fav', 'rx']) if (!isObj(d.cafeLife[k])) d.cafeLife[k] = {};
+  for (const k of ['names', 'since', 'fav', 'rx', 'acc']) if (!isObj(d.cafeLife[k])) d.cafeLife[k] = {};
   return d.cafeLife;
 }
 export const clean = (v) => [...String(v ?? '').replace(/[<>&"'`\\\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim()].slice(0, 12).join('');
@@ -106,6 +110,17 @@ function arm() {
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(tm); tm = 0; } else arm(); });
 
+// R23: the accessory overlay of one resident element (a guest button or the card picture): replaced only when it changed
+function syncAcc(host, id) {
+  const want = accOwns(save.data, life().acc[id]) ? life().acc[id] : '';
+  const old = host.querySelector(':scope > .acc7');
+  if ((old ? old.dataset.acc : '') === want) return;
+  if (old) old.remove();
+  const o = want && accOverlay(id, want);
+  if (o) host.appendChild(o);
+}
+const syncAll = () => document.querySelectorAll('.guest.g7[data-id]:not(.visitor)').forEach((g) => syncAcc(g, g.dataset.id));
+
 // after every room layout: names on the guests (screen readers), the move-in day, the first-time favourite toast
 export function lifeTouch(room) {
   const L = life();
@@ -116,6 +131,7 @@ export function lifeTouch(room) {
   room.querySelectorAll('.guest.g7:not(.visitor)').forEach((g) => {
     const id = g.dataset.id;
     g.setAttribute('aria-label', nameOf(id));
+    syncAcc(g, id);
     if (!(L.since[id] > 0)) L.since[id] = day;
     const el = !told && !L.fav[id] && furnEl(room, infoOf(id).fav);
     if (el && !document.querySelector('#modal, #sheet, #arrival')) { // never over the arrival card
@@ -150,6 +166,40 @@ function react(g) {
   if (SOUND[name]) SOUND[name]();
 }
 
+// ---- R23: the accessory row of the profile card: owned ones, one tap wears it (it leaves whoever wore it), a second tap takes it off ----
+function accRow(id, pic) {
+  const row = document.createElement('div');
+  row.className = 'ccacc';
+  row.setAttribute('aria-label', t('accSlot', { name: nameOf(id) }));
+  const mk = (a) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.acc = a.id;
+    b.setAttribute('aria-label', accName(a.id));
+    b.title = accName(a.id);
+    b.innerHTML = accSvg(a.id);
+    return b;
+  };
+  const paint = () => row.querySelectorAll('button').forEach((b) => {
+    const w = wornBy(save.data, b.dataset.acc);
+    b.classList.toggle('on', w === id);
+    b.classList.toggle('other', !!w && w !== id);
+  });
+  row.append(...ACCS.filter((a) => accOwns(save.data, a.id)).map(mk));
+  row.onclick = (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    accEquip(save.data, id, wornBy(save.data, b.dataset.acc) === id ? '' : b.dataset.acc);
+    save.commitSoon();
+    audio.ui('sparkle');
+    paint();
+    syncAcc(pic, id);
+    syncAll();
+  };
+  paint();
+  return row;
+}
+
 // ---- the profile card ----
 let card = null;
 const closeCard = () => { if (card) card.remove(); card = null; };
@@ -179,7 +229,10 @@ function openCard(g) {
   const h = el('b', 'ccname', nameOf(id));
   head.append(h, el('i', 'ccmood', t('clMood_' + moodOf(id))));
   const top = el('div', 'cctop');
-  top.append(img, head);
+  const pic = el('span', 'ccpic');
+  pic.append(img);
+  syncAcc(pic, id);
+  top.append(pic, head);
   const rename = el('button', 'ccbtn', t('clRename'));
   const close = el('button', 'ccbtn ghost', t('clClose'));
   const row = el('div', 'ccrow');
@@ -194,7 +247,9 @@ function openCard(g) {
   const ok = el('button', 'ccbtn', t('clSave'));
   ok.type = 'submit';
   form.append(input, ok);
-  card.append(top, el('p', 'cclikes', likes), el('p', 'ccsince', since), el('p', 'ccline', '“' + moodLine(id) + '”'), form, row);
+  card.append(top, el('p', 'cclikes', likes), el('p', 'ccsince', since), el('p', 'ccline', '“' + moodLine(id) + '”'));
+  if (accCount(save.data)) card.append(accRow(id, pic)); // R23: pick an accessory (none = take it off)
+  card.append(form, row);
   const setName = (v) => {
     const c = clean(v);
     if (c && c !== base(id)) L.names[id] = c; else delete L.names[id];
@@ -259,5 +314,7 @@ if (import.meta.env && import.meta.env.DEV) {
     step: () => { change(); },
     poses: () => Object.fromEntries(guestEls().map((g) => [g.dataset.id, g.dataset.pose || ''])),
     state: () => JSON.parse(JSON.stringify(life())),
+    acc: () => ({ acc: JSON.parse(JSON.stringify(accState(save.data))), coins: save.data.coins }),
+    equip: (id, acc) => { accEquip(save.data, id, acc); syncAll(); return true; },
   };
 }

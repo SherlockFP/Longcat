@@ -1094,6 +1094,93 @@ const T0 = at(2026, 0, 7, 12); // a Wednesday in January
   }
 }
 
+// ---------------- R23 accessories: drops from the existing chests and baskets only, duplicates -> coins, set rewards, 120 days ----------------
+{
+  const A = await import('../src/game/acc.js');
+  const K = await import('../src/game/basket.js');
+  const BS = await import('../src/game/boss.js');
+  const { levelKind } = await import('../src/core/generate.js');
+  const AD = await import('../data/acc.js');
+  ok(A.ACCS.length >= 12 && A.SETS.length >= 3 && A.ACCS.every((a) => A.SETS.some((s) => s.id === a.set)), `${A.ACCS.length} accessories in ${A.SETS.length} sets`);
+  ok(new Set(A.ACCS.map((a) => a.id)).size === A.ACCS.length && A.SETS.every((s) => A.inSet(s.id).length >= 3), 'unique ids, every set has 3+ items');
+  // the first boss chest of a new player always holds the starter piece (L10 mini boss), then it is a roll again
+  {
+    const d = fresh();
+    const L = BS.lootOf(d, { t: 'boss', n: 10, i: 0 });
+    ok(L.acc === AD.FIRST && !L.accDup, 'the first boss chest holds the starter accessory');
+    eq(BS.lootOf(d, { t: 'boss', n: 10, i: 0 }).acc, L.acc, 'the same chest holds the same accessory');
+    BS.onClear(d, 10);
+    const r = BS.openNext(d);
+    ok(A.owns(d, AD.FIRST) && r.loot.acc === AD.FIRST, 'opening it pays the accessory into the save');
+    const L2 = BS.lootOf(d, { t: 'boss', n: 20, i: 1 });
+    ok(!!L2.acc && L2.acc !== AD.FIRST && !L2.accDup, `every boss chest gives one (${L2.acc})`);
+    const w = fresh();
+    const hits = Array.from({ length: 100 }, (_, i) => 5 * (i + 1)).filter((n) => !BS.isBoss(n) && BS.lootOf(w, { t: 'wood', n }).acc).length;
+    ok(hits >= 3 && hits <= 30, `milestone chests sometimes (not always) hold one (${hits} of ~80)`);
+  }
+  // duplicates: a piece already owned pays coins instead
+  {
+    const d = fresh();
+    A.grant(d, AD.FIRST);
+    const e = BS.lootOf(d, { t: 'boss', n: 100, i: 4 });
+    ok(A.item(e.acc).rar !== 'common' && !e.accDup, `an epic chest gives a rare or epic piece (${e.acc})`);
+    for (const a of A.ACCS) A.grant(d, a.id);
+    const x = BS.lootOf(d, { t: 'boss', n: 100, i: 4 });
+    const base = BS.lootOf(fresh(), { t: 'boss', n: 100, i: 4 });
+    ok(x.accDup === AD.DUP[A.item(x.acc).rar] && x.accDup > 0 && x.coins >= base.coins - 100, `all owned: a duplicate pays ${x.accDup} coins`);
+    const c0 = d.coins;
+    BS.pay(d, x);
+    ok(d.coins === c0 + x.coins && A.count(d) === A.ACCS.length, 'a duplicate adds coins, no second copy');
+    // a set reward pays once
+    ok(A.setDone(d, 'party') && A.claim(d, 'party') === A.setOf('party').coins && A.claim(d, 'party') === 0, 'a finished set pays its coins once');
+    ok(A.claim(fresh(), 'party') === 0, 'an unfinished set pays nothing');
+  }
+  // wearing: one resident per piece, a piece not owned is refused, an old save has safe defaults
+  {
+    const d = fresh();
+    A.grant(d, 'crown');
+    ok(A.equip(d, 'mochi', 'crown') && A.wornBy(d, 'crown') === 'mochi', 'a resident wears a piece');
+    ok(A.equip(d, 'luna', 'crown') && A.wornBy(d, 'crown') === 'luna' && !d.cafeLife.acc.mochi, 'it moves to the next resident');
+    ok(!A.equip(d, 'mochi', 'party_hat') && A.equip(d, 'luna', ''), 'an unowned piece is refused, none takes it off');
+    const old = { cafeLife: { names: {} }, acc: { own: { crown: 1, nope: 1 }, claimed: 5 } };
+    ok(A.count(old) === 1 && Object.keys(A.state(old).claimed).length === 0, 'a hand-edited or old save is repaired');
+  }
+  // 120 days: the steady player of the baskets sim (10 / 6 / 4 levels a day, every chest opened, every basket waited out)
+  {
+    const d = fresh();
+    d.level = 1;
+    const MINX = 60000;
+    const at = { 30: 0, 60: 0, 120: 0 };
+    let dupCoins = 0, setCoins = 0, firstDay = -1, byBoss = 0, byBask = 0, byWood = 0, dups = 0, drops = 0;
+    for (let dd = 0; dd < 120; dd++) {
+      const tn = T0 + dd * 86400000;
+      for (let k = 0; k < (dd === 0 ? 10 : dd < 7 ? 6 : 4); k++) {
+        const n = d.level;
+        void levelKind(n);
+        BS.onClear(d, n);
+        K.onClear(d, n);
+        d.level++;
+      }
+      while (BS.pending(d)) {
+        const r = BS.openNext(d);
+        if (r.loot.acc) { drops++; if (r.loot.accDup) { dups++; dupCoins += r.loot.accDup; } if (r.e.t === 'boss') byBoss++; else byWood++; }
+        if (firstDay < 0 && A.count(d)) firstDay = dd;
+      }
+      let t = tn;
+      while (K.state(d).s.length) { K.start(d, 0, t); t = K.state(d).s[0].end; const r = K.take(d, 0, t); if (r.loot.acc) { drops++; byBask++; if (r.loot.accDup) { dups++; dupCoins += r.loot.accDup; } } }
+      for (const s of A.SETS) setCoins += A.claim(d, s.id);
+      if (dd + 1 in at) at[dd + 1] = A.count(d);
+    }
+    const days = [30, 60, 120].map((x) => `day ${x}: ${at[x]}`).join(', ');
+    console.log(`  accessories 120 days: ${days} of ${A.ACCS.length}; ${drops} drops (boss ${byBoss}, baskets ${byBask}, milestone ${byWood}), ${dups} duplicates = ${dupCoins} coins, set rewards ${setCoins} coins, first one on day ${firstDay + 1}`);
+    ok(firstDay === 0, 'a new player has an accessory on day 1 (the L10 boss chest)');
+    ok(at[30] >= 4 && at[30] <= 10, `${at[30]} accessories by day 30 (4..10: a real chase, not all at once)`);
+    ok(at[120] >= at[60] && at[120] >= 10, `${at[120]} accessories by day 120 (the set keeps growing: 10+)`);
+    ok(dupCoins + setCoins <= 120 * 10, `accessory coins stay small (${dupCoins + setCoins} over 120 days, under 10 a day)`);
+    void MINX;
+  }
+}
+
 // ---------------- R17 money lane: double coins cap, close loss, interstitial after a reward, helper bundle ----------------
 {
   const d = fresh();

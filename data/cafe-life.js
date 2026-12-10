@@ -14,3 +14,7 @@ export const LIFE = {
   clover: { fav: 'patio_lounger', rx: ['wiggle', 'purr', 'chase'], acts: [['nap', 'patio_lounger'], ['eat', 'patio_tables'], ['sit', 'patio_planters'], ['groom', null], ['look', null]] },
   captain: { fav: 'roof_beanbags', rx: ['wiggle', 'yawn', 'purr'], acts: [['nap', 'roof_beanbags'], ['look', 'roof_telescope'], ['eat', 'roof_grill'], ['groom', null], ['sit', null]] },
 };
+// R23 accessories: hd = [cx, cy, w], the resident's face centre and head width as fractions of the sprite box (src/ui/acc-art.js
+// placeAcc turns it into a position with data/acc.js SLOT). A resident missing here gets HEAD.
+export const HEAD = [0.6, 0.32, 0.5];
+export const HD = { mochi: [0.6, 0.3, 0.52], biscuit: [0.6, 0.32, 0.5], luna: [0.6, 0.3, 0.5], pudding: [0.62, 0.32, 0.52], noodle: [0.6, 0.3, 0.52], pepper: [0.62, 0.34, 0.52], clover: [0.62, 0.32, 0.5], captain: [0.6, 0.34, 0.5] };

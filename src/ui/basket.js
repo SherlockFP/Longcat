@@ -132,7 +132,7 @@ function sheet(i) {
   open = i;
   const other = !x.end && K.waking(d, tn) >= 0;
   const L = K.lootOf(d, x);
-  const what = [t('bkCoins', { n: L.coins }), t('bkBoost', { n: Object.values(L.items).reduce((a, b) => a + b, 0) }), L.cos ? t('bkLook') : ''].filter(Boolean).join(' · ');
+  const what = [t('bkCoins', { n: L.coins }), t('bkBoost', { n: Object.values(L.items).reduce((a, b) => a + b, 0) }), L.cos ? t('bkLook') : '', L.acc && !L.accDup ? t('bkAcc') : ''].filter(Boolean).join(' · ');
   openSheet('bask', 'bask', name(x.r), `<div class="bkbig t-${x.r}">${img(CAT[x.r])}</div>
 <p class="bkleft" role="timer">${x.end ? t('bkWakesIn', { t: fmt(K.left(x, tn)) }) : t('bkSleeps', { t: fmt(K.durMs(x.r)) })}</p>
 ${other ? `<p class="bksub">${t('bkOther')}</p>` : ''}<p class="bksub">${t('bkHolds', { what })}</p>

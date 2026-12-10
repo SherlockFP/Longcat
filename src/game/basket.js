@@ -6,7 +6,7 @@
 // Also here: the start gifts (an instant gift on each of the first 5 first clears) and the day-1 welcome gift.
 // State, created lazily: d.bask = { s: [{ r: tier, end: 0 asleep | ms stamp waking/awake }], k: baskets opened,
 //   g: the last level that paid its start gift (0..5), w: 1 once the welcome gift is paid }
-import { pay, nextLook } from './boss.js';
+import { pay, nextLook, withAcc } from './boss.js';
 
 export const SLOTS = 3;
 export const DROP_FROM = 4; // the map (where the slots live) is home from L4
@@ -93,7 +93,7 @@ export function lootOf(d, x, k = state(d).k) {
   for (let j = 0; j < T.boost; j++) { const id = BOOST[(k + j) % BOOST.length]; items[id] = (items[id] || 0) + 1; }
   const L = { t: 'bask', tier: x.r, coins: T.coins, items, cos: null };
   if (T.look) { const it = nextLook(d); if (it) L.cos = it.id; else L.coins += 100; }
-  return L;
+  return withAcc(d, L, 'bask', k);
 }
 // open the ready basket i: pays it -> { e, loot } or null
 export function take(d, i, now) {

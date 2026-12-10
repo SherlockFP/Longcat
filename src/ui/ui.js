@@ -17,6 +17,7 @@ import { cardBtn } from './r11-vir.js'; // R11 vir: Share QR card beside Dare a 
 import * as N from './notice.js'; // R20: one on-board message at a time
 import './r20-ui.css';
 import '../i18n-r20.js';
+import { accNav, pillHtml as accPill, collectionHtml as accPage, claimSet as accClaim } from './acc-ui.js'; // R23 accessories: the Collection page of the Residents tab
 
 const root = document.getElementById('ui');
 let actions = {};
@@ -388,6 +389,11 @@ export const ui = {
       if (actions.click) actions.click(el);
       // view-only taps (hub view, tabs, pages, the fail sheet's "More help") never reach the game
       const a = el.dataset.act;
+      if (accNav.on && !a.startsWith('acc')) accNav.on = false; // any other tap leaves the Collection page
+      if (a === 'acccol') { accNav.on = true; accNav.page = 0; ui.residents(); return; }
+      if (a === 'accback') { accNav.on = false; ui.residents(); return; }
+      if (a === 'accpage') { accNav.page = +el.dataset.p; ui.residents(); return; }
+      if (a === 'accclaim') { const n = accClaim(el.dataset.s); if (n) ui.toast(t('accGot', { n })); ui.residents(); return; }
       if (el.dataset.view) cafeView = el.dataset.view;
       if (a === 'cafeview') { if (cur.screen === 'cafe') ui.cafe(cur.info); return; }
       if (a === 'cafearea' && +el.dataset.d === 0) { if (cur.screen === 'cafe') ui.cafe(cur.info); return; }
@@ -929,6 +935,15 @@ export const ui = {
   ${!has && area ? `<small>${floorName(r.task.area)} · ${loc(area.name)}</small>` : ''}
 </div>`;
     };
+    if (accNav.on) {
+      mount(`
+<div id="resi" class="screen on">
+  <div class="cafe-bg"></div>
+  <div class="hud-top"><button class="round" data-act="accback" aria-label="${t('back')}"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" fill="none" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2 class="title yellow sm">${t('accTitle')}</h2></div>
+  ${accPage(save.data)}
+</div>`);
+      return;
+    }
     const pages = Math.max(1, Math.ceil(RESIDENTS.length / 4));
     resPage = Math.max(0, Math.min(pages - 1, resPage));
     const arrow = (d) => `<button class="arr ${resPage + d < 0 || resPage + d >= pages ? 'dis' : ''}" data-act="rpage" data-p="${resPage + d}" aria-label="${d < 0 ? t('back') : t('next')}"><svg viewBox="0 0 24 24"><path d="${d < 0 ? 'M15 5 8 12l7 7' : 'M9 5l7 7-7 7'}" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
@@ -940,6 +955,7 @@ export const ui = {
   <div class="resi-sub">${t('resSub', { a: owned, b: RESIDENTS.length })}</div>
   <div class="rgrid">${RESIDENTS.slice(resPage * 4, resPage * 4 + 4).map(card).join('')}</div>
   <div class="rpager">${arrow(-1)}<span class="pdots">${pdots}</span>${arrow(1)}</div>
+  ${accPill(save.data)}
 </div>`);
   },
 
