@@ -419,12 +419,8 @@ try {
   await qa('failNow()');
   await waitFor('window.__qa.state().screen === "fail"', 30000);
   await sleep(700);
-  if (!(await ev('!!document.querySelector("#modal .offercard")'))) throw new Error('a lost bench after L10 should carry the offer row once');
+  if (await ev('!!document.querySelector("#modal .offercard")')) throw new Error('R19: no Starter Bundle on the fail modal');
   await shot('22-starter-offer');
-  await tapSel('#modal .offercard'); await sleep(600);
-  if ((await qa('state()')).sheet !== 'starter') throw new Error('the offer row should open the bundle');
-  await shot('22b-starter-sheet');
-  await tapSel('[data-act=closesheet]'); await sleep(300);
   await qa('home()'); await sleep(900);
   if ((await qa('state()')).sheet === 'starter') throw new Error('the starter offer must never pop up on café entry');
   // TR economy frames
@@ -1588,7 +1584,7 @@ try {
     await playLine();
     await waitFor('window.__qa.state().screen === "win"', 30000); await sleep(1500);
     const miss = await ev('document.querySelector("#modal .dres")?.textContent || ""');
-    if (!/Deniz x4You x3/.test(miss) || !/Round 4/.test(miss) || !(await ev('!!document.querySelector("#modal [data-act=retry]") && !!document.querySelector("#modal .dsend")'))) throw new Error('miss result: both scores, Try again + Send result: ' + miss);
+    if (!/You x3 vs Deniz x4/.test(miss) || !(await ev('!!document.querySelector("#modal [data-act=retry]") && !!document.querySelector("#modal .dsend")'))) throw new Error('miss result: both scores, Try again + Send result: ' + miss);
     await shot('105h-counter-miss');
     // a beat: "You beat Deniz's chain x2!", both scores, Dare them back -> a counter-dare that carries the thread
     const th2 = await qa(`dareCode({ n: 13, b: 5, k: 'l', m: 'chain', g: 2, nm: 'Deniz', i: 'dz0002', r: 'an0002', pg: 2, th: [{ nm: 'Ana', v: 2 }], rd: 3 })`);

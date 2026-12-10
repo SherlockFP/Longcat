@@ -186,7 +186,7 @@ function winRow(rec, tries = 0) {
   const cwt = card.querySelector('.cwtop .cwt');
   const stars = card.querySelector('.stars');
   if (cwt) cwt.querySelector('h2.title').insertAdjacentHTML('afterend', chip);
-  else if (stars) stars.insertAdjacentHTML('beforeend', chip);
+  else if (stars) stars.insertAdjacentHTML('afterend', chip); // R19: below the three star slots, never inside the row
   else (card.querySelector('h2.title') || card.firstElementChild).insertAdjacentHTML('afterend', chip);
 }
 

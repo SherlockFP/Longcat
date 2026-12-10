@@ -8,8 +8,8 @@ addStrings({
     shBundle: 'Helper bundle', shBundleSub: 'Once a day', shBundleGot: 'Bundle bought!',
   },
   tr: {
-    dcBtn: 'Reklam izle: +{n} altın daha', dcGot: '+{n} altın: ikiye katlandı!',
-    hintAdTitle: 'İpucu lazım mı?', hintAdSub: 'İpucun da altının da bitti (ipucu {n} altın).', hintAdBtn: 'Reklam izle: 1 ipucu', noThanks: 'Kalsın',
+    dcBtn: 'Reklam izle: +{n} jeton daha', dcGot: '+{n} jeton: ikiye katlandı!',
+    hintAdTitle: 'İpucu lazım mı?', hintAdSub: 'İpucun da jetonun da bitti (ipucu {n} jeton).', hintAdBtn: 'Reklam izle: 1 ipucu', noThanks: 'Kalsın',
     shBundle: 'Yardımcı paketi', shBundleSub: 'Günde bir kez', shBundleGot: 'Paket alındı!',
   },
 });
