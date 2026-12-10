@@ -987,6 +987,62 @@ try {
     await shot('r19-juice-bench');
   });
 
+  // ---- R20 board: signature finale, bench clarity (window.__qa.g is the live game, set by Game.load) ----
+  // play level 3 to its last cat, then step the clock by hand to the moment the finale starts (it lasts only 1.1 s)
+  const toFinale = async () => {
+    await put(3); await boot(); await qa('level(3)'); await sleep(900); await closeCards();
+    await qa('winNow()'); await waitFor('window.__qa.state().alive === 0', 30000);
+    const r = await ev(`(() => { const g = window.__qa.g; g.timeScale = 0; for (let i = 0; i < 900 && !g.finale; i++) { g.clock += 1 / 60; g.update(1 / 60); } g.draw();
+      const w = g.pending.find((p) => p.win); return { on: !!g.finale, fin: g.vis.leaving.some((c) => c.fin), delay: w ? w.at - g.finale.t0 : -1 }; })()`);
+    return r;
+  };
+  await step('r20-board-finale-mid', async () => {
+    const r = await toFinale();
+    must(r.on && r.fin, 'the finale starts on the last carrier ' + JSON.stringify(r));
+    must(r.delay > 0.4 && r.delay <= 1.4, 'the win card is scheduled within 1.4 s of the finale start (' + r.delay + ')');
+    await qa('freezeAt(0.45)'); // door bounce done, the carrier hops, the burst is in the air
+    must(await ev('!!window.__qa.g.finale') && (await qa('state()')).screen !== 'win', 'mid-finale: the card has not arrived yet');
+    await shot('r20-board-finale-mid');
+  });
+  await step('r20-board-finale-skip', async () => {
+    const r = await toFinale();
+    must(r.on, 'the finale is running before the tap');
+    await qa('freezeAt(0.2)');
+    await ev('window.__qa.g.timeScale = 1; window.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))'); // a tap anywhere
+    must(await ev('!window.__qa.g.finale && !window.__qa.g.pending.some((p) => p.win)'), 'a tap ends the finale and fires the win card at once');
+    await waitFor('!!document.querySelector("#modal .card.win")', 10000);
+    await shot('r20-board-finale-skip');
+  });
+  // a bench of 4 seats and one with a Continue seat: every seat drawn is a seat in the rules state
+  const benchOk = () => ev(`(() => { const g = window.__qa.g, st = g.state; const a = g.benchPos(0), z = g.benchPos(st.benchSize - 1), s = g.stuckPos(0);
+    return { n: g.vis.bench.length, size: st.benchSize, extra: g.extraSeats.length, centred: Math.abs((a.x + z.x) / 2 - g.W / 2) < 1, stuckOnLast: Math.abs(s.x - (z.x + 4)) < 1 }; })()`);
+  await step('r20-board-bench4', async () => {
+    await put(14); await boot(); await qa('level(14)'); await sleep(900); await closeCards();
+    await ev('(() => { const g = window.__qa.g, st = g.state; st.bench = st.bench.slice(0, 4); st.benchSize = 4; g.syncVis(); g.draw(); })()');
+    await sleep(500);
+    const b = await benchOk();
+    must(b.n === 4 && b.size === 4 && b.centred && b.stuckOnLast, 'a 4-seat bench draws 4 cushions, centred, the stuck cat over seat 4: ' + JSON.stringify(b));
+    await shot('r20-board-bench4');
+  });
+  await step('r20-board-bench-extra', async () => {
+    await put(14); await boot(); await qa('level(14)'); await sleep(900); await closeCards();
+    await qa('failNow()'); await waitFor('window.__qa.state().screen === "fail"', 20000); await sleep(600);
+    await ev('window.__qa.g.heartsAdd()'); await sleep(300); await ev('window.__qa.g.draw()');
+    const b = await benchOk();
+    must(b.extra === 1 && b.n === b.size, 'the Continue seat is tagged and the bench still matches the rules: ' + JSON.stringify(b));
+    await qa('freezeAt(2.6)'); // the gold rim has faded: only the + tag marks the extra seat
+    await shot('r20-board-bench-extra');
+  });
+  await step('r20-board-fail-text', async () => {
+    await put(14); await boot(); await qa('level(14)'); await sleep(900); await closeCards();
+    await qa('failNow()'); await waitFor('window.__qa.state().screen === "fail"', 20000); await sleep(600);
+    const [, size] = (await qa('state()')).bench;
+    const txt = await ev('document.querySelector("#modal")?.textContent || ""');
+    const m = txt.match(/(\d+)\s*seats/);
+    must(!m || +m[1] === size, `the fail text names the real capacity (${m && m[1]} vs ${size})`);
+    await shot('r20-board-fail-text');
+  });
+
   const secs = ((Date.now() - T0) / 1000).toFixed(1);
   console.log(`\nqa-fast: ${secs}s, ${fails.length} failure(s), ${errs.length} console error(s)`);
   for (const f of fails) console.log('  FAIL ' + f);
