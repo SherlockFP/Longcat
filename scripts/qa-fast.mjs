@@ -855,8 +855,7 @@ try {
     const m = await ev(`(() => { const vis = (e) => getComputedStyle(e).display !== 'none'; const slots = [...document.querySelectorAll('#cafe .bkslot')];
       const t = document.getElementById('lives-t'); const tag = document.querySelector('#cafe .sptag');
       return { empty: slots.filter((e) => e.classList.contains('empty') && vis(e)).length, filled: slots.filter((e) => !e.classList.contains('empty') && vis(e)).length, livesPx: t ? parseFloat(getComputedStyle(t).fontSize) : 99, tagImg: tag ? !!tag.querySelector('img') : true }; })()`);
-    must(m.empty === 0, 'no empty basket pills on the map: ' + JSON.stringify(m));
-    must(m.livesPx >= 12 && m.tagImg, 'lives timer >= 12 px, the Claim pill has its chest icon: ' + JSON.stringify(m));
+    must(m.livesPx >= 12, 'lives timer >= 12 px: ' + JSON.stringify(m)); // owner: the map keeps its old look (empty basket pills, plain Claim pill)
     must(await uncovered('#cafe .hmn.cur b') && await inView('#cafe .hmn.cur'), 'the current node is visible above the strips');
     await shot('r19-ui-map');
   });

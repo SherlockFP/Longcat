@@ -797,7 +797,7 @@ export const ui = {
     }).reverse().join('');
     const railHtml = `<div class="frail"><button class="fl hs ${house ? 'on' : ''}" data-act="${area ? 'cafeview' : 'cafearea'}" data-d="${area ? 0 : -1}" data-view="${house ? 'room' : 'house'}" aria-label="${t(house ? 'roomView' : 'houseView')}">${r7('icon_home')}</button>${rail}</div>`;
     const spk = L && L.spot && L.spot.k === 'claim' ? L.spot.what : '';
-    const sptag = (k) => (spk === k ? `<em class="sptag">${r7('chest_wood')}${t('spotClaim')}</em>` : '');
+    const sptag = (k) => (spk === k ? `<em class="sptag">${t('spotClaim')}</em>` : '');
     const jarOnCounter = !house && area && area.id === 'counter' && isBuilt('counter_counter');
     const rrail = `<div class="rrail"><button class="rr ${spk === 'quests' ? 'spot' : ''}" data-act="quests" aria-label="${t('tasks')}">${r7('icon_calendar')}${dot(info.dots && info.dots.quests)}<span>${t('tasks')}</span>${sptag('quests')}</button>${L ? liveRail({ ...L, jar: jarOnCounter || !(L.jar.coins > 0 || L.spot && L.spot.k === 'jar') ? null : L.jar, jarSpot: L.spot && L.spot.k === 'jar', spot: spk, sptag }) : `<button class="rr" data-act="daily" aria-label="${t('daily')}">${r7('hud_medal')}<span>${t('daily')}</span></button>`}</div>`;
 

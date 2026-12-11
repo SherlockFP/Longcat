@@ -93,7 +93,7 @@ const GAP = 104; // px between two levels on the road
 const PAD_TOP = 170; // the locked levels and the "more ahead" cloud above the last node
 const PAD_BOT = 150; // under the first node: the goals strip covers the room's bottom
 const MAP_TOP_CLEAR = 72; // the next castle's centre (a chest marker's, + 22) at least this far under the view's top (the coin bar)
-const MAP_BOT_CLEAR = 96; // the current node's centre at least this far over the view's bottom (the goals strip): it wins a tie
+const MAP_BOT_CLEAR = 75; // the current node's centre at least this far over the view's bottom (the goals strip): it wins a tie
 function geometry(cur, W) {
   const first = Math.max(1, cur - 24);
   const lastLv = Math.max(cur + 3, Math.ceil(cur / 5) * 5); // boss lane: the next chest marker is always on the map

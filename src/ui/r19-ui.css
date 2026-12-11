@@ -37,9 +37,6 @@ body:has(#cmodal) #tut { visibility: hidden; } /* a lesson card never repeats it
 #chestfx:has(#cxreveal) > :not(#cxreveal) { visibility: hidden; } /* the reveal hides the chest and Collect under it */
 
 /* ---- map ---- */
-.bkslot.empty { display: none; } /* empty basket slots are not drawn: only the filled ones */
-.rr .sptag { display: flex; align-items: center; gap: 3px; right: -4px; top: -26px; transform: none; animation: none; }
-.rr .sptag img { width: 18px; height: 18px; object-fit: contain; }
 .pc .pcn { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.1; overflow-wrap: break-word; }
 .nbcard .tname small.thread, .nbcard .trow.nextfloor .tname small { white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
