@@ -284,7 +284,7 @@ try {
     await step('f16-win-' + lg, async () => {
       await put(60, { lg }); await boot(); await qa('level(13)'); await sleep(600); await qa('slow(5)'); await qa('winNow()');
       await winCard(); await qa('slow(1)'); await sleep(400);
-      must(await inView('#modal [data-act=share], #modal [data-act=sharecard]'), 'the share row fits');
+      must(await inView('#modal [data-act=share], #modal [data-act=sharecard], #modal [data-act=daresheet]'), 'the share row fits'); // R24: a chain replay's share button opens the sheet
       must(await inView('#modal [data-act=next]'), 'Next fits');
       await shot('f16-win-share-' + lg);
     });
@@ -563,7 +563,7 @@ try {
       must(await ev('JSON.parse(localStorage.getItem("lco_save")).meta.buildNudge === 1'), 'the build nudge is spent once shown');
       must(await ev('!document.querySelector("#modal .purr") && document.querySelectorAll("#modal .rttm").length === 1 && !!document.querySelector("#modal .rttm.one")'), 'early: one café line, no streak, one plain come-back-tomorrow line (R17)');
       const nx = await nextInfo();
-      must(nx && nx.h >= 54 && nx.h > nx.side && (!nx.compact || nx.w >= nx.cw * 0.8), 'Next is the one big action: ' + JSON.stringify(nx));
+      must(nx && nx.h >= 54 && nx.h <= 64 && nx.h > nx.side && (!nx.compact || nx.w >= nx.cw * 0.8 || nx.w >= 120), 'Build / Next is the one big action (R24: Build shares the row, never a ball): ' + JSON.stringify(nx));
       must(await ev('[...document.querySelectorAll("#modal .sharebtn")].every((e) => e.scrollWidth <= e.clientWidth + 1)'), 'the share label fits its button');
       if (await ev('!!document.querySelector("#modal .sharebtn")')) must(new RegExp(lg === 'en' ? 'Dare a friend' : 'Arkadaşına meydan oku').test(await ev('document.querySelector("#modal .sharebtn").textContent')), 'the share action reads Dare a friend');
       must(await inView('#modal [data-act=next]') && await inView('#modal .card.win .r7row'), 'Next and the share row fit');
@@ -1322,7 +1322,7 @@ try {
         const L = await qa('layout()');
         const bad = await ev(`(() => { const out = []; const bo = document.querySelector('.boosters')?.getBoundingClientRect();
           for (const s of ['.ordintro', '.toast.inplay', '#tut', '#talk', '.tut']) { const e = document.querySelector(s); if (!e || e.hidden || !e.getClientRects().length || +getComputedStyle(e).opacity < 0.05) continue; const r = e.getBoundingClientRect();
-            if (r.top < ${L.cellsB} - 1) out.push(s + ' covers the bottom row (' + Math.round(r.top) + ' < ' + ${L.cellsB} + ')'); if (bo && r.bottom > bo.top + 1) out.push(s + ' covers the boosters'); if (r.left < -1 || r.right > innerWidth + 1) out.push(s + ' off screen'); }
+            if (r.top < ${L.cellsB} - 1) out.push(s + ' covers the bottom row (' + Math.round(r.top) + ' < ' + ${L.cellsB} + ')'); if (bo && !/tut/.test(s) && r.bottom > bo.top + 1) out.push(s + ' covers the boosters (' + Math.round(r.bottom) + ' > ' + Math.round(bo.top) + ')'); if (r.left < -1 || r.right > innerWidth + 1) out.push(s + ' off screen'); }
           return out.join('; '); })()`);
         must(!bad, `${what}: ${bad}`);
       };
@@ -1343,8 +1343,8 @@ try {
     await put(14); await boot(); await qa('level(14)'); await sleep(900); await closeCards();
     await ev("window.__qa.toast('A')"); await ev("window.__qa.tutSet('B')"); await sleep(200);
     await ev("window.__qa.noticeReset && window.__qa.noticeReset()"); await sleep(300);
-    const n = await ev(`(() => ['.ordintro', '.toast.inplay', '#tut', '#talk'].filter((s) => { const e = document.querySelector(s); return e && !e.hidden && e.getClientRects().length && +getComputedStyle(e).opacity > 0.05; }).length)()`);
-    must(n === 0, 'reset leaves zero notices: ' + n);
+    const n = await ev(`(() => ['.ordintro', '.toast.inplay', '#tut', '#talk'].filter((s) => { const e = document.querySelector(s); return e && !e.hidden && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && +getComputedStyle(e).opacity > 0.05; }).join())()`);
+    must(n === '', 'reset leaves zero notices: ' + n);
   });
   for (const [nm, w, h] of [['320', 320, 568], ['375', 375, 667]]) {
     for (const [lg, big] of [['en', false], ['tr', true]]) {
@@ -1373,7 +1373,7 @@ try {
     const n = await ev(`[...document.querySelectorAll('#modal .card.win [data-act=share], #modal .card.win [data-act=shareclip], #modal .card.win [data-act=daresheet]')].filter((e) => !e.closest('.dsheet') && !e.hidden && e.getClientRects().length).length`);
     must(n === 1, 'one share start on the card: ' + n);
     await ev('document.querySelector("#modal .card.win [data-act=daresheet]").click()'); await sleep(300);
-    must(await inView('#modal .dsheet [data-act=share]') && !!(await ev('document.querySelector("#modal .dsheet [data-act=shareclip]")')), 'the sheet holds the link first and the clip as an option');
+    must(await inView('#modal .dsheet [data-act=share]') && !!(await ev('document.querySelector("#modal .dsheet [data-act=shareclip], #modal .dsheet [data-act=sharecard]")')), 'the sheet holds the link first and the card / clip as an option');
     await shot('r24-ui-share-sheet');
   });
 

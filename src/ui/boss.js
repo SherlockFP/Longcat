@@ -358,7 +358,7 @@ function defeatFx(el, b) {
     return;
   }
   const prop = document.createElement('i');
-  prop.className = 'bdprop';
+  prop.className = 'bdprop' + (b.art === 'chef' ? ' chef' : '');
   prop.innerHTML = PROP[b.art] || PROP.duke;
   wrap.appendChild(prop);
   prop.animate([{ transform: 'translate(0,-150px) rotate(-20deg)', opacity: 1 }, { transform: 'translate(0,0) rotate(0)', opacity: 1, offset: 0.3 },

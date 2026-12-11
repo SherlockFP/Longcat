@@ -276,7 +276,7 @@ export function layoutResidents() {
   room.querySelectorAll('.guest.g7:not(.visitor)').forEach((el) => {
     const bub = bubbleOf(el.dataset.id);
     const fav = favSpot(room, el.dataset.id, S); // R19: a resident whose favourite piece is built sits on it
-    units.push({ el, kind: 'g', zMin: fav ? fav.z : 0, x0: fav ? fav.x : pct(el.style.left), y0: fav ? fav.y : pct(el.style.top), w0: pct(el.style.width), hf: 1, bub, extra: bub ? bub.offsetHeight + 10 : 0 });
+    units.push({ el, kind: 'g', zMin: fav ? fav.z : 0, x0: fav ? fav.x : pct(el.style.left), y0: fav ? fav.y : pct(el.style.top), w0: fav && fav.fw ? Math.min(pct(el.style.width), fav.fw * 0.85) : pct(el.style.width), hf: 1, bub, extra: bub ? bub.offsetHeight + 10 : 0 });
   });
   room.querySelectorAll('.nook7').forEach((bed) => {
     const cat = bed.nextElementSibling;

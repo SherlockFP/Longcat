@@ -47,7 +47,7 @@ export function favSpot(room, id, S) {
   const el = furnEl(room, (cur[id] && cur[id].at) || infoOf(id).fav); // R20: the piece it is using now, else its favourite
   if (!el) return null;
   const pct = (v) => (parseFloat(v) || 0) / 100 * S;
-  return { x: pct(el.style.left), y: pct(el.style.top) - 0.12 * pct(el.style.width), z: (parseInt(el.style.zIndex, 10) || 0) + 1 }; // z: in front of the piece it sits on
+  return { x: pct(el.style.left), y: pct(el.style.top) - 0.12 * pct(el.style.width), fw: pct(el.style.width), z: (parseInt(el.style.zIndex, 10) || 0) + 1 }; // z: in front of the piece it sits on
 }
 
 // ---- R20 autonomous activities: cur[id] = { pose, at (furniture id | null), mate } ----
@@ -145,7 +145,7 @@ export function lifeTouch(room) {
 }
 function toast(text) {
   const el = document.createElement('div');
-  el.className = 'toast';
+  el.className = 'toast cltoast'; // R24: up under the café bar, off the build area
   el.textContent = text;
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 2400);

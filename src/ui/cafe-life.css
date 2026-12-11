@@ -46,3 +46,6 @@
 @keyframes poseHop { 0%, 100% { translate: 0 0; } 40% { translate: 0 -14%; } }
 .r7hub .guest.g7[data-pose="nap"]::after { display: block; content: "z" / ""; left: auto; right: 4%; top: 6%; bottom: auto; width: auto; height: auto; background: none; border-radius: 0; z-index: 2; font: 800 15px/1 var(--font, sans-serif); color: var(--navy, #1d2b53); opacity: .8; }
 @media (prefers-reduced-motion: reduce) { .r7hub .guest.g7[data-pose] { transition: none; } .r7hub .guest.g7[data-pose="play"] { animation: none !important; } }
+
+/* R24: the favourite toast sits under the café bar, not over the build area */
+.toast.cltoast { bottom: auto; top: calc(56px + var(--safe-t)); font-size: 15px; padding: 6px 16px; }

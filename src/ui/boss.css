@@ -190,3 +190,6 @@ body.bosslv #hud .lvl-pill { visibility: hidden; }
   #chestfx .cxrays, #cxreveal .cxrays { transform: none; }
 }
 #bossintro.calm, #bossintro.calm *, #bossdefeat.calm, #bossdefeat.calm *, #chestfx.calm, #chestfx.calm *, .bxchest.calm, .bxchest.calm img { animation: none !important; transition: none !important; }
+
+/* R24: the chef's spoon lands on the hat above the eyes, smaller */
+#bossdefeat .bdprop.chef { width: 20px; margin-left: -10px; top: -34px; }

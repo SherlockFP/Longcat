@@ -157,7 +157,7 @@ export class Game {
         this.benchY = this.beltY + (r7 ? 28 : 18) * f + this.bw * 0.46; // clear air between the belt and the cushions
         top = this.benchY + this.bw * (r7 ? 0.5 : 0.4) + (r7 ? 2 : 6);
         this.boardTop = top;
-        this.laneB = (r7 ? 80 : 84) * k + this.safeB + (this.extraBottom || 0) * (r7 ? 0.55 : 1) + 2; // r7: the hint is a bubble that may overlap the rug's bottom edge // CSS bottom of the toast lane above the booster bar (and the hint card)
+        this.laneB = Math.max((r7 ? 80 : 84) * k, r7 ? 76 : 0) + this.safeB + (this.extraBottom || 0) * (r7 ? 0.55 : 1) + 2; // R24: r7 lane never below the booster bar's top (8 + 66 px) //  // r7: the hint is a bubble that may overlap the rug's bottom edge // CSS bottom of the toast lane above the booster bar (and the hint card)
         bottom = this.demo ? this.bottom : this.laneB + (r7 ? 12 + MSG_LANE : LANE) + (this.tipExtra || 0); // R24: r7 reserves the one-line notice lane (MSG_LANE) so a toast / order strip never covers the bottom row // r7: toasts may sit over the rug's bottom edge; a 2-line hint lifts the board by its extra lines
         // R11 fix round 1 (pres): the teaching card gets its own slot. Its box sits 8 px under the lane line (r7.css .tut) and
         // its tail pokes 10 px above it; the rug's rim may run under the card, the cells end above the tail
