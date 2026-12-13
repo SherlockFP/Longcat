@@ -5,9 +5,12 @@ Web only. No Android/iOS, no accounts, no money. Nothing here has been published
 ## 1. Build and check
 
 ```
-npm install
-npm run check          # core + economy + web sanity (manifest, icons, privacy, ads off)
+npm ci
+npm run check          # gameplay, campaign, economy, audio, web, links, saves, playtest, stories
+npm run check:deals    # compare the fast generator with the full selection across all pinned boards
 npm run build          # -> dist/ (relative base './', service worker dist/sw.js generated)
+npm run qa:r25         # Windows, headless Chrome via CHROME_PATH, checks in qa/fast/
+npm run qa:production  # same browser, launch dist/, touch through L1 and reopen offline
 ```
 
 Test it: `npm run preview`, open the shown URL on a phone-sized window. Offline play: load once, go offline (DevTools > Network > Offline), reload; the game still starts. The Settings screen shows "Install app" in browsers that offer it (Chrome/Edge/Android).
@@ -16,7 +19,7 @@ Test it: `npm run preview`, open the shown URL on a phone-sized window. Offline 
 
 ## 2. Host it (needed for the privacy URL and for itch.io-style sharing)
 
-- Cloudflare Pages: connect the repo, build command `npm run build`, output directory `dist`, root directory `studio/long-cat-out`. Or drag-drop the `dist` folder in the dashboard.
+- Cloudflare Pages uses `npm run build` at this repository's root and serves `dist`.
 - GitHub Pages: publish the `dist` folder (e.g. the `gh-pages` branch or an Actions deploy). It serves from `https://USER.github.io/REPO/`; the relative base handles that.
 - Privacy page ends up at `<your-url>/privacy.html`.
 
@@ -24,7 +27,7 @@ Test it: `npm run preview`, open the shown URL on a phone-sized window. Offline 
 
 | Where | Placeholder | What to put |
 |---|---|---|
-| `public/privacy.html` | `[DATE]`, `[TARİH]`, `[CONTACT EMAIL]`, `[İLETİŞİM E-POSTASI]` | date and your contact email |
+| `public/privacy.html` | Date and contact | Review the existing values before submission |
 | `store/listing.md` | `[BRACKETS]` if any appear | store-specific fields |
 | `.env.production` (create) | `VITE_H5_CLIENT_ID` | your AdSense publisher id, `ca-pub-...` |
 | `.env.production` (create) | `VITE_PUBLIC_URL` | the public https address with a trailing slash (e.g. `https://USER.github.io/REPO/`): the share link, the code burned into the clip and its QR all start with it (one address everywhere). Empty: the page's own address, and the build prints a warning |
@@ -71,7 +74,11 @@ PORT=5193 node scripts/store-shots.mjs
 
 ## 8. Updating the live game
 
-Each build gets a new cache name in `dist/sw.js` (content hash), so returning players get the new version on their next visit. Just redeploy `dist/`.
+Deploy the entire `dist/` folder together. The service worker hashes the file contents and waits for the home screen before reloading the game. Existing links still open their original boards. Links starting with revision 10 need the updated client. For friend results stored before the game kept the board revision, the migration assumes revision 9.
+
+The café now has 12 optional story puzzles. After Mochi moves in, open Residents → Stories or tap the new resident's story button. A first clear gives one heart to each featured resident, a replay can upgrade the photo to gold. On the main map, tap a completed level to replay for paws without spending lives. A clean, unassisted win earns three paws even on a one-star level. Tap the paws for a breakdown.
+
+The fast board selection table in `data/deals.js` stores seeds, not layouts. After an intentional generator change, regenerate it with `node scripts/check-deals.mjs --write`, then run both checks above and verify the link fixtures before committing.
 
 ## 9. CrazyGames
 

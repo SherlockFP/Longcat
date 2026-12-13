@@ -2,6 +2,10 @@
 
 Made by Sher (shown at the bottom of Settings in every language).
 
+## Fonts
+
+Fredoka and Nunito are bundled locally via Fontsource. The copyright notices and SIL Open Font License texts ship in `public/licenses/`.
+
 ## Sound effects and music
 
 Every sound in `public/sfx/` comes from OpenGameArt.org and is released under

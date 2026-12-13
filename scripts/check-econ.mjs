@@ -898,6 +898,22 @@ const T0 = at(2026, 0, 7, 12); // a Wednesday in January
   const BS = await import('../src/game/boss.js');
   const SH = await import('../src/game/shop.js');
   const { levelKind } = await import('../src/core/generate.js');
+  // Intro cues describe the board actually played, including bonus cushions.
+  {
+    const { boardOf } = await import('../src/core/curated.js');
+    const { createState, tap } = await import('../src/core/rules.js');
+    const mini = boardOf(10);
+    const chef = BS.bossOf(10);
+    eq(BS.ruleOf(chef, mini).k, 'trio', 'Muffin teaches the triple hop');
+    ok(BS.ruleOf(chef, boardOf(10, 9)).k !== 'trio', 'older Muffin boards have a different queue');
+    const st = createState(mini);
+    const first = mini.meta.order.map((id) => tap(st, id).events).find((events) => events.some((e) => e.type === 'depart'));
+    eq(first.filter((e) => e.type === 'board').map((e) => e.color), [1, 1, 1], 'three blue cats hop on the first departure');
+    const court = boardOf(20);
+    court.meta.benchSize = 6;
+    const rule = BS.ruleOf(BS.bossOf(20), court);
+    ok(rule.line.en.includes('6') && rule.line.tr.includes('6') && !/five|beş/i.test(rule.name.en + rule.name.tr), 'royal cushions count includes perks');
+  }
   // rules: what each first clear queues, replays queue nothing
   {
     const d = fresh();
@@ -1223,6 +1239,19 @@ const T0 = at(2026, 0, 7, 12); // a Wednesday in January
   ok(!SH.bundleBuy(s, day), 'bundle once a day');
   ok(!!SH.bundleBuy(s, day + 1), 'bundle again the next day');
   console.log(`  R17: double coins ${E.DC_PER_DAY}/day, helper bundle ${b.price} (was ${b.was})`);
+}
+
+{
+  const { scoreClear, recordPaws } = await import('../src/game/score.js');
+  const clean = { bonks: 0, undos: 0, scoops: 0 };
+  eq(scoreClear(clean, false).paws, 3, 'clean play scores three paws on any board');
+  for (const key of ['bonks','undos','scoops']) eq(scoreClear({ ...clean, [key]: 1 }, false).paws, 2, key + ' costs a paw');
+  const save = { bestStars: { 7: 2 }, cafe: { stars: 9 } };
+  recordPaws(save, 7, scoreClear({ ...clean, bonks: 1 }, true));
+  eq(save.bestStars[7], 2, 'a worse replay preserves the previous mark');
+  recordPaws(save, 7, scoreClear(clean, false));
+  eq(save.bestStars[7], 3, 'a clean replay improves the mark');
+  eq(save.cafe.stars, 9, 'paws do not mint café stars');
 }
 
 if (failures) {

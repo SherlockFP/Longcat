@@ -120,7 +120,7 @@ function roadPath(pts) {
   return d;
 }
 
-const starRow = (n) => `<i class="hmstars">${[1, 2, 3].map((k) => `<i class="${k <= n ? 'on' : ''}">&#9733;</i>`).join('')}</i>`;
+const starRow = (n) => `<i class="hmstars">${[1, 2, 3].map(k => `<img class="${k <= n ? 'on' : ''}" alt="" src="${assetUrl('ui_hint.webp')}">`).join('')}</i>`;
 
 function mapHtml(cur, W) {
   const G = geometry(cur, W);
@@ -140,7 +140,7 @@ function mapHtml(cur, W) {
     const tag = kind === 'boss' ? `<i class="hmtag super">${t('mapSuper')}</i>` : kind === 'hard' ? `<i class="hmtag hard">${t('mapHard')}</i>` : '';
     const nw = TEACH[lv] ? `<i class="hmnew">${t('mapNew')}</i>` : '';
     const st = `left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px`;
-    if (lv < cur) items.push(`<div class="hmn done ${kind}" data-lv="${lv}" style="${st}">${r7('map_node_done', 'hmc')}<b>${lv}</b>${starRow(best[lv] || 0)}${tag}</div>`);
+    if (lv < cur) items.push(`<button class="hmn done ${kind}" data-act="replay" data-lv="${lv}" aria-label="${t('replayPaws', { n: lv })}" style="${st}">${r7('map_node_done', 'hmc')}<b>${lv}</b>${starRow(best[lv] || 0)}${tag}</button>`);
     else if (lv === cur) items.push(`<button class="hmn cur ${kind}" data-act="play" data-lv="${lv}" style="${st}" aria-label="${t('mapLevel', { n: lv })}">${r7('map_node_cur', 'hmc')}<b>${lv}</b>${tag}${nw}</button>`); // R11 pres: a level marker (still tappable); the bottom PLAY is the one Play
     else items.push(`<div class="hmn lock ${kind}" data-lv="${lv}" style="${st}">${r7('map_node_lock', 'hmc')}<b>${lv}</b>${tag}${nw}</div>`);
     // a chapter signpost where the road enters the next stop of the town (to the roomier side of the road)
@@ -440,7 +440,7 @@ function panels() {
   const key = (k, label) => `<li>${k.map((x) => `<kbd>${x}</kbd>`).join('')}<span>${label}</span></li>`;
   const dots = (Lv && Lv.dots) || {};
   L.innerHTML = `<div class="hscard">
-<h3>${play ? t('hsPlaying', { n: last.info && last.info.level ? last.info.level : cur }) : t('hsToday')}</h3>
+<h3>${play ? last.info?.show || t('hsPlaying', { n: last.info?.level || cur }) : t('hsToday')}</h3>
 ${row('quests', 'icon_calendar', t('hsTasks'), t('hsTasksSub', { a: tdone, b: tasks.length || 3 }), dots.quests)}
 ${row('dailysheet', 'hud_medal', t('hsDaily'), dailyDone ? t('hsDailyDone', { n: Lv.daily.streak }) : t('hsDailyGo'), dots.daily)}
 ${row('show', 'icon_trophy', t('hsEvents'), t('hsEventsSub'), dots.show)}
@@ -490,6 +490,7 @@ addEventListener('keydown', (e) => {
   const modal = document.getElementById('modal') || document.getElementById('arrival');
   if (k === ' ' || k === 'Enter') {
     if (e.repeat) { e.preventDefault(); return; }
+    if (tag === 'BUTTON' && document.activeElement.matches(':focus-visible')) return;
     if (modal) el = first(['#modal [data-act=next]', '#modal [data-act=retry]', '#modal [data-act=dareplay]', '#modal [data-act=arriveplay]', '#arrival [data-act=arrivalclose]']);
     else if (!sheet) el = first(['#cafe.on .cafe-play', '#menu.on .btn.play']);
   } else if (k === 'z' || k === 'Z') {
@@ -500,7 +501,7 @@ addEventListener('keydown', (e) => {
     if (sheet) el = first(['#sheet [data-act=closesheet]']);
     else if (modal) el = first(['#modal [data-act=close]', '#modal [data-act=arriveclose]', '#modal [data-act=dareskip]', '#arrival [data-act=arrivalclose]', '#modal [data-act=home]', '#modal [data-act=cafe]']);
     else if (document.querySelector('#cafe.on') && !mapOn) el = first(['#cafe .hmtab']);
-    else el = first(['[data-act=pcclose]', '[data-act=cafeback]', '#hud.on [data-act=home]']);
+    else el = first(['#memories [data-act=residents]', '[data-act=pcclose]', '[data-act=cafeback]', '#hud.on [data-act=home]']);
   } else return;
   if (!el) return;
   e.preventDefault();

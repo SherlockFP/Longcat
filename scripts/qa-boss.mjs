@@ -30,6 +30,12 @@ export async function bossQA(h) {
     if (!/wants \d+ cats!/.test(await ev('document.getElementById("bossintro").textContent'))) throw new Error('boss: the intro should name the order');
     if (await ev('document.getElementById("bossframe").hidden')) throw new Error('boss: the board frame should show');
     await shot('r11x-boss-intro' + sz);
+    // A real tap on the intro must not play the board hidden behind it.
+    const before = await qa('state()');
+    const p = await ev('(() => { const r = document.getElementById("bossintro").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()');
+    for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { ...p, type, button: 'left', clickCount: 1 });
+    await waitFor('!document.getElementById("bossintro")', 1500);
+    if ((await qa('state()')).alive !== before.alive) throw new Error('boss: dismissing the intro sent a cat');
     // 2. half the line played: the HP bar has dropped and the boss reacted
     const order = await qa('order()');
     for (const id of order.slice(0, Math.ceil(order.length * 0.55))) { await qa(`tap(${id})`); await sleep(260); }

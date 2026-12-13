@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#03dbcc" />
+  <meta name="theme-color" content="#276567" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/png" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
@@ -16,28 +16,41 @@
   <meta property="og:description" content="A friend dared you on one exact board. Tap Play and try to beat their chain. Free in your browser, no sign-up." />
   <meta property="og:image" content="./icons/icon-512.png" />
   <meta name="twitter:card" content="summary" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700&display=swap" media="print" onload="this.media='all'" />
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #ffd9a8; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; }
     #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
     #ui { position: fixed; inset: 0; pointer-events: none; }
+    #loading { position: fixed; inset: 0; z-index: 999; background: radial-gradient(circle at 50% 40%, #488c84, #17454c);
+      display: grid; align-content: center; justify-items: center; gap: 14px; color: #fff3d4; text-align: center;
+      font: 700 28px/1.1 'Fredoka', system-ui, sans-serif; text-shadow: 0 3px #183945 }
+    #loading img { width: min(112px, 30vw); filter: drop-shadow(0 6px 6px #17394266) }
+    #loading progress { width: min(210px, 65vw); height: 14px; border: 2px solid #fff3d4; background: #193b43; border-radius: 12px; overflow: hidden; appearance: none }
+    #loading progress::-webkit-progress-bar { background: #193b43 }
+    #loading progress::-webkit-progress-value { background: linear-gradient(#ffe97e,#ff9923); border-radius: 12px }
+    #loading a { color: #fff3d4; font-size: 19px }
     :root { --vw: 100vw; }
     /* wide screens (desktop, landscape tablets): the game is a centred phone-shaped column; the room fills the sides.
        transform makes body the containing block for every position:fixed layer, so all UI stays inside the column. */
     @media (min-aspect-ratio: 2/3) {
       :root { --vw: min(100vw, calc(100dvh * 9 / 16)); }
       html { background: #5a3b22; }
-      html::before { content: ''; position: fixed; inset: -40px; background: url(./assets/r7/bg_play_room.webp) center / cover; filter: blur(18px) brightness(.72) saturate(1.1); }
+      html::before { content: ''; position: fixed; inset: -40px; background: url(/assets/r7/bg_play_room.webp) center / cover; filter: blur(18px) brightness(.72) saturate(1.1); }
       body { position: relative; width: var(--vw); margin: 0 auto; transform: translateZ(0); box-shadow: 0 0 0 1px rgba(60,30,10,.35), 0 0 60px rgba(0,0,0,.45); }
     }
     /* R11 look: a real desktop (not a landscape phone) shows a painted cat street, sharp, with a light vignette; its
        time of day follows the chapter (--look-desk, src/ui/look-world.js). Only this rule names it, so phones never load it. */
     @media (min-aspect-ratio: 2/3) and (min-width: 900px) and (min-height: 560px) {
-      html::before { inset: -4px; background: radial-gradient(ellipse 75% 85% at 50% 50%, transparent 55%, rgba(40,20,8,.38)), var(--look-desk, url(./assets/r7/look-desk-day.webp)) center / cover; background-color: #5a3b22; filter: blur(1.2px); }
+      html::before { inset: -4px; background: radial-gradient(ellipse 75% 85% at 50% 50%, transparent 55%, rgba(40,20,8,.38)), var(--look-desk, url(/assets/r7/look-desk-day.webp)) center / cover; background-color: #5a3b22; filter: blur(1.2px); }
     }
   </style>
 </head>
 <body>
+  <div id="loading" role="status">
+    <img src="./assets/r7/cat_head_orange_happy.webp" alt="">
+    <strong>Long Cat Out!</strong>
+    <progress max="1" value="0" aria-label="Loading"></progress>
+    <a hidden href="">Try again</a>
+  </div>
   <canvas id="game"></canvas>
   <div id="ui"></div>
   <script type="module" src="/src/main.js"></script>

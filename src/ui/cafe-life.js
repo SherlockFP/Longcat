@@ -249,7 +249,14 @@ function openCard(g) {
   form.append(input, ok);
   card.append(top, el('p', 'cclikes', likes), el('p', 'ccsince', since), el('p', 'ccline', '“' + moodLine(id) + '”'));
   if (accCount(save.data)) card.append(accRow(id, pic)); // R23: pick an accessory (none = take it off)
-  card.append(form, row);
+  const stories = el('button', 'ccbtn ccbook', t('memTitle'));
+  stories.dataset.act = 'memories';
+  stories.dataset.cat = id;
+  const icon = el('img');
+  icon.src = assetUrl('r7/fr_letter.webp');
+  icon.alt = '';
+  stories.prepend(icon);
+  card.append(stories, form, row);
   const setName = (v) => {
     const c = clean(v);
     if (c && c !== base(id)) L.names[id] = c; else delete L.names[id];

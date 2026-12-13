@@ -3,6 +3,27 @@
 
 /* ---- win card: three fixed star slots (earned ones lit, the rest empty), the time pill below them, never inside ---- */
 #modal .card.win .stars { gap: 6px; margin: 0; align-items: center; }
+#modal .card.win .rating { background: #59331942; border-radius: 40px; box-shadow: inset 0 2px 3px #3717153d; position: relative; }
+#modal .rating::after { content: '?'; position: absolute; right: -3px; bottom: -3px; width: 15px; height: 15px; font: 700 12px/15px var(--font); background: #fff6db; border-radius: 50%; color: #804825; box-shadow: 0 1px 3px #49250d59 }
+#sheet:has(.rating-info) { z-index: 20; }
+#sheet .rating-info .pbody { padding-bottom: 12px }
+#sheet .rating-info .title { font-size: clamp(20px, 6vw, 26px); text-align: center; white-space: nowrap }
+#modal .card.win.compact .rating { justify-self: center; padding: 1px 5px }
+#modal .card.win .wnext { color: #693215; text-shadow: none; font-weight: 700 }
+#menu .tile.cafelock i { font-size: clamp(10px, 2.85vw, 12px); letter-spacing: -.15px; padding: 0 4px }
+#hud .logo-wrap { container-type: inline-size }
+#hud .lvl-pill { max-width: 100%; padding-inline: 16px; justify-content: center; letter-spacing: .3px }
+@container (max-width: 195px) {
+  #hud .lvl-pill .pawi { display: none }
+  #hud .lvl-pill { font-size: clamp(14px, 10.4cqw, 18px); padding-inline: 11px }
+}
+@container (max-width: 136px) {
+  #hud .lvl-pill span { white-space: normal; text-align: center; line-height: 1 }
+}
+.rating-task { display:flex; align-items: center; gap: 6px; text-align: left; font: 700 17px/1.1 var(--font) }
+.rating-task img { width: 44px; height: 44px; flex:none }
+.rating-task img:not(.earned) { filter: grayscale(1) brightness(.77) }
+.rating-info p { text-align: center; font: 800 15px/1.25 var(--body); color:#783e22 }
 #modal .card.win .stars .star { width: 60px; height: 60px; max-width: none; max-height: none; flex: none; transform: none; }
 #modal .card.win.tight .stars .star, #modal .card.win.withclip .stars .star { width: 48px; height: 48px; }
 #modal .card.win .stars .star.off { filter: grayscale(1) brightness(.75); opacity: .4; animation: none; }

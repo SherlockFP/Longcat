@@ -250,7 +250,7 @@ function drawPairCost(game, ctx) {
   ctx.save();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  let fs = Math.max(11, Math.round(c * 0.27)), fs2, cw, gap, tw1, tw2, w;
+  let fs = clamp(Math.floor(c * 0.41), 9, 15), fs2, cw, gap, tw1, tw2, w;
   for (;;) { // the widest line sets the tag; a narrow board shrinks the type rather than cut it
     fs2 = Math.round(fs * 0.88);
     cw = fs * 0.95; gap = fs * 0.3;
@@ -262,10 +262,12 @@ function drawPairCost(game, ctx) {
     if (w <= bx1 - bx0 || fs <= 9) break;
     fs--;
   }
-  const h1 = fs * 1.75, h = line2 ? fs * 1.2 + fs2 * 1.2 + 10 : h1;
+  // The empty row is exactly one cell high. Keep the two lines and both
+  // cushion icons inside that slot even with the shortest phone layout.
+  const h = Math.min(c * .98, line2 ? (fs + fs2) * 1.08 + 4 : fs * 1.75);
   const cx = clamp(game.ox + ((x0 + x1 + 1) / 2) * c, bx0 + w / 2, bx1 - w / 2);
-  const bot = game.oy + y0 * c + c * 0.08; // R12: the bottom on the pair's row, so the two-line tag clears the row above
-  const cy = bot - h / 2;
+  const cy = game.oy + (y0 - .5) * c;
+  const bot = cy + h / 2;
   const L = cx - w / 2;
   game.pairTag = { x: L, y: cy - h / 2, w, h, route: null }; // R12: QA measures it against the cats and their exit arrows
   ctx.fillStyle = '#fffaf0';
@@ -285,14 +287,14 @@ function drawPairCost(game, ctx) {
   ctx.fillRect(cx - 5, bot - 3, 10, 3);
   // the words: the seat cost, then where green waits in the queue
   const tx = L + 10;
-  const ly1 = line2 ? cy - h / 2 + 5 + fs * 0.62 : cy + 1;
+  const ly1 = line2 ? cy - h * .21 : cy + 1;
   ctx.font = `800 ${fs}px ${FONT}`;
   ctx.fillStyle = NAVY;
   ctx.fillText(text, tx, ly1);
   if (line2) {
     ctx.font = `700 ${fs2}px ${FONT}`;
     ctx.fillStyle = tone === '#e8590c' ? '#c2410c' : '#2b8a3e';
-    ctx.fillText(line2, tx, cy + h / 2 - 5 - fs2 * 0.62);
+    ctx.fillText(line2, tx, cy + h * .22);
   }
   // two cushions in the pair's colour, at the tag's right end where the line to the carrier leaves
   const ex0 = L + w - 10 - cw * 1.5 - gap * 0.6;

@@ -34,7 +34,9 @@ function makeGinger() {
   IMG.head_ginger = c;
 }
 
-export function loadAssets() {
+export function loadAssets(progress) {
+  let ready = 0;
+  const done = () => progress?.(++ready / NAMES.length);
   return Promise.all(
     NAMES.map(
       (n) =>
@@ -42,9 +44,10 @@ export function loadAssets() {
           const im = new Image();
           im.onload = () => {
             IMG[n.replace(/\.\w+$/, '')] = im;
+            done();
             res();
           };
-          im.onerror = () => res();
+          im.onerror = () => { done(); res(); };
           im.src = assetUrl(n);
         }),
     ),

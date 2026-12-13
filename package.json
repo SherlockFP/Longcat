@@ -7,8 +7,11 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "node scripts/check-core.mjs && node scripts/check-econ.mjs && node scripts/check-web.mjs && node scripts/check-sfx.mjs && node scripts/check-dare.mjs && node scripts/check-notice.mjs",
+    "check": "node scripts/check-core.mjs && node scripts/check-econ.mjs && node scripts/check-web.mjs && node scripts/check-sfx.mjs && node scripts/check-dare.mjs && node scripts/check-notice.mjs && node scripts/check-persistence.mjs && node scripts/check-playtest.mjs && node scripts/check-memories.mjs",
     "qa:fast": "node scripts/qa-fast.mjs",
+    "qa:production": "node scripts/qa-fast.mjs --production",
+    "qa:r25": "node scripts/qa-fast.mjs --r25",
+    "check:deals": "node scripts/check-deals.mjs",
     "build:crazygames": "node scripts/build-crazygames.mjs",
     "build:crazygames-basic": "node scripts/build-crazygames.mjs --basic"
   },
@@ -16,6 +19,8 @@
     "vite": "^8.0.0"
   },
   "dependencies": {
+    "@fontsource-variable/fredoka": "5.3.1",
+    "@fontsource-variable/nunito": "5.3.1",
     "pixi.js": "8.22.0"
   }
 }

@@ -12,6 +12,8 @@ import { drecHas, cardsOwned, WEEKS } from '../game/r10.js';
 import { house as streetHouse, SHOPS } from '../game/street.js';
 import { gpuRow } from './perf.js';
 import { hubAfter } from './hub.js'; // hub lane: level map, resident layout, wide-screen panels, keys
+import { memoryPage } from './memories.js';
+import { nameOf } from './cafe-life.js';
 import { coinCount, coinLand } from './r11-juice.js'; // R11 juice: more coins by payout, a tick + burst on arrival
 import { cardBtn } from './r11-vir.js'; // R11 vir: Share QR card beside Dare a friend
 import * as N from './notice.js'; // R20: one on-board message at a time
@@ -37,6 +39,11 @@ const img = (name, cls = '') => `<img class="${cls}" src="${assetUrl(name)}" alt
 const colorHead = (color, cls = '') => img(`v2/head_${color}.webp`, cls);
 // round 7 art (public/assets/r7, see art-src/r7/assets.md)
 const r7 = (name, cls = '') => img(`r7/${name}.webp`, cls);
+function ratingRow({ paws }) {
+  const slots = [0, 1, 2].map(i => img('ui_hint.webp', i < paws ? 'star on' : 'star off')
+    .replace('<img ', `<img style="--i:${i}" `)).join('');
+  return `<button class="stars rating n${paws}" data-act="rating" aria-label="${t('rating')} ${paws}/3">${slots}</button>`;
+}
 const SHARE_SVG = '<svg class="shi" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke-width="3" stroke-linecap="round"/></svg>';
 // Share clip: sits on the clip preview (main.js reveals it with the peak still); the first tap records the clip, the
 // next one sends it (R11: nothing records until the player asks)
@@ -219,7 +226,7 @@ function flyCoins(from, to) {
 // win card: one star flies from the stars into the next-build meter, which then fills
 function flyStar(cn, n) {
   const bar = document.querySelector('#modal .cafebar .bar i');
-  const src = [...document.querySelectorAll('#modal .stars .star.on')].pop() || document.querySelector('#modal .reward.st img');
+  const src = document.querySelector('#modal .reward.st img');
   if (!bar) return;
   const need = Math.max(1, cn.buildCost), have = Math.min(cn.stars, need); // R24: the bar is the named build's
   const to = Math.min(100, Math.round((have / need) * 100));
@@ -389,6 +396,14 @@ export const ui = {
       if (actions.click) actions.click(el);
       // view-only taps (hub view, tabs, pages, the fail sheet's "More help") never reach the game
       const a = el.dataset.act;
+      if (a === 'rating' && cur.info?.score) {
+        const { paws, clean, direct } = cur.info.score;
+        const row = (key, ok) => `<div class="rating-task">${img('ui_hint.webp', ok ? 'earned' : '')}${t(key)}</div>`;
+        sheet('rating', 'rating-info', t('rating') + ' ' + paws + '/3',
+          row('ratingClear', true) + row('ratingClean', clean) + row('ratingDirect', direct)
+          + `<p>${t('ratingNote')}</p><button class="btn sm" data-act="closesheet">${t('close')}</button>`);
+        return;
+      }
       if (accNav.on && !a.startsWith('acc')) accNav.on = false; // any other tap leaves the Collection page
       if (a === 'acccol') { accNav.on = true; accNav.page = 0; ui.residents(); return; }
       if (a === 'accback') { accNav.on = false; ui.residents(); return; }
@@ -428,17 +443,23 @@ export const ui = {
     mount(`
 <div id="menu" class="screen on">
   <div class="topbar"><button class="pill" data-act="shop">${img('ui_coin.webp')}<b id="coins">${info.coins}</b></button></div>
-  <h1 class="logo">${t('title')}</h1>
+  <h1 class="logo">${r7('cat_head_orange_happy')}<span>${t('title')}</span></h1>
   <div class="home-bottom">
     <button class="btn play" data-act="play"><b>${t('play')}</b><small>${t('level', { n: info.level })}</small></button>
     <div class="tiles">
-      <button class="tile" data-act="daily">${img('ui_hint.webp')}<span>${t('daily')}</span><i>${dailyDone ? t('dailyDone') : t('streak', { n: info.streak })}</i></button>
-      <div class="tile cafelock" role="note" aria-label="${t('cafeTeaser')}"><span class="sil">${cimg('res_mochi.webp')}${lockSvg}</span><span>${t('cafe')}</span><i>${t('cafeTeaser')}</i></div>
+      <button class="tile" data-act="daily">${r7('icon_calendar')}<span>${t('daily')}</span>${dailyDone || info.streak ? `<i>${dailyDone ? t('dailyDone') : t('streak', { n: info.streak })}</i>` : ''}</button>
+      <div class="tile cafelock" role="note" aria-label="${t('cafeTeaser')}"><span class="sil">${r7('res7_mochi_idle')}${r7('icon_lock','lock')}</span><span>${t('cafe')}</span><i>${t('cafeTeaser')}</i></div>
       <button class="tile" data-act="settings"><svg viewBox="0 0 24 24" class="gear"><g stroke-linejoin="round"><circle cx="12" cy="12" r="6.2"/><g id="t"><rect x="10.2" y="1.6" width="3.6" height="4.4" rx="1"/></g><use href="#t" transform="rotate(45 12 12)"/><use href="#t" transform="rotate(90 12 12)"/><use href="#t" transform="rotate(135 12 12)"/><use href="#t" transform="rotate(180 12 12)"/><use href="#t" transform="rotate(225 12 12)"/><use href="#t" transform="rotate(270 12 12)"/><use href="#t" transform="rotate(315 12 12)"/><circle cx="12" cy="12" r="2.4" fill="#1d2b53" stroke="none"/></g></svg><span>${t('settings')}</span></button>
     </div>
   </div>
 </div>`);
     hubAfter('home', info);
+  },
+
+  memories(info) {
+    cur = { screen: 'memories', info };
+    mount(memoryPage(info));
+    root.querySelector('#memories .mtile[aria-pressed=true]')?.focus({ preventScroll: true });
   },
 
   // ---- gameplay HUD ----
@@ -454,6 +475,7 @@ export const ui = {
     <div class="hud-r"><div class="hud-lives" id="hud-lives" ${info.lives != null ? '' : 'hidden'}>${r7('hud_heart')}<b>${info.lives ?? 0}</b></div><button class="pill coin" data-act="shop">${r7('hud_coin')}<b id="coins">${info.coins}</b></button></div>
   </div>
   <div class="tut" id="tut" ${info.tut ? '' : 'hidden'}>${info.tut || ''}</div>
+  ${info.memory ? `<button class="round mem-reset" data-act="retry" aria-label="${t('memBoard')}">↻</button>` : ''}
   ${info.show ? (info.rush ? `<div class="rushclock" id="rushclock" aria-live="off">0.0s</div>` : `<div class="goalpill" id="goalpill" hidden>${r7('hud_medal')}<b></b></div>`) : `<div class="boosters">${bst('hint')}${bst('scoop')}${bst('undo')}</div>`}
 </div>`);
     ui.setHud(info);
@@ -505,9 +527,7 @@ export const ui = {
     // (the compact card then drops its Home circle: the HUD Home stays), and on the very first chain x3 a "Show a
     // friend!" bubble on it
     const shareBtn = info.dare ? `<button class="btn pink sm sharebtn" data-act="share">${SHARE_SVG}<span>${t('shareDareBtn')}</span>${info.nudge ? `<i class="nudge">${t('shareNudge')}</i>` : ''}</button>${cardBtn()}` : SHARE_ROUND();
-    // only the stars that were earned (1 normal, 2 hard, 3 super hard): a clean clear never shows grey slots
-    // R19: three fixed slots, the ones not earned shown empty (the star flight below uses the last EARNED one)
-    const stars = Array.from({ length: 3 }, (_, i) => img('ui_star.webp', i < info.stars ? 'star on' : 'star off').replace('<img ', `<img style="--i:${i}" `)).join('');
+    const rating = info.score ? ratingRow(info.score) : '';
     // a moved-in resident peeks over the card and cheers (by how clean the clear was); before that, a cat of the level
     const peek = info.res
       ? `<div class="peek respeek">${r7c('res7_' + info.res + '_idle')}<i class="cheer">${t(info.cheer)}</i></div>`
@@ -561,7 +581,7 @@ export const ui = {
       const head = info.chain ? `<div class="cliphd"><div class="chainclip mini"><canvas width="180" height="320" aria-hidden="true"></canvas>${CLIP_BTN(info.rec, 'daresheet')}</div><i class="clipcap" aria-hidden="true"></i></div>` : info.res ? r7c('res7_' + info.res + '_idle', 'cpeek') : r7c('cat_head_' + info.peek + '_happy', 'cpeek');
       root.insertAdjacentHTML('beforeend', `
 <div class="backdrop winb" id="modal"><div class="card teal win compact ${info.chain ? 'haschain' : ''}">
-  <div class="cwtop">${head}<div class="cwt"><h2 class="title yellow">${t(info.title)}</h2>${moment}</div><div class="stars n${info.stars}">${stars}</div></div>
+  <div class="cwtop">${head}<div class="cwt"><h2 class="title yellow">${t(info.title)}</h2>${moment}</div>${rating}</div>
   ${main ? `<div class="mainrew">${main}</div>` : ''}
   ${rrow}
   ${ach && !info.moment ? `<ul class="ach inline">${ach}</ul>` : !ach && !info.moment ? drecRow(info.drec) : ''}
@@ -587,7 +607,7 @@ export const ui = {
   ${peek}
   <h2 class="title yellow">${t(info.title)}</h2>
   ${onCard ? '' : moment}
-  ${info.show ? `<div class="purr showtag">${ribbonSvg}${info.showTag || t('showBoard')}</div>` : `<div class="stars n${info.stars}">${stars}</div>`}
+  ${info.show ? `<div class="purr showtag">${ribbonSvg}${info.showTag || t('showBoard')}</div>` : rating}
   ${main ? `<div class="mainrew">${main}</div>` : ''}
   ${onCard ? '' : rrow}
   ${hilite}
@@ -895,19 +915,25 @@ export const ui = {
   // resident arrival card (cafe-b): sparkles, portrait + "{name} moved in!", perk
   arrive(info) {
     const r = info.resident;
+    const task = RESIDENTS.find(a => a.id === r.id).task;
+    const room = assetUrl('r7/room_' + AREAS[task.area].id + '_bare.webp');
     cur = { screen: 'arrive', info };
     root.insertAdjacentHTML('beforeend', `
 <div class="backdrop arrive" id="modal">
   <div class="arrive-wrap">
-    <div class="glow">${info.sprite ? cimg(info.sprite, 'gd') : ''}<i class="spk s1"></i><i class="spk s2"></i><i class="spk s3"></i><i class="spk s4"></i></div>
-    <div class="rescard">
-      <div class="port">${cimg('res_' + r.id + '.webp')}</div>
+    <div class="rescard welcome">
+      <div class="welcome-photo" style="background-image:url('${room}')">
+        ${r7c('decor_' + task.id, 'gift')}${r7c('res7_' + r.id + '_job', 'newcomer')}
+      </div>
       <div class="rtxt"><h2>${t('movedIn', { name: r.name })}</h2><p>${loc(r.line)}</p></div>
     </div>
     <div class="perk"><em>${t('perkLabel')}</em><b>${perkText(r)}</b></div>
     ${info.ask ? `<p class="firstreq">${info.ask}</p>` : ''}
     <button class="btn" data-act="arriveplay"><b>${t('play')}</b><small>${t('level', { n: info.level })}</small></button>
-    <button class="link" data-act="arriveclose">${t('toCafe')}</button>
+    <div class="arrival-links">
+      <button class="link" data-act="arriveclose">${t('toCafe')}</button>
+      <button class="link" data-act="memories" data-cat="${r.id}">${r7('fr_letter')}${t('memShort')}</button>
+    </div>
   </div>
 </div>`);
   },
@@ -935,7 +961,7 @@ export const ui = {
       const wr = has && save.data.cafe.wear[r.id];
       return `<div class="rcard ${has ? '' : 'locked'}">
   <div class="rp ${has && framed ? 'framed' : ''}">${has && framed ? r7c('drec_frame', 'rframe') : ''}${r7c('res7_' + r.id + '_' + (wr || 'idle'))}${has ? '' : lockSvg}</div>
-  <b class="rn">${has ? r.name : '???'}</b>
+  <b class="rn">${has ? escHtml(nameOf(r.id)) : '???'}</b>
   <span class="rperk">${has ? perkText(r) : t('resUnlock', { task: loc(r.task.name) })}</span>
   ${has ? loveRow(r) : ''}
   ${!has && area ? `<small>${floorName(r.task.area)} · ${loc(area.name)}</small>` : ''}
@@ -962,6 +988,7 @@ export const ui = {
   <div class="rgrid">${RESIDENTS.slice(resPage * 4, resPage * 4 + 4).map(card).join('')}</div>
   <div class="rpager">${arrow(-1)}<span class="pdots">${pdots}</span>${arrow(1)}</div>
   ${accPill(save.data)}
+  <button class="mopen" data-act="memories">${r7('fr_letter')}${t('memShort')}</button>
 </div>`);
   },
 
@@ -1047,7 +1074,8 @@ ${info.practice ? `<div class="pracrow"><button class="round sm" data-act="pracs
     root.insertAdjacentHTML('beforeend', `
 <div class="backdrop winb" id="modal"><div class="card teal win pracwin">
   ${r7c('cat_head_' + info.peek + '_happy', 'peek')}
-  <h2 class="title yellow">${t('winTitle2')}</h2>
+  <h2 class="title yellow">${t(info.score?.paws === 3 ? 'winTitle' : 'winTitle2')}</h2>
+  ${info.score ? ratingRow(info.score) : ''}
   <button class="btn" data-act="home">${t('back')}</button>
 </div></div>`);
   },

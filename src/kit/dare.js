@@ -1,17 +1,10 @@
 // Friend challenge links: ?c=<code> names one exact board and one goal. No accounts, no backend: the link is all there
 // is, so decode() trusts nothing in it (shape, numbers, names) and clamps every field.
 // v2 (current): a short, typeable core, then optional extras after a dot:
-//   3<k><n>-<b>-<m><g>[m][-<i>][.<base64url JSON extras>]      e.g. 3l13-5-c3-ab12cd
-//   the leading digit is the token version and pins the board revision (bump it when a campaign board changes):
-//   2 = the generated boards, 3 = the curated L6 / L9 / L11 (src/core/curated.js), 4 = also the curated L7, 5 (current)
-//   = 4 + the R11x schedule (generate.js SCHED 2: bosses every 20, hard levels moved, shaped boards and folded quilts),
-//   6 = 5 + the R12 L9 (the teaching pair) and L10 (the old L9), 7 = 6 + both R13 lanes (their levels do not overlap):
-//   the R13 opening (L1-3, L5-7, L10) and schedule 3 (new pieces past L100, far more shaped boards from L16; a 5 / 6 link
-//   keeps its schedule-2 board), 8 = 7 + the R14 retunes (L9, L101; curated.js R14: a 7 link keeps its board).
-//   It doubles as the schedule version: a token without it (v1, 2, 3, 4) is schedule 1, the plain pre-R11x boards.
-//   decode() returns rev: 3 / 4 / 5 for those tokens and no rev for older links, which keep opening the board they were
-//   made on. A new link carries the oldest revision that plays its board (curated.js linkRev): below L15 both schedules
-//   deal the same boards, so those links read as before (8 for L9 and L101, 7 for L1-3, L5-7 and L10); from L15 on a new link says 5;
+//   <rev><k><n>-<b>-<m><g>[m][-<i>][.<base64url JSON extras>]      e.g. 3l13-5-c3-ab12cd
+//   The number before the kind is the board revision (src/core/curated.js). New links
+//   use linkRev(n); replies preserve the original revision. From rev 10 the prefix
+//   is two digits, e.g. 10l13-5-c3. Legacy v1 and rev 2 decode without a rev.
 //   k: l level | d daily | s Cat Show | r Café Rush; m: c chain | s seats | t time (tenths of a second); a trailing m on
 //   the goal = match (the chain is already the board's best); i: share id. The core alone plays the exact board and goal
 //   (it is what the clip burns in, so a friend can type it); the extras carry the names and the reply thread:
@@ -19,6 +12,7 @@
 //     earlier runs on this board (oldest first, at most 3), rd: round of the back-and-forth (1 = the first dare) }
 // v1 (still decoded): base64url JSON { v: 1, n, b, k, m: 'chain'|'seats'|'time', g, nm?, x?, i?, r?, pg? }.
 import { PORTAL, inviteUrl } from './portal.js';
+import { BOARD_REV } from '../core/curated.js';
 
 export const MODES = ['chain', 'seats', 'time'];
 
@@ -70,7 +64,8 @@ export function encodeV1(d) {
 
 // the typeable part: board, seats, goal, share id (lower case; what the clip shows)
 export function shortCode(d) {
-  return `${d.rev && d.rev < 3 ? 2 : d.rev >= 9 ? 9 : d.rev === 8 ? 8 : d.rev === 7 ? 7 : d.rev === 6 ? 6 : d.rev === 5 ? 5 : d.rev === 4 ? 4 : 3}${KINDS.includes(d.k) ? d.k : 'l'}${d.n}-${d.b}-${MCH[d.m]}${d.g}${d.m === 'chain' && d.x ? 'm' : ''}${d.i && ID.test(d.i) ? '-' + d.i : ''}`;
+  const rev = int(d.rev || 3, 2, BOARD_REV) ?? 3;
+  return `${rev}${KINDS.includes(d.k) ? d.k : 'l'}${d.n}-${d.b}-${MCH[d.m]}${d.g}${d.m === 'chain' && d.x ? 'm' : ''}${d.i && ID.test(d.i) ? '-' + d.i : ''}`;
 }
 // R11 fix round 2 (sol-r12-2 virality): the QR (win card picture and the clip's end card) also carries the reply
 // context, compact and still lower-case: -r<target>-<answered share id> after the share id. A scanned counter-dare then
@@ -92,7 +87,7 @@ export function encode(d) {
   if (Number.isFinite(d.rd) && d.rd > 1) ex.rd = Math.min(99, Math.round(d.rd));
   return shortCode(d) + (Object.keys(ex).length ? '.' + b64url(JSON.stringify(ex)) : '');
 }
-const V2 = /^([2-9])([ldsr])(\d{1,3})-(\d{1,2})-([cst])(\d{1,4})(m?)(?:-([a-z0-9]{1,8})(?:-r(\d{1,4})-([a-z0-9]{1,8})(?:-(\d{1,2}))?)?)?$/;
+const V2 = /^([1-9]\d?)([ldsr])(\d{1,3})-(\d{1,2})-([cst])(\d{1,4})(m?)(?:-([a-z0-9]{1,8})(?:-r(\d{1,4})-([a-z0-9]{1,8})(?:-(\d{1,2}))?)?)?$/;
 const goalRange = (m, b) => (m === 'chain' ? [2, 8] : m === 'seats' ? [0, b] : [30, 9000]); // time: 3 s .. 15 min, in tenths
 function decodeV2(code, baseBench) {
   const dot = code.indexOf('.');
@@ -100,6 +95,7 @@ function decodeV2(code, baseBench) {
   const mm = V2.exec(core);
   if (!mm) return null;
   const rev = +mm[1];
+  if (rev < 2 || rev > BOARD_REV) return null;
   const n = int(mm[3], 1, 999);
   const m = CHM[mm[5]];
   const base = baseBench(n, rev);
@@ -139,7 +135,7 @@ export const codeOf = (s) => String(s || '').replace(/\s+/g, '').replace(/^.*[?&
 // baseBench(n, rev): the board's own seat count; a link may add at most two seats (the sender's perk seats), never remove any
 export function decode(code, baseBench) {
   if (typeof code !== 'string' || !code || code.length > MAX_LEN || !/^[A-Za-z0-9_.-]+$/.test(code)) return null;
-  if ('23456789'.includes(code[0])) return decodeV2(code, baseBench); // a v1 code starts with eyJ
+  if (/^\d/.test(code)) return decodeV2(code, baseBench); // a v1 code starts with eyJ
   if (code.includes('.')) return null;
   let o;
   try { o = JSON.parse(unb64url(code)); } catch { return null; }

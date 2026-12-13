@@ -1,5 +1,6 @@
 // Versioned localStorage save. Safe when storage is blocked.
 import { TASK_POOL } from '../game/econ.js';
+import { BOARD_REV } from '../core/curated.js';
 
 const KEY = 'lco_save';
 const VERSION = 9;
@@ -10,6 +11,7 @@ const defaults = () => ({
   coins: 50,
   bestStars: {},
   cafeLife: { names: {}, since: {}, fav: {}, rx: {}, acc: {} }, // R19 café life (src/ui/cafe-life.js): resident rename, move-in day, favourite-spot toast shown, pet rotation
+  perf: { gpu: false }, // renderer preference, opt-in through the beta switch
   settings: { sound: true, music: true, haptics: true, lang: guessLang(), notify: false, big: false, chatter: true }, // music: older saves get it on through the defaults merge
   daily: { last: '', streak: 0, doneDay: '', shieldW: -1 }, // shieldW: the week whose one free missed day is spent
   ads: { wins: 0, lastInterstitial: 0, removeAds: false, lastReward: 0, dc: { day: -1, n: 0 } }, // lastReward: the last rewarded ad watched (no interstitial right after it); dc: double-coins ads used today
@@ -27,7 +29,7 @@ const defaults = () => ({
   // v8 retention (src/game/live.js): tip jar fill start, resident requests, Café Rush, visiting cats (an old save's season
   // stamps / claims are dropped: the season track is gone)
   jar: { t: 0, total: 0 },
-  req: { list: [], next: 0, n: 0, done: 0, fresh: '' }, // fresh: the newcomer whose first request leads the hub (kept across reloads)
+  req: { list: [], next: 0, n: 0, done: 0, fresh: '', bridge: 0 }, // fresh: the newcomer whose first request leads the hub (kept across reloads)
   rush: { week: 0, best: 0, cats: 0, pend: null, cups: {} },
   season: { visDay: 0 },
   vis: {},
@@ -38,7 +40,10 @@ const defaults = () => ({
   drec: { n: 0, last: -1, got: 0 },
   jobs: { day: -1, p: [0, 0], paid: 0 },
   fr: { list: [], sent: [] },
-  meta: { firstOpen: 0, sessions: 0, funnel: {}, ret: {}, shareNudge: 0, buildNudge: 0, dares: 0, bestChain: 0, nick: '', recov: {} }, // shareNudge: the first "show a friend" prompt was shown; buildNudge: the first affordable café build led a win card (R16); dares: friend challenges played; bestChain: the best bench chain ever (a new best is a share moment); recov: level -> day of its free guided retry (R24, L14-19); nick: the optional name on this player's dares
+  meta: {
+    firstOpen: 0, sessions: 0, funnel: {}, ret: {}, shareNudge: 0, buildNudge: 0, dares: 0, bestChain: 0, nick: '',
+    recov: {}, lossLevel: 0, lossCount: 0, // day of each free retry, plus the active campaign level's loss streak
+  },
 });
 
 function guessLang() {
@@ -96,6 +101,23 @@ function migrate(raw) {
 
 const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 
+// Older Friend Results didn't store a revision. The closest known board is the one
+// played by the last build with that save format, before the revision-10 re-deal.
+function savedResult(x) {
+  const name = (s) => typeof s === 'string' ? s.replace(/[^\p{L}\p{N} '.-]/gu, '').slice(0, 12) : '';
+  const rev = Number.isInteger(x.rev) && x.rev >= 2 && x.rev <= BOARD_REV ? x.rev : 9;
+  const result = {
+    id: x.id, nm: name(x.nm), n: x.n, b: x.b, k: ['l', 'd', 's', 'r'].includes(x.k) ? x.k : 'l',
+    m: x.m, g: x.g, pg: Number.isInteger(x.pg) ? x.pg : null, mine: !!x.mine,
+    t: Number.isFinite(x.t) && x.t >= 0 ? x.t : 0, rev,
+  };
+  if (x.m === 'chain' && x.x === 1) result.x = 1;
+  if (Number.isInteger(x.rd) && x.rd > 1) result.rd = Math.min(x.rd, 99);
+  if (Array.isArray(x.th)) result.th = x.th.slice(-3).filter((e) => isObj(e) && Number.isInteger(e.v) && e.v >= 0 && e.v <= 9000)
+    .map((e) => ({ nm: name(e.nm), v: e.v }));
+  return result;
+}
+
 // Repair anything a corrupt or hand-edited save could break.
 function validate(d) {
   const num = (v, min, dflt) => (Number.isFinite(v) && v >= min ? v : dflt);
@@ -109,6 +131,7 @@ function validate(d) {
   s.music = !!s.music;
   s.haptics = !!s.haptics;
   s.big = !!s.big; // R13: Settings > Bigger text (main.js bigText)
+  d.perf.gpu = d.perf.gpu === true;
   if (s.lang !== 'en' && s.lang !== 'tr') s.lang = guessLang();
   d.daily.last = String(d.daily.last ?? '');
   d.daily.doneDay = String(d.daily.doneDay ?? '');
@@ -168,7 +191,7 @@ function validate(d) {
   R.next = num(R.next, 0, 0);
   R.n = Number.isInteger(R.n) && R.n >= 0 ? R.n : 0;
   R.done = Number.isInteger(R.done) && R.done >= 0 ? R.done : 0;
-  R.bridge = R.bridge ? 1 : 0; // R11 fix round 1: the second resident's three-win ask was given (game/live.js reqTick)
+  R.bridge = R.bridge === 1 ? 1 : 0; // the second resident's three-win ask was given (game/live.js reqTick)
   R.list = Array.isArray(R.list) ? R.list.filter((x) => isObj(x) && typeof x.k === 'string' && typeof x.who === 'string' && Number.isInteger(x.need) && x.need > 0).slice(0, 2).map((x) => ({ k: x.k, who: x.who, need: x.need, p: Math.min(x.need, num(x.p, 0, 0)), c: Number.isInteger(x.c) && x.c >= 0 && x.c < 8 ? x.c : 0, s: num(x.s, 0, 0) })) : [];
   const ru = d.rush;
   ru.week = num(ru.week, 0, 0);
@@ -191,6 +214,10 @@ function validate(d) {
   m.dares = num(m.dares, 0, 0);
   m.bestChain = Math.min(8, num(m.bestChain, 0, 0));
   m.nick = typeof m.nick === 'string' ? m.nick.slice(0, 12) : '';
+  for (const k of ['lossLevel', 'lossCount']) if (!Number.isSafeInteger(m[k]) || m[k] < 0) m[k] = 0;
+  for (const [level, day] of Object.entries(m.recov)) {
+    if (!/^[1-9]\d*$/.test(level) || !Number.isSafeInteger(+level) || typeof day !== 'string' || !/^\d{1,8}$/.test(day)) delete m.recov[level];
+  }
   if (!isObj(m.funnel)) m.funnel = {};
   if (!isObj(m.ret)) m.ret = {};
   const P = d.pop;
@@ -212,8 +239,7 @@ function validate(d) {
   J.paid = J.paid === 1 || J.paid === 2 ? J.paid : 0;
   const F = d.fr;
   F.sent = Array.isArray(F.sent) ? F.sent.filter((x) => typeof x === 'string' && /^[a-z0-9]{1,8}$/.test(x)).slice(-30) : [];
-  F.list = Array.isArray(F.list) ? F.list.filter((x) => isObj(x) && typeof x.id === 'string' && /^[a-z0-9]{1,8}$/.test(x.id) && Number.isInteger(x.n) && Number.isInteger(x.b) && ['chain', 'seats', 'time'].includes(x.m) && Number.isInteger(x.g)).slice(0, 12)
-    .map((x) => ({ id: x.id, nm: typeof x.nm === 'string' ? x.nm.slice(0, 12) : '', n: x.n, b: x.b, k: ['l', 'd', 's', 'r'].includes(x.k) ? x.k : 'l', m: x.m, g: x.g, pg: Number.isInteger(x.pg) ? x.pg : null, mine: !!x.mine, t: num(x.t, 0, 0) })) : [];
+  F.list = Array.isArray(F.list) ? F.list.filter((x) => isObj(x) && typeof x.id === 'string' && /^[a-z0-9]{1,8}$/.test(x.id) && Number.isSafeInteger(x.n) && x.n > 0 && Number.isInteger(x.b) && x.b > 0 && x.b <= 12 && ['chain', 'seats', 'time'].includes(x.m) && Number.isInteger(x.g)).slice(0, 12).map(savedResult) : [];
   for (const k of ['hint', 'scoop', 'undo']) d.boosters[k] = Number.isInteger(d.boosters[k]) && d.boosters[k] >= 0 ? d.boosters[k] : 0;
   return d;
 }
@@ -248,7 +274,7 @@ function load() {
       if (isObj(m.iap) && isObj(m.iap.owned)) d.iap.owned = m.iap.owned;
       if (isObj(m.shop)) d.shop = { ...m.shop, ...d.shop }; // R10 shop keys (own, eq, deal, ad, cush): checked by src/game/shop.js ensure()
       if (isObj(m.show) && isObj(m.show.decor)) d.show.decor = m.show.decor;
-      if (isObj(m.meta)) { if (isObj(m.meta.funnel)) d.meta.funnel = m.meta.funnel; if (isObj(m.meta.ret)) d.meta.ret = m.meta.ret; }
+      if (isObj(m.meta)) for (const k of ['funnel', 'ret', 'recov']) if (isObj(m.meta[k])) d.meta[k] = m.meta[k];
     }
   } catch {
     /* blocked or corrupt: fresh save */

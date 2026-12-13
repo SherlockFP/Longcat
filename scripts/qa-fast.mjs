@@ -13,6 +13,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CHROME = process.env.CHROME_PATH || 'C:/Users/Admin/AppData/Local/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-win64/chrome-headless-shell.exe';
 const OUT = join(ROOT, 'qa', 'fast');
 const PORT = +(process.env.PORT || 5193);
+const production = process.argv.includes('--production');
+if (production) process.env.QA_ONLY = 'production';
+if (process.argv.includes('--r25')) process.env.QA_ONLY = 'r25-';
 const LIMIT = 5 * 60 * 1000;
 const T0 = Date.now();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -27,8 +30,9 @@ const bye = (code) => { kill(); setTimeout(() => { try { rmSync(profile, { recur
 setTimeout(() => { console.log(`HARD TIMEOUT after ${LIMIT / 1000}s`); bye(2); }, LIMIT).unref();
 
 try {
+  process.env.QA_ISOLATED = '1'; // never hot-reload an attempt during a QA run
   if (!process.env.VITE_PUBLIC_URL && !process.env.QA_LOCAL_URL) process.env.VITE_PUBLIC_URL = 'https://example.github.io/long-cat-out/';
-  const vite = spawn(process.execPath, [join(ROOT, 'node_modules/vite/bin/vite.js'), '--port', String(PORT), '--strictPort'], { cwd: ROOT, stdio: 'ignore', env: process.env });
+  const vite = spawn(process.execPath, [join(ROOT, 'node_modules/vite/bin/vite.js'), ...(production ? ['preview'] : []), '--port', String(PORT), '--strictPort'], { cwd: ROOT, stdio: 'ignore', env: process.env });
   procs.push(vite.pid);
   const origin = `http://localhost:${PORT}`;
   for (let i = 0; ; i++) { try { if ((await fetch(origin + '/')).ok) break; } catch { /* not yet */ } if (i > 150) throw new Error('vite did not start'); await sleep(200); }
@@ -92,6 +96,35 @@ try {
 
   await send('Page.navigate', { url: origin + '/' });
   await sleep(300);
+
+  // Shipped build only, clean browser, real touches. Finish L1, disable the
+  // network and HTTP cache, then reopen into L2 using just the service worker.
+  if (production) await step('production', async () => {
+    const ready = '!!document.querySelector("#hud.on") && !document.getElementById("loading")';
+    await waitFor(ready, 15000);
+    must(await ev('!window.__qa && JSON.parse(localStorage.lco_save).level === 1'), 'fresh production session');
+    await waitFor('!!navigator.serviceWorker.controller', 30000);
+    await sleep(500);
+    await shot('production-first');
+    for (const [x,y] of [[108,310],[148,310],[188,310],[228,310],[268,310],[108,430],[108,470],[268,470]]) {
+      await send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[{x,y}] });
+      await send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] });
+      await sleep(220);
+    }
+    await waitFor('!!document.querySelector("#modal .rating")', 20000);
+    await sleep(1100);
+    must(await ev('JSON.parse(localStorage.lco_save).level === 2 && document.querySelectorAll(".rating .star.on").length === 3'), 'three paws on a clean clear');
+    await shot('production-win');
+    await send('Network.enable');
+    await send('Network.setCacheDisabled', { cacheDisabled:true });
+    await send('Network.emulateNetworkConditions', {offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+    await send('Page.reload');
+    await sleep(600);
+    await waitFor(ready,15000);
+    await ev('document.fonts.ready.then(() => true)');
+    must(await ev('!navigator.onLine && document.querySelector(".lvl-pill").textContent.includes("2") && document.fonts.check("700 18px Fredoka")'), 'offline board and font');
+    await shot('production-offline');
+  });
 
   // ---- the map ----
   await step('f01-map-l1', async () => {
@@ -802,7 +835,8 @@ try {
         await winCard(); await qa('slow(1)');
         const w = await ev(`(() => ({ stars: document.querySelectorAll('#modal .stars .star').length, off: document.querySelectorAll('#modal .stars .star.off').length, chipIn: !!document.querySelector('#modal .stars .iqchip'),
           bars: document.querySelectorAll('#modal .cafebar').length, nres: document.querySelectorAll('#modal .nres').length }))()`);
-        must(w.stars === 3 && w.off >= 1 && !w.chipIn, 'three star slots, empty ones visible: ' + JSON.stringify(w));
+        must(w.stars === 3 && w.off === 0 && !w.chipIn, 'flawless solver clear earns three paws: ' + JSON.stringify(w));
+        must(await ev('JSON.parse(localStorage.lco_save).bestStars[6] === 3 && JSON.parse(localStorage.lco_save).cafe.stars === 1'), 'three paws, one café star');
         must(w.bars <= 1 && w.nres === 0, 'one progress line: ' + JSON.stringify(w));
         // while the coins fly: the HUD number is always whole digits, and no visible coin sits over the card's text
         let bad = '';
@@ -1219,6 +1253,15 @@ try {
     await qa('ptOn(false)');
   });
 
+  await step('r25-boards', async () => {
+    for (const n of [10, 13, 14, 16, 24]) {
+      await put(n); await boot(); await qa('level(' + n + ')'); await sleep(900); await closeCards();
+      await waitFor('!document.getElementById("bossintro")');
+      must((await qa('state()')).screen === 'play', 'L' + n + ' opens to play');
+      await shot('r25-boards-L' + n);
+    }
+  });
+
   // ---- R21/R22 retuned boards (QA_ONLY=r21-boards): L15 hard, L41 teach, L55 teach, R22 spikes/bosses ----
   await step('r21-boards', async () => {
     for (const n of [15, 41, 55, 25, 67, 75, 80, 82, 89, 98, 100]) {
@@ -1376,6 +1419,106 @@ try {
     await shot('r24-ui-share-sheet');
   });
 
+  await step('r25-arrival', async () => {
+    await size(320,568);
+    await put(4, {lg:'tr', extra:'cafe:{built:{counter_counter:1},stars:3},settings:{lang:"tr",sound:false,music:false,big:true}'});
+    await boot();
+    await ev('document.querySelector("#cafe .tab[data-act=cafeview]").click()');
+    await sleep(500);
+    await ev('document.querySelector("#cafe [data-act=build][data-id=counter_pastry]").click()');
+    await waitFor('!!document.querySelector(".arrival-links")');
+    await sleep(1600);
+    must(await inView('.welcome-photo') && await inView('.arrival-links') && await uncovered('.arrival-links [data-act=memories]'), 'new resident leads to a story');
+    await shot('r25-arrival');
+    await ev('document.querySelector(".arrival-links [data-act=memories]").click()');
+    must(await inView('#memories [data-act=memplay][data-id=cup]'), 'first story unlocked with Mochi');
+    await size(375,667);
+  });
+  await step('r25-preview', async () => {
+    await size(375,667);
+    await put(9,{lg:'tr'}); await boot(); await qa('level(9)'); await sleep(900);
+    const press = await ev(`(() => {
+      const g = window.__qa.g, p = g.cellPos(10), rect = g.canvas.getBoundingClientRect();
+      g.canvas.dispatchEvent(new PointerEvent('pointerdown', {pointerId:11, clientX:p.x+rect.x, clientY:p.y+rect.y}));
+      return g.press?.dest;
+    })()`);
+    must(press?.length === 2 && press.every(d => d.kind === 'seat'), 'pair previews two seats');
+    await sleep(300); await shot('r25-preview');
+    await ev('window.__qa.g.canvas.dispatchEvent(new PointerEvent("pointercancel",{pointerId:11}))');
+    must(await ev('!window.__qa.g.press && !window.__qa.g.state.moves && !window.__qa.g.state.benchUsed && !window.__qa.g.state.bonks'), 'kitten selects the pair and cancel leaves board unchanged');
+  });
+  await step('r25-rating', async () => {
+    await size(320,568);
+    await put(15,{ lg:'tr', extra: 'settings:{lang:"tr",sound:false,music:false,big:true},bestStars:{6:1},meta:{lossLevel:15,lossCount:2,sessions:4}' });
+    await boot();
+    const sel = '#cafe .hmn.done[data-lv="6"]';
+    await ev(`document.querySelector('${sel}').click()`); await sleep(600);
+    must((await qa('state()')).level===6,'map replay');
+    await qa('tap('+await qa('blockedId()')+')');
+    await qa('slow(5)'); await qa('winNow()'); await winCard(); await qa('slow(1)');
+    must(await ev('document.querySelectorAll(".rating .star.off").length===1'), 'a blocked move costs one paw');
+    await ev('document.querySelector(".rating").click()'); await sleep(500);
+    must(await inView('.rating-info') && await uncovered('.rating-info .btn'),'rating explanation fits');
+    await shot('r25-rating');
+    const data = await ev('JSON.parse(localStorage.lco_save)');
+    must(data.bestStars[6] === 2 && data.level===15 && data.coins===400 && data.cafe.stars===0 && data.meta.lossCount===2, 'only replay rating improved');
+    await qa('zeroLives()'); await boot();
+    await ev('document.querySelector(".cafe-play").click()'); await sleep(1000);
+    must((await qa('recov()')).guided && (await qa('clue()')).shown, 'recovery survives map replay and reload');
+    await size(375,667);
+  });
+  await step('r25-start', async () => {
+    await size(320,568);
+    await put(2, {lg:'tr',extra:'settings:{lang:"tr",big:true,music:false,sound:false}'});
+    await boot(); await sleep(500); await shot('r25-tutorial');
+    await home(); await shot('r25-menu-small');
+    await size(375,667);
+  });
+  await step('r25-memories', async () => {
+    const click = sel => ev(`document.querySelector('${sel}').click()`);
+    const built = 'counter_counter:1,counter_pastry:1,counter_chalkboard:1,counter_lamps:1';
+    await size(375, 667);
+    await put(15, { lg: 'tr', extra: `cafe:{built:{${built}}}` });
+    await boot();
+    await click('#cafe .tab[data-act=residents]'); await sleep(500);
+    must(await uncovered('#resi .mopen') && await uncovered('#resi .accbtn'), 'story and accessory entry points clear');
+    await shot('r25-residents');
+    await click('#resi .mopen'); await sleep(600);
+    await shot('r25-first-story');
+    await click('.mtile[data-id=cookie]'); await sleep(500);
+    await shot('r25-friends');
+    await click('[data-act=memplay]'); await sleep(800);
+    must(await inView('.mem-reset') && await inView('#goalpill'), 'replay and live goal visible');
+    await shot('r25-cookie');
+    await qa('slow(4)');
+    for (const id of [1,0,2,3,4,5,6,7,8]) { must(await qa('tap(' + id + ')'), 'move ' + id); await sleep(180); }
+    await waitFor('!!document.querySelector("#memories.reveal")', 15000);
+    await sleep(900); await shot('r25-gold'); await qa('slow(1)');
+    const data = await ev('JSON.parse(localStorage.lco_save)');
+    must(data.cafeLife.memories.cookie === 2 && data.cafe.hearts.mochi === 1 && data.cafe.hearts.biscuit === 1, 'gold photo and both hearts recorded');
+    must(data.level === 15 && data.coins === 400 && data.lives.n === 5 && !data.bestStars[2], 'campaign unaffected');
+    await boot(); await click('#cafe .tab[data-act=residents]'); await click('#resi .mopen');
+    must(await ev('!!document.querySelector(".mtile.printed[data-id=cookie] .seal")'), 'gold survives reload');
+    await click('.mtile[data-id=moon]'); await sleep(400);
+    must(await inView('[data-act=memcafe]') && !await inView('[data-act=memplay]'), 'locked story routes to the café');
+    await click('[data-act=memcafe]'); await sleep(400);
+    must(await inView('#cafe .cafe-play'), 'back in café');
+    await size(375,667);
+  });
+  await step('r25-album', async () => {
+    await size(320,568);
+    await put(62, { lg: 'tr', extra: `settings: { lang: 'tr', big:true, sound:false, music:false }, cafe:{built:{counter_pastry:1,counter_chalkboard:1,window_plants:1,window_rug:1,cushion_shelf:1,patio_fountain:1,patio_tables:1,roof_grill:1}}` });
+    await boot();
+    await ev('document.querySelector("#cafe .tab[data-act=residents]").click()'); await sleep(600);
+    await shot('r25-residents-small');
+    await ev('document.querySelector("#resi .mopen").click()');
+    for (let i=0; i<12; i++) {
+      await ev('document.querySelectorAll(".mtile")['+i+'].click()'); await sleep(340);
+      must(await ev('document.querySelector("#memories").scrollHeight <= innerHeight+1 && document.querySelector(".mphoto").offsetHeight > 55') && await uncovered('[data-act=memplay]'), 'story '+i+' fits');
+      if ([2,8,11].includes(i)) await shot('r25-page-'+i);
+    }
+    await size(375,667);
+  });
   const secs = ((Date.now() - T0) / 1000).toFixed(1);
   console.log(`\nqa-fast: ${secs}s, ${fails.length} failure(s), ${errs.length} console error(s)`);
   for (const f of fails) console.log('  FAIL ' + f);

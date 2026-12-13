@@ -882,14 +882,14 @@ DRANGES.forEach(([lo, hi], i) => {
   const b10 = CURATED[10]();
   ok(after(b10, 9) === 0 && after(b10, 0) === 1, `curated L10: the pair park must lose (${after(b10, 9)}) and orange win (${after(b10, 0)})`);
   ok([3, 4, 5].every((r) => JSON.stringify({ ...boardOf(9, r), meta: { ...boardOf(9, r).meta, n: 10 } }) === JSON.stringify(b10) && JSON.stringify(boardOf(10, r)) === JSON.stringify(generate(10, r >= 5 ? 2 : 1))), 'curated L9 / L10: an old link opens the board it was made on');
-  ok(linkRev(9) === 8 && linkRev(10) === 7 && linkRev(15) === 9 && linkRev(34) === 7 && linkRev(101) === 8, 'curated L9: new links say 8 (R14), L10 (R13 mini boss) 7, L15 9 (R21), L16+ 7 (schedule 3, 9 on the R21 levels), L101 8 (R14)');
+  ok(linkRev(9) === 8 && linkRev(10) === 10 && linkRev(15) === 10 && linkRev(34) === 7 && linkRev(101) === 8, 'links use the oldest revision that plays the current board');
   const b11 = CURATED[11]();
   ok(winsWith(b11, 4) && !winsWith(b11, 3), 'curated L11: four seats win, three do not');
   // R11 fix round 1: L7 is a short consolidation board (three seats are enough, a chain of 5 is there), and only a
   // rev-4 link plays it: a rev-3 link made before it was curated keeps the generated L7
   const b7 = CURATED[7]();
   ok(winsWith(b7, 3) && maxChain(new Sim(compile(b7), 5), 400000).best >= 4, 'curated L7: three seats win and a chain of 4+ is there');
-  ok(JSON.stringify(boardOf(7, 3)) === JSON.stringify(generate(7, 1)) && linkRev(7) === 7 && linkRev(6) === 7 && linkRev(13) === 3, 'curated L7: rev 3 keeps the generated board, new L6 / L7 links say 7 (R13)');
+  ok(JSON.stringify(boardOf(7, 3)) === JSON.stringify(generate(7, 1)) && linkRev(7) === 7 && linkRev(6) === 7 && linkRev(13) === 10, 'curated L7: rev 3 keeps the generated board, new L6 / L7 links say 7 (R13)');
 }
 // R13 opening (rev 7): the hand-made L1-3, L5-7 and L10 are valid, their line wins with a seat to spare, the solver wins
 // on its own, random play wins 25%+ on L1-L8, each board keeps its moment, and a rev 6 link still opens the old board
@@ -919,7 +919,7 @@ DRANGES.forEach(([lo, hi], i) => {
     const rp = replay(b, b.meta.order);
     ok(rp.won && rp.peak <= b.meta.benchSize - 1, `R13 L${n} line does not win with a spare seat`);
     ok(searchWin(new Sim(compile(b), b.meta.benchSize), 200000, false) === 1, `R13 L${n}: the solver finds no win`);
-    ok(JSON.stringify(boardOf(n)) === JSON.stringify(b) && JSON.stringify(boardOf(n, 6)) === JSON.stringify(old[n]) && linkRev(n) === 7, `R13 L${n}: rev 7 plays it, rev 6 keeps the old board`);
+    ok(JSON.stringify(boardOf(n, 7)) === JSON.stringify(b) && JSON.stringify(boardOf(n, 6)) === JSON.stringify(old[n]) && linkRev(n) === (n === 10 ? 10 : 7), `R13 L${n}: rev 7 plays it, rev 6 keeps the old board`);
     const w = randomWin(b);
     odds.push(`L${n} ${(w * 100).toFixed(0)}%`);
     if (n <= 8) ok(w >= 0.25, `R13 L${n}: random play wins ${(w * 100).toFixed(1)}% < 25%`);
@@ -1043,7 +1043,7 @@ DRANGES.forEach(([lo, hi], i) => {
   ok(shaped >= 100 && folded >= 40, `shaped ${shaped}, folded ${folded} of 600`);
   console.log(`shape lane: ${shaped} shaped boards (${[...names].join(', ')}), ${folded} folded (${twoFolds} with two flaps)`);
 }
-// R21 difficulty gate (board rev 9 only; the sim is seeded per board, so it reads the same every run): every level solvable
+// R21 difficulty gate (board rev 9 onward; the sim is seeded per board, so it reads the same every run): every level solvable
 // with its real bench, teach levels gentle (safe >= 45 over 30 novice-proxy playouts, <= 3 seats), no two adjacent normal levels
 // from L21 at safe <= 15 (a low pair is re-read with 300 runs), the retuned bosses need 2+ seats. About 5 s at low priority (probe-difficulty.mjs, qa/r21-difficulty.md)
 if (BOARD_REV >= 9) {
@@ -1068,4 +1068,5 @@ if (failures) {
   console.error(`\n${failures} check(s) failed`);
   process.exit(1);
 }
+await import('./check-campaign.mjs');
 console.log('all checks passed');

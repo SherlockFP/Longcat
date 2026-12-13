@@ -7,6 +7,7 @@
 // State, created lazily here: d.boss = { last, q: [{ t: 'wood'|'boss', n, i }], beat, open } (an old save's flame streak
 // `fl` and its queued 'streak' chests are dropped)
 import { isBossLevel, BOSS_EVERY } from '../core/generate.js';
+import { COLORS } from '../core/board.js';
 import { COSMETICS } from '../../data/shop.js';
 import { owns, ensure as shopEnsure } from './shop.js';
 import { drop as accDrop, grant as accGrant } from './acc.js';
@@ -48,6 +49,9 @@ export const hurtLine = (k) => HURT[Math.max(0, Math.min(HURT.length - 1, k))];
 // R23: what a board really holds -> { kind: count } over the rule kinds of data/boss.js RULES (pure; presentational only)
 export function factsOf(board) {
   const f = { court: board.meta.benchSize >= 5 ? 1 : 0, deck: board.meta.benchSize < 5 ? board.meta.benchSize : 0 };
+  // Only the new Muffin board has a pink carrier followed by the three blues.
+  const [first, next] = board.carriers || [];
+  if (board.meta.n === MINI && COLORS[first?.color] === 'pink' && COLORS[next?.color] === 'blue' && next.cap === 3) f.trio = 1;
   const add = (k) => { f[k] = (f[k] || 0) + 1; };
   for (const o of board.objs || []) if (o.kind === 'dog' || o.kind === 'yarn' || o.kind === 'gate') add(o.kind);
   for (const c of board.cats) {

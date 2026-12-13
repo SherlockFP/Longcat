@@ -12,7 +12,7 @@ const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce
 export function landBuzz() {
   try {
     if (typeof navigator === 'undefined' || !navigator.vibrate) return false;
-    if (save.data.settings.haptics && !reduced()) navigator.vibrate(22);
+    if (save.data.settings.haptics && !reduced() && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate(22);
     return true;
   } catch { return false; }
 }

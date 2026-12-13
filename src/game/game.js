@@ -135,6 +135,10 @@ export class Game {
     if (!this.board) return;
     const { w, h } = this.board;
     const { W, H } = this;
+    if (this.demo && this.board.meta.showcase) {
+      this.top = this.safeT + clamp(H * 0.21, 112, 190);
+      this.bottom = this.safeB + clamp(H * 0.285, 172, 232);
+    }
     const k = clamp(H / 812, 0.8, 1.1);
     let top = this.top;
     let bottom = this.bottom;
@@ -148,7 +152,7 @@ export class Game {
       { // the home demo gets a compact belt + bench under the logo so it shows the real move (cat -> carrier)
         if (this.demo) f = 0.74;
         let hdr = this.demo ? this.top : this.safeT + (r7 ? 54 : 62) * k;
-        const cf = this.demo ? f : Math.max(0.94, f); // carrier art: fixed in play (a hair smaller on the tallest boards)
+        const cf = this.demo ? f : Math.max(h >= 11 && H < 700 ? 0.80 : 0.94, f);
         this.cs = Math.min(92, (W - 24) / 3.25) * Math.min(1, k + 0.08) * 0.9 * cf; // carrier art size
         if (r7 && !this.demo) hdr = Math.max(hdr, this.safeT + PLAQUE_B + 5 + this.cs * 0.093); // R11 pres: the front carrier's n/3 tag (its top sits 0.093 cs above hdr) stays 5px clear of the LEVEL plaque
         this.sw = Math.min((this.cs / cf) * 1.05, (W - 16) / 3); // slots keep their spacing when the art shrinks
@@ -348,6 +352,7 @@ export class Game {
 
   // front carrier on the left, two previews to its right (never more than three on screen)
   slotX(i) {
+    if (this.demo && this.board.meta.showcase) return this.W / 2;
     const k = clamp(i, 0, 4);
     return this.W / 2 + (k - 1) * this.sw + (k > 0 ? this.cs * 0.16 : 0);
   }
@@ -451,7 +456,7 @@ export class Game {
     const r = this.canvas.getBoundingClientRect();
     const px = e.clientX - r.left, py = e.clientY - r.top;
     if (shp.flapPointer(this, px, py)) return; // a closed flap: it wiggles, its cats are not on the board yet
-    const id = this.hitCat(px, py);
+    const id = this.inputCat(px, py);
     if (id < 0) {
       const gx = Math.floor((px - this.ox) / this.cell), gy = Math.floor((py - this.oy) / this.cell);
       const { w, h } = this.state;
@@ -464,7 +469,7 @@ export class Game {
       if (this.scoopMode) this.scoopCat(id);
       else if (this.over || !canExit(this.state, id)) this.tapCat(id);
       else {
-        this.press = { id, pid: e.pointerId, t: this.clock, dest: this.destOf(id) };
+        this.press = { id, pid: e.pointerId, t: this.clock, dest: this.destOf(id), waiting: this.busy() };
         try { this.canvas.setPointerCapture(e.pointerId); } catch { /* synthetic event */ }
       }
     }
@@ -476,14 +481,21 @@ export class Game {
     this.press = null;
     if (cancel || !this.state || this.over) return;
     const r = this.canvas.getBoundingClientRect();
-    if (this.hitCat(e.clientX - r.left, e.clientY - r.top) === p.id) this.tapCat(p.id);
+    if (this.inputCat(e.clientX - r.left, e.clientY - r.top) === p.id) this.tapCat(p.id);
   }
 
   onMove(e) {
     const p = this.press;
     if (!p || e.pointerId !== p.pid) return;
     const r = this.canvas.getBoundingClientRect();
-    if (this.hitCat(e.clientX - r.left, e.clientY - r.top) !== p.id) this.press = null; // dragged off: cancelled
+    if (this.inputCat(e.clientX - r.left, e.clientY - r.top) !== p.id) this.press = null; // dragged off: cancelled
+  }
+
+  // The heart-linked family travels as one. A finger on either sprite
+  // selects the mother. Scoop still targets the exact cat under the finger.
+  inputCat(x, y) {
+    const id = this.hitCat(x, y);
+    return this.scoopMode ? id : (this.board.cats[id]?.kittenOf ?? id);
   }
 
   // where a tap on a free cat would send each leaving cat (a dry run on the rules state, undone at once):
@@ -680,7 +692,12 @@ export class Game {
       ctx.ellipse(x, y, rr - 4, (rr - 4) * (d.kind === 'carrier' ? 0.9 : 0.8), 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
-      if (p.dest.length > 1 || bad) drawBadge(ctx, x + rr * 0.72, y - rr * 0.62, Math.max(9, rr * 0.3), bad ? '!' : d.k, bad ? '#e53935' : NAVY);
+      if (d.kind === 'seat') drawPatBadge(ctx, COLOR_PAL[d.color], x, y, rr * .45);
+      // Two cats may board the same carrier. Keep both numbers visible.
+      if (p.dest.length > 1 || bad) {
+        const side = d.kind === 'carrier' && d.k === 1 ? -1 : 1;
+        drawBadge(ctx, x + side * rr * 0.72, y - rr * 0.62, Math.max(9, rr * 0.3), bad ? '!' : d.k, bad ? '#e53935' : NAVY);
+      }
     }
   }
 
@@ -689,7 +706,7 @@ export class Game {
     const p = this.press;
     if (!p || !p.dest.length || this.demo || !this.state.alive[p.id]) return;
     const u = this.calm ? 1 : 0.5 + 0.5 * Math.sin((this.clock - p.t) * 10);
-    this.drawLane(ctx, p.id, u);
+    this.drawLane(ctx, this.board.cats[p.id].kittenOf ?? p.id, u);
     this.drawPressBubble(ctx, p);
   }
 
@@ -1128,6 +1145,12 @@ export class Game {
   // ---- update ----
   update(dt) {
     const now = this.clock;
+    // Holding the next cat while a chain lands used to leave its preview
+    // blank forever. Re-evaluate once the visible seats have caught up.
+    if (this.press?.waiting && !this.busy() && !this.over) {
+      this.press.waiting = false;
+      this.press.dest = this.destOf(this.press.id);
+    }
     this.anims = this.anims.filter((a) => {
       if (a.type === 'run') return now < a.end; // + the body folding in and the tail flick
       if (a.type === 'hop' || a.type === 'roll' || a.type === 'trot') return now - a.t0 < a.dur;
@@ -1211,7 +1234,7 @@ export class Game {
   }
 
   updateDemo() {
-    if (!this.state) return;
+    if (!this.state || this.calm) return;
     if (this.state.failed || this.state.aliveCount === 0) {
       if (this.anims.length === 0 && !this.pending.length && !this.vis.leaving.length && this.clock > this.demoAt + 1.6 && this.on.demoReset) this.on.demoReset();
       return;
@@ -2345,7 +2368,9 @@ export class Game {
       ctx.translate(-cx, -cy);
     }
     const hinted = this.hintId === id || (this.cueOn('cat') && this.cue.cat === id); // R11: after Take back, a cat that boards now
-    const glow = hinted ? (this.idleHeld ? 0.75 : 0.5 + 0.5 * Math.sin(this.clock * 6)) : 0; // R14: a held board bakes the glow still
+    const selected = this.press && (this.board.cats[this.press.id].kittenOf ?? this.press.id);
+    const linked = selected != null && ((cat.kittenOf ?? id) === selected || cat.twin === selected);
+    const glow = linked ? 1 : hinted ? (this.idleHeld ? 0.75 : 0.5 + 0.5 * Math.sin(this.clock * 6)) : 0;
     const frozen = !!this.mv.frozen[id];
     const hb = path.marks[cat.cells.length - 1];
     const breath = this.calm || frozen || this.idleHeld ? 1 : 1 + 0.035 * Math.sin(this.clock * 2.4 + id * 1.3); // idle breathing

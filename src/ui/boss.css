@@ -22,15 +22,19 @@ body.bosslv #hud .lvl-pill { visibility: hidden; }
 #bossbar .bshp em { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; font: 700 10px/1 var(--font); font-style: normal; color: #fff; text-shadow: 0 1px 1px #000; }
 #bossbar.low .bsfill { animation: bsLow .6s ease-in-out 6 alternate; }
 #bossbar.down .bsface img { filter: grayscale(.4) drop-shadow(-2px 3px 2px rgba(60, 20, 5, .45)); }
-#bossbar .bsrule { position: absolute; right: 4px; top: calc(100% + 3px); max-width: 60%; padding: 1px 6px; border-radius: 6px; background: var(--bx-cream); border: 1.5px solid var(--bx-red-d); font: 700 9px/1.3 var(--font); font-style: normal; color: var(--bx-red-d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#bossbar .bsname span { overflow: hidden; text-overflow: ellipsis; }
+#bossbar.tight .bsname { font-size: 11px; }
+#bossbar.tight .bsname i { display: none; }
+#bossbar .bsnote { position: absolute; left: var(--note-left); width: var(--note-width); top: calc(100% + 3px); display: flex; justify-content: center; }
+#bossbar .bsnote i { padding: 1px 6px; border-radius: 7px; background: var(--bx-cream); border: 1.5px solid var(--bx-red-d); font: 700 10px/1.25 var(--font); color: var(--bx-red-d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#bossbar .bsnote:has(.bsquip:not([hidden])) .bsrule { display: none; }
+#bossbar .bsnote .bsquip { background: var(--bx-gold); }
 #bossbar .bsface.ouch { animation: bsOuch .32s ease-out; }
 #bossbar .bsface.ouch img { animation: bsFlash .32s ease-out; }
 #bossbar.gloat .bsface { animation: bsGloat .4s ease-in-out 3; }
 .bsminus { position: absolute; left: 40px; top: -4px; z-index: 3; font: 700 15px/1 var(--font); font-style: normal; color: #ffd8cf; text-shadow: 0 1px 0 #6e1a14, 0 0 3px #6e1a14; animation: bsMinus .8s ease-out both; }
-.bsquip { position: absolute; left: 30px; top: calc(100% + 6px); z-index: 3; max-width: 220px; padding: 4px 9px; border-radius: 10px; background: var(--bx-cream); border: 2px solid var(--bx-red-d); font: 700 12px/1.15 var(--font); font-style: normal; color: var(--bx-red-d); white-space: nowrap; box-shadow: 0 2px 0 rgba(60, 15, 5, .35); }
-.bsquip::before { content: ""; position: absolute; left: 14px; top: -7px; border: 6px solid transparent; border-top: 0; border-bottom-color: var(--bx-red-d); }
 .bsquip[hidden] { display: none; }
-.bsquip.pop { animation: bsQuip .35s cubic-bezier(.2, 1.6, .4, 1) both; }
+.bsquip.pop { animation: bsQuip .2s ease-out both; }
 @keyframes bsOuch { 0% { transform: translateX(0) rotate(0); } 25% { transform: translateX(-4px) rotate(-8deg); } 60% { transform: translateX(3px) rotate(5deg); } 100% { transform: none; } }
 @keyframes bsFlash { 0% { filter: brightness(2) sepia(1) hue-rotate(-40deg) saturate(4); } 100% { filter: drop-shadow(-2px 3px 2px rgba(60, 20, 5, .45)); } }
 @keyframes bsGloat { 50% { transform: translateY(-5px) scale(1.08); } }
@@ -45,12 +49,13 @@ body.bosslv #hud .lvl-pill { visibility: hidden; }
 #bossframe::after { left: auto; right: -12px; }
 @keyframes bfGlow { to { box-shadow: 0 0 0 3px var(--bx-red), 0 0 0 5px rgba(110, 26, 20, .55), 0 0 30px 8px rgba(255, 120, 60, .55), inset 0 0 18px rgba(255, 190, 80, .45); } }
 
-/* ---- intro card: dramatic, never blocks a tap ---- */
-#bossintro { position: fixed; left: 50%; top: 50%; z-index: 40; width: min(300px, calc(100% - 32px)); transform: translate(-50%, -52%); pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 30px 16px 14px; border-radius: 24px; background: radial-gradient(circle at 50% 30%, #8f241b, #4a0f0b 75%); border: 4px solid var(--bx-gold); box-shadow: 0 0 0 4px var(--bx-red-d), 0 14px 40px rgba(0, 0, 0, .55); text-align: center; color: var(--bx-cream); animation: biIn .5s cubic-bezier(.2, 1.5, .4, 1) both; }
+/* ---- intro card: tap to dismiss ---- */
+#bossintro { position: fixed; left: 50%; top: 50%; z-index: 40; width: min(300px, calc(100% - 32px)); transform: translate(-50%, -52%); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 30px 16px 14px; border-radius: 24px; background: radial-gradient(circle at 50% 30%, #8f241b, #4a0f0b 75%); border: 4px solid var(--bx-gold); box-shadow: 0 0 0 4px var(--bx-red-d), 0 14px 40px rgba(0, 0, 0, .55); text-align: center; color: var(--bx-cream); animation: biIn .5s cubic-bezier(.2, 1.5, .4, 1) both; }
 #bossintro.out { animation: biOut .3s ease-in both; }
 #bossintro .biglow { position: absolute; inset: 0; border-radius: 20px; background: repeating-conic-gradient(from 0deg at 50% 34%, rgba(255, 200, 90, .16) 0 10deg, transparent 10deg 24deg); animation: cxSpin 9s linear infinite; pointer-events: none; }
 #bossintro .bitag { position: absolute; top: -18px; left: 50%; transform: translateX(-50%) rotate(-4deg); padding: 3px 22px; border-radius: 6px; background: linear-gradient(#ff5b4a, var(--bx-red)); border: 3px solid var(--bx-gold); font: 700 24px/1.1 var(--font); font-style: normal; letter-spacing: 3px; color: #fff; text-shadow: 0 2px 0 var(--bx-red-d); box-shadow: 0 4px 0 rgba(60, 15, 5, .5); animation: biStamp .45s .25s cubic-bezier(.2, 1.8, .4, 1) both; }
 #bossintro .biface { width: 150px; height: 150px; animation: biShake .5s .55s ease-in-out 2; }
+@media (max-height: 610px) { #bossintro .biface { width: 110px; height: 110px; } }
 #bossintro .biname { position: relative; font: 700 24px/1.05 var(--font); color: var(--bx-gold); text-shadow: 0 2px 0 var(--bx-red-d), 0 0 8px rgba(0, 0, 0, .4); }
 #bossintro .biwant { position: relative; font: 700 16px/1.2 var(--font); }
 #bossintro .bitaunt { position: relative; margin-top: 4px; padding: 5px 12px; border-radius: 12px; background: var(--bx-cream); color: var(--bx-red-d); font: 700 13px/1.2 var(--font); font-style: italic; }
@@ -58,7 +63,7 @@ body.bosslv #hud .lvl-pill { visibility: hidden; }
 #bossintro .birule b { display: block; color: var(--bx-gold); font-size: 13px; }
 #bossintro .bivip { position: relative; display: flex; align-items: center; gap: 5px; margin-top: 4px; font: 700 12px/1 var(--font); font-style: normal; color: var(--bx-gold); }
 #bossintro .bivip img { width: 20px; height: 20px; }
-#bossintro .bigo { position: relative; margin-top: 4px; font: 700 12px/1 var(--font); opacity: .8; animation: biPulse 1s ease-in-out infinite alternate; }
+#bossintro .bigo { position: relative; margin-top: 4px; padding: 6px 20px; border-radius: 20px; background: var(--bx-gold); box-shadow: 0 3px 0 var(--bx-gold-d); color: var(--bx-red-d); font: 700 14px/1 var(--font); }
 @keyframes biIn { 0% { opacity: 0; transform: translate(-50%, -52%) scale(.4) rotate(-6deg); } 100% { opacity: 1; transform: translate(-50%, -52%); } }
 @keyframes biOut { to { opacity: 0; transform: translate(-50%, -80%) scale(.6); } }
 @keyframes biStamp { 0% { opacity: 0; transform: translateX(-50%) scale(2.4) rotate(-14deg); } 100% { opacity: 1; transform: translateX(-50%) rotate(-4deg); } }

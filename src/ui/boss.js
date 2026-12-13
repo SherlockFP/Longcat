@@ -1,5 +1,5 @@
 // Boss lane UI (rules: src/game/boss.js, data: data/boss.js, strings: src/i18n-boss.js).
-//  - a boss level (every 20th): a dramatic intro card (never blocks a tap; the first cat out or 3.4 s sends it away),
+//  - a boss level (L10 and every 20th): intro card dismissed by a card tap, the first cat out or 3.4 s,
 //    the boss nameplate with an HP bar over the LEVEL plaque (HP = cats still to deliver, it drops as each cat lands in
 //    a carrier, with hurt reactions at 75 / 50 / 25%), a red-and-gold frame round the board and a synth sting;
 //  - the board cleared: the defeat ceremony (the boss gives up, confetti, the gold chest drops), then the win card;
@@ -140,7 +140,7 @@ export function levelStart(n, special, board) {
   cur = { n, b, board, total, shown: 0, hurt: 0, bonks: 0, reactAt: 0, gloated: false, rule: B.ruleOf(b, board) };
   frame.style.setProperty('--bh', b.hue);
   bar.style.setProperty('--bh', b.hue);
-  bar.innerHTML = `${portrait(b, 'bsface')}<div class="bsinfo"><b class="bsname"><i>${t('bossTag')}</i>${esc(bossName(b))}</b><div class="bshp"><i class="bsfill"></i><i class="bsghost"></i><em></em></div></div><i class="bsrule">${esc(loc(cur.rule.name))}</i><i class="bsquip" hidden></i>`;
+  bar.innerHTML = `${portrait(b, 'bsface')}<div class="bsinfo"><b class="bsname"><i>${t('bossTag')}</i><span>${esc(bossName(b))}</span></b><div class="bshp"><i class="bsfill"></i><i class="bsghost"></i><em></em></div></div><div class="bsnote"><i class="bsrule">${esc(loc(cur.rule.name))}</i><i class="bsquip" hidden></i></div>`;
   draw();
   place();
   if (!seen.has(n)) { seen.add(n); showIntro(); }
@@ -170,9 +170,16 @@ function place() {
     const hi = right ? right.getBoundingClientRect().left - host.left - 6 : host.width - 8;
     const w = clamp(hi - lo, 150, 250);
     const cx = clamp(p.left - host.left + p.width / 2, lo + w / 2, hi - w / 2);
-    bar.style.left = Math.round(cx - w / 2) + 'px';
+    const x = Math.round(cx - w / 2);
+    bar.style.left = x + 'px';
     bar.style.width = Math.round(w) + 'px';
     bar.style.top = Math.round(p.top - host.top + p.height / 2) + 'px';
+    bar.classList.toggle('tight', w < 205);
+    // Both messages share the strip between the bouncing fill counter and the colour queue.
+    const left = G.slotX(0) + G.cs * 0.56 + 3;
+    const rightEdge = Math.min(G.slotX(2) + G.cs * 0.42, G.W - 32);
+    bar.style.setProperty('--note-left', Math.ceil(left - x) + 'px');
+    bar.style.setProperty('--note-width', Math.floor(rightEdge - left) + 'px');
   }
   const pad = (G.rugR || 0) + 5;
   frame.style.left = Math.round(G.ox - pad) + 'px';
@@ -276,12 +283,15 @@ function gloat() {
 // ---------------- intro card ----------------
 function showIntro() {
   const b = cur.b;
-  intro = document.createElement('div');
+  // The card covers playable cells. Its tap must not send a cat the player cannot see.
+  intro = document.createElement('button');
+  intro.type = 'button';
+  intro.addEventListener('click', () => dismissIntro());
   intro.id = 'bossintro';
   intro.className = calm() ? 'calm' : '';
   intro.style.setProperty('--bh', b.hue);
   const vip = bonusOf(cur.n, 'boss');
-  intro.innerHTML = `<div class="biglow"></div><i class="bitag">${t('bossTag')}</i>${portrait(b, 'biface')}
+  intro.innerHTML = `<span class="biglow"></span><i class="bitag">${t('bossTag')}</i>${portrait(b, 'biface')}
 <b class="biname">${esc(bossName(b))}</b><span class="biwant">${esc(t('bossWants', { name: bossName(b), n: cur.total }))}</span>
 <span class="birule"><b>${esc(loc(cur.rule.name))}</b>${esc(loc(cur.rule.line))}</span>
 <span class="bitaunt">${esc(loc(b.taunt))}</span>${vip ? `<i class="bivip">${img('ord_vip')}${esc(t('bossVip', { c: vip }))}</i>` : ''}<small class="bigo">${t('bossGo')}</small>`;
@@ -310,7 +320,7 @@ function cleared(stars, go) {
   const bossNow = !!cur && G.board === cur.board && camp;
   dismissIntro(true);
   if (bossNow) { cur.shown = cur.total; draw(); }
-  const fin = () => { go(stars); afterWin(bk); };
+  const fin = () => { go(stars); if (S.show?.kind !== 'memory') afterWin(bk); };
   if (flushing || !bossNow) return fin();
   defeat(got.some((e) => e.t === 'boss'), fin);
 }
@@ -358,8 +368,9 @@ function defeatFx(el, b) {
     return;
   }
   const prop = document.createElement('i');
-  prop.className = 'bdprop' + (b.art === 'chef' ? ' chef' : '');
-  prop.innerHTML = PROP[b.art] || PROP.duke;
+  const art = b.mini ? 'chef' : b.art;
+  prop.className = 'bdprop' + (art === 'chef' ? ' chef' : '');
+  prop.innerHTML = PROP[art] || PROP.duke;
   wrap.appendChild(prop);
   prop.animate([{ transform: 'translate(0,-150px) rotate(-20deg)', opacity: 1 }, { transform: 'translate(0,0) rotate(0)', opacity: 1, offset: 0.3 },
     { transform: `translate(${dir * 20}px,-28px) rotate(${dir * 30}deg)`, opacity: 1, offset: 0.46 },

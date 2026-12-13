@@ -1,25 +1,27 @@
-// Hand-made campaign boards in the early run (sol-r11-2 fun finding): three boards in levels 5-15, each built around one
-// bench decision the generated boards only reach by luck. L6 and L11 are 6x7, so their one-line idea card never sits on
-// a row of cats on a 667px phone. generate(n) is untouched: a dare link of the older token
-// (v1, or the leading 2) still opens the generated board it was made on (boardOf(n, rev)), new links carry rev 3.
-// Measured with scripts/curate-probe.mjs (exhaustive: random-play odds, odds per first move, fewest seats, best chain).
+// Hand-built puzzles and selected generator deals. Keep each revision intact:
+// boardOf(n, rev) must reproduce the exact puzzle that a friend shared.
 import { makeCat, makeBoard, dirOfCells } from './board.js';
 import { generate, generateVariant } from './generate.js';
 
-export const BOARD_REV = 9; // the newest board revision (kit/dare.js token digit): 5 = the R11x schedule (generate.js SCHED 2:
+export const BOARD_REV = 10; // board revision in kit/dare.js. 5 = the R11x schedule (generate.js SCHED 2:
 // bosses, shaped boards, folded quilts); 2, 3 and 4 (made before it) keep the schedule-1 board; 6 = 5 + the R12 L9 / L10
 // (the teaching pair on L9, the old L9 moved to L10); 7 = 6 + both R13 lanes, whose levels do not overlap: the R13 opening
 // (R13 below: L1-3, L5-7, L10) and schedule 3 (padlocks, colour gates and twins past L100, a board that changes shape far
-// more often from L16); 8 = 7 + the R14 retunes (R14 below: L9, L101). A 2-7 link keeps its old board
+// more often from L16); 8 = 7 + the R14 retunes (L9, L101); 9 = R21 / R22; 10 = R25. Old links keep their board.
 export const SHAPE3_FROM = 16; // schedule 3 deals new boards from here on (L15 is the same board on 2 and 3)
-// R11 fix round 1: the revision each curated board arrived in. A link names the oldest revision that plays the board it
-// was made on (linkRev), so every link made before L7 was curated keeps opening the board it names. Below L15 both
-// schedules deal the same boards (scripts/check-dare.mjs), so only a link from L15 on needs the schedule-2 digit
+// A new link names the oldest revision that plays today's board.
 const SINCE = { 6: 3, 9: 6, 11: 3, 7: 4, 10: 6 };
 export const SCHED_FROM = 15;
-export const linkRev = (n) => (R21[n] ? 9 : R14[n] ? 8 : n >= SHAPE3_FROM ? 7 : n >= SCHED_FROM ? 5 : R13[n] ? 7 : Math.max(3, CURATED[n] ? SINCE[n] : 3)); // L15: schedule 2 since 5, L16+: schedule 3 since 7, R13 opening 7, R14 retunes 8
+export function linkRev(n) {
+  if (R25[n]) return 10;
+  if (R21[n]) return 9;
+  if (R14[n]) return 8;
+  if (n >= SHAPE3_FROM || R13[n]) return 7;
+  if (n >= SCHED_FROM) return 5;
+  return CURATED[n] ? SINCE[n] : 3;
+}
 
-const mk = (list) => list.map((c, i) => makeCat(i, c[1], c[0]));
+const mk = (list) => list.map(([breed, cells, mom], i) => makeCat(i, cells, breed, mom));
 const O = 'tabby', B = 'tuxedo', P = 'calico', G = 'gray';
 
 // L9 "the big pair": blue goes first and the last blue sits at the foot of a staircase (orange, orange, pink, orange,
@@ -277,8 +279,93 @@ const R22 = {25:92,67:346,75:76,80:290,82:228,89:58,98:99,100:110};
 const V21 = { 14: 88, 15: 14, 16: 666, 17: 14, 18: 5, 19: 11, 20: 3, 30: 240, 40: 46, 41: 19, 47: 55, 49: 3, 51: 88, 52: 483, 55: 7, 56: 81, 57: 2, 61: 6, 64: 4, 87: 97, 88: 9, ...R22 };
 export const R21 = Object.fromEntries(Object.entries(V21).map(([n, v]) => [n, () => generateVariant(+n, 3, v)]));
 
+// R25: hand-built set pieces, plus fixed deals selected offline using the whole decision tree.
+// No extra search during play. See qa/difficulty-r25.md and scripts/check-campaign.mjs.
+const V25 = {
+  14: 14, 15: 319, 19: 150, 21: 147, 22: 283, 29: 86, 33: 30,
+  42: 127, 46: 375, 56: 93, 61: 24, 62: 129, 66: 551, 69: 82,
+  71: 125, 73: 112, 81: 13, 92: 141, 95: 113, 96: 48, 97: 296, 99: 655,
+};
+const V = 'siamese';
+const down = (x, y, len) => up(x, y, len).reverse();
+const right = (x, y, len) => Array.from({ length: len }, (_, i) => [x + i, y]);
+const left = (x, y, len) => right(x, y, len).reverse();
+
+export const R25 = {
+  ...Object.fromEntries(Object.entries(V25).map(([n, v]) => [n, () => generateVariant(+n, 3, v)])),
+
+  // The ears and nose each hold one pink. Their three blues MUST park, then hop in together.
+  // Opening one cheek reveals an orange pair. Parking it before the blues hop in costs a needed seat.
+  10: () => {
+    const cats = mk([
+      [B, up(0, 0, 2)], [B, up(6, 0, 2)],
+      [P, up(0, 2, 4)], [P, up(6, 2, 2)],
+      [O, up(1, 3, 2)], [O, up(5, 3, 2)],
+      [O, left(1, 2, 2)], [B, up(3, 2, 2)], [O, right(4, 2, 2)],
+      [O, up(1, 5, 2), 4], [G, up(2, 3, 4)], [P, up(3, 4, 3)],
+      [G, up(4, 3, 4)], [O, up(5, 5, 2), 5], [G, down(6, 4, 2)],
+    ]);
+    const order = [0, 2, 1, 3, 7, 11, 6, 4, 10, 14, 8, 12, 5];
+    const b = makeBoard(7, 7, cats, { n: 10, kind: 'boss', benchSize: 5, colors: 4, order }, car(2, 1, 0, 3, 0));
+    b.shape = { name: 'cathead', mask: maskOf(['#.....#', '##...##', '#######', '#######', '#######', '#######', '.#####.']) };
+    return b;
+  },
+
+  // Two yarn switches. A pink pair on the right boards directly. On the left the blue pair
+  // clears the yarn just as well as green, but blue comes much sooner in the carrier queue.
+  13: () => {
+    const cats = mk([
+      [B, up(2, 0, 3)], [B, up(3, 0, 3)],
+      [O, up(1, 2, 3)], [O, up(4, 2, 3)],
+      [G, up(0, 2, 3)], [P, up(5, 2, 3)],
+      [B, up(2, 3, 3), 0], [O, up(3, 3, 3)],
+      [G, up(0, 5, 3), 4], [P, up(5, 5, 3), 5],
+      [G, left(1, 6, 4)], [P, right(1, 7, 4)],
+    ]);
+    const order = [5, 11, 3, 1, 7, 0, 2, 4, 10];
+    const b = makeBoard(6, 8, cats, { n: 13, kind: 'normal', benchSize: 5, colors: 4, order, flavour: 'yarn' }, car(2, 0, 1, 3));
+    b.objs = [{ kind: 'yarn', cells: [[1, 1]] }, { kind: 'yarn', cells: [[4, 1]] }];
+    return b;
+  },
+
+  // A quiet heart after the first hard level. The pink caps free both purple columns.
+  // Clearing each outer column then releases one long curved cat out of the heart's tip.
+  16: () => {
+    const cats = mk([
+      [P, [[2, 0], [1, 0], [1, 1], [0, 1]]], [P, [[5, 0], [6, 0], [6, 1], [7, 1]]],
+      [V, up(1, 2, 3)], [V, up(6, 2, 3)],
+      [B, up(0, 2, 4)], [G, up(7, 2, 4)],
+      [V, up(3, 1, 4)], [P, up(4, 1, 4)],
+      [B, up(2, 1, 4)], [G, up(5, 1, 4)],
+      [B, [[3, 8], [3, 7], [3, 6], [3, 5], [2, 5], [1, 5]]],
+      [G, [[4, 8], [4, 7], [4, 6], [4, 5], [5, 5], [6, 5]]],
+    ]);
+    const order = [6, 0, 2, 1, 3, 7, 4, 8, 10, 5, 9, 11];
+    const b = makeBoard(8, 9, cats, { n: 16, kind: 'normal', benchSize: 5, colors: 4, order }, car(4, 2, 1, 3));
+    b.shape = { name: 'heart', mask: maskOf(['.##..##.', '########', '########', '########', '########', '########', '.######.', '..####..', '...##...']) };
+    return b;
+  },
+
+  // Crossed rails. Purple and green pairs face out at opposite corners. The last member of
+  // each family faces the OTHER side, behind a blue / pink rail that needs a seat.
+  24: () => {
+    const cats = mk([
+      [G, up(0, 0, 3)], [G, up(0, 3, 2), 0], [V, down(6, 7, 3)], [V, down(6, 5, 2), 2],
+      [P, up(6, 0, 5)], [B, down(0, 5, 5)],
+      [O, left(1, 1, 5)], [O, right(1, 8, 4)],
+      [G, right(1, 0, 5)], [V, left(1, 9, 5)],
+      [O, [[1, 3], [2, 3], [3, 3], [3, 4], [4, 4], [5, 4]]],
+      [B, left(1, 2, 4)], [P, right(2, 7, 3)],
+      [B, up(2, 5, 2)], [P, [[3, 6], [4, 6], [4, 5]]],
+    ]);
+    const order = [2, 5, 9, 0, 11, 4, 8, 6, 10, 13, 12, 14, 7];
+    return makeBoard(7, 10, cats, { n: 24, kind: 'normal', benchSize: 5, colors: 5, order, flavour: 'chain' }, car(4, 3, 1, 2, 0));
+  },
+};
+
 // the board a level plays: a curated one from the revision it arrived in on, else the generated one on the link's schedule
 export function boardOf(n, rev = BOARD_REV) {
+  if (rev >= 10 && R25[n]) return R25[n]();
   if (rev >= 9 && R21[n]) return R21[n]();
   if (rev >= 8 && R14[n]) return R14[n]();
   if (rev >= 7 && R13[n]) return R13[n]();

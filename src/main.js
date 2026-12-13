@@ -23,6 +23,9 @@ import { pwa, initPwa } from './kit/pwa.js';
 import { playtest } from './kit/playtest.js'; // R24: opt-in local playtest log
 import * as econ from './game/econ.js';
 import * as cafe from './game/cafe.js';
+import { MEMORIES, memoryBoard, stamp, unlocked, finishMemory } from './game/memories.js';
+import { nameOf } from './ui/cafe-life.js';
+import { scoreClear, recordPaws } from './game/score.js';
 import { makeShareClip, planClip, shareFile, canRecord } from './kit/clip.js';
 import { houseCard } from './kit/card.js';
 import * as dare from './kit/dare.js';
@@ -67,7 +70,7 @@ import './i18n-r11-vir.js';
 // which UI sound a [data-act] tap makes (the action itself may add a result sound: build, claim, coin, error)
 const UI_BACK = /^(close|closesheet|cafeback|arriveclose|arrivalclose|pcclose|home|rtlater|dareskip)$/;
 const UI_TAB = /^(cafeview|cafearea|evtab|iqtab|shoptab|stab4|rpage|albpage|archpage|iqpage|lang|toggle|shopsel|reno)$/;
-const UI_OK = /^(play|next|retry|dailyplay|dareplay|rushplay|showplay|iqplay|iqrun|arriveplay|rematch)$/;
+const UI_OK = /^(play|next|retry|dailyplay|dareplay|rushplay|showplay|iqplay|iqrun|arriveplay|rematch|memplay)$/;
 const UI_SILENT = /^(ptap|build|streetbuild|treat|party|hang|rthang|rthangroom|wear|qclaim|chest|loginclaim|popclaim|catchup|jobclaim|rushclaim|jarcollect|reqclaim|buy|shoppack|shopcos|shopcat|starter|restore|liferefill|shopad|adlife|shopbundle|adcoins|adhint)$/;
 const uiKind = (el) => {
   const a = (el && el.dataset && el.dataset.act) || '';
@@ -148,7 +151,7 @@ const hintsUsed = () => (save.data.cafe.hintDay === todayKey() ? Math.max(1, sav
 const hintFree = () => cafe.perkLevel('hint') > hintsUsed();
 
 const hudInfo = () => ({
-  lives: lifeGate() ? econ.lives(save.data, now()) : null, // hearts only matter once the first resident has moved in
+  lives: !S.show && !S.daily && lifeGate() ? econ.lives(save.data, now()) : null,
   hintFree: hintFree(),
   coins: save.data.coins,
   boost: { ...save.data.boosters },
@@ -223,7 +226,7 @@ function econTick() {
 // today's resident jobs count the same moments as the resident requests (R10)
 // R20: a practice board (zero lives, an already-cleared level) pays and counts nothing
 const PRACTICE = { kind: 'practice', k: 'p' };
-const practicing = () => !!S.show && S.show.kind === 'practice';
+const practicing = () => S.mode === 'play' && ['practice', 'memory', 'replay'].includes(S.show?.kind);
 const jobEv = (ev, n = 1) => r10.jobsEvent(save.data, dayNum(), resOwned(), ev, n);
 function quest(ev, n = 1) {
   if (practicing() || (S.noQuest && S.mode === 'play')) return; // a replayed daily puzzle farms no task progress
@@ -318,7 +321,7 @@ function threadStep(step, th) {
   S.thrSeen[k] = 1;
   track('thread_' + step, { id: th.who, left: th.need - th.have, wins: th.wins, session: save.data.meta.sessions });
 }
-const resName = (id) => (cafe.RESIDENTS.find((r) => r.id === id) || {}).name || '';
+const resName = (id) => cafe.RESIDENTS.some(r => r.id === id) ? nameOf(id) : '';
 const visName = (id) => (live.VISITORS[id] || {}).name || '';
 const jarNow = () => live.jarState(save.data, now(), resOwned().length, cafe.love());
 // R10 pop-up week: the event, its stamps (board A, board B, the week's first Daily), its postcard and the one next step
@@ -532,7 +535,11 @@ function continued(kind) {
 const pracOf = () => { const m = save.data.level - 1; if (m < 1) return 0; if (!(S.pracN >= 1 && S.pracN <= m)) S.pracN = m; return S.pracN; };
 const noLivesInfo = () => ({ ms: econ.livesMs(save.data, now()), coins: save.data.coins, cost: econ.LIFE_REFILL_COST, ad: ads.available(), practice: pracOf() });
 // R24 guided recovery: L14-L19 only, the same level lost twice in a row, once per level per day
-const guidedOk = (n) => n >= 14 && n <= 19 && !!S.fails && S.fails.n === n && S.fails.k >= 2 && save.data.meta.recov[n] !== todayKey();
+function campaignLosses(n) {
+  const m = save.data.meta;
+  return m.lossLevel === n ? m.lossCount : 0;
+}
+const guidedOk = (n) => n >= 14 && n <= 19 && campaignLosses(n) >= 2 && save.data.meta.recov[n] !== todayKey();
 // start a level unless the life gate is shut
 function tryStart(n, daily = false, show = false) {
   if (show) { startLevel(n, false, show); return true; }
@@ -579,6 +586,18 @@ function renoInfo() {
   return { area: a.id, style: d.cafe.style[a.id] || '', owned: street.RENO.filter((_, i) => street.renoOwned(d, a.id, i)).map((r) => r.id), ti, set: set && { id: set.id, name: cafe.loc(set.name), cost: set.cost, ok: cafe.stars() >= set.cost, featured: set.id === featured } };
 }
 
+function loadShowcase() {
+  // Three bent tails, one carrier. Use the same movement and cues as play.
+  const paths = [
+    [[0, 0], [0, 1], [1, 1], [1, 0]],
+    [[1, 2], [2, 2], [2, 1], [3, 1], [3, 0]],
+    [[3, 2], [4, 2], [4, 1], [5, 1], [5, 0]],
+  ];
+  const board = makeBoard(6, 3, paths.map((cells, i) => makeCat(i, cells, 'tabby')),
+    { n: 1, benchSize: 3, kind: 'normal', showcase: true }, [{ color: 0, cap: 3 }]);
+  game.load(board, { demo: true });
+}
+
 function startHome() {
   hideClue();
   if (S.mode === 'play' && game) {
@@ -592,11 +611,11 @@ function startHome() {
   S.winToken = (S.winToken || 0) + 1; // a pending Next (interstitial) or clip job of the left level is dropped
   clearTimeout(S.clipTimer);
   if (clip) clip.clear();
-  if (S.mode === 'play' && game.state && !game.over && !game.demo && game.state.aliveCount > 0) track('level_quit', { n: S.n });
+  if (S.mode === 'play' && game.state && !game.over && !game.demo && game.state.aliveCount > 0) track('level_quit', { n: S.n, show: !!S.show, daily: S.daily });
   S.mode = 'home';
   hub.home(); // the hub opens on the level map
   game.autoHint = false;
-  game.load(generate(1), { demo: true, top: 146, bottom: 246 }); // the hero shows the real move: cats run into their carrier
+  loadShowcase();
   if (save.data.level >= CAFE_FROM) {
     S.mode = 'cafe';
     S.area = cafe.currentArea();
@@ -612,7 +631,8 @@ Object.assign(TUT_KEY, cui.TUT);
 
 function startLevel(n, daily = false, show = false) {
   hideClue();
-  if (!S.fails || S.fails.n !== n || daily || show) S.fails = null; // fails in a row: a different level, the daily or a Show board starts the count over
+  const losses = !daily && !show && campaignLosses(n);
+  S.fails = losses ? { n, k: losses } : null;
   S.afterClaim = null; // the "come back" note lives for one hub visit
   if (S.offerSeen) { S.offerSeen = false; save.data.shop.offerDay = dayNum(); save.commit(); }
   S.mode = 'play';
@@ -621,11 +641,13 @@ function startLevel(n, daily = false, show = false) {
   S.show = show;
   S.chainBest = 0; // the biggest bench chain of this attempt (Show board goal)
   S.rushT0 = 0; // Café Rush: the clock starts on the first cat out
+  S.lastMs = null; // stop on the last move, before the skippable celebration
   S.winToken = (S.winToken || 0) + 1; // a pending win-card job (clip preview) of an older attempt is dropped
   clearTimeout(S.clipTimer);
   game.autoHint = !daily && !show && n <= 3; // L4 is a real choice: no tap-by-tap guide, only a nudge after a costly park
   game.hintWait = game.autoHint ? 3 : 0; // R13: the L1-3 arrow shows only once the player has hesitated 3 s
-  const board = boardOf(n, show && show.kind === 'friend' ? show.rev : S.qaRev || BOARD_REV); // a curated L6 / L9 / L11 from rev 3 on, L7 from rev 4 (core/curated.js)
+  const memory = show?.kind === 'memory' && show.memory;
+  const board = memory ? memoryBoard(memory) : boardOf(n, show?.kind === 'friend' ? show.rev : S.qaRev || BOARD_REV);
   if (show && show.kind === 'friend') board.meta.benchSize = show.b; // the sender's seats: the exact board they played
   const tries = (S.tries[triesKey()] = (S.tries[triesKey()] || 0) + 1);
   S.continued = false;
@@ -682,7 +704,8 @@ function startLevel(n, daily = false, show = false) {
   // R11 fix round 2 (sol-r12-2 pres): every curated board (7 or 8 rows, L9 included) gets the card: since fix round 1 the
   // board keeps a measured slot for it, so L9's full rule reads on two lines instead of an ellipsised toast
   if (curLine && !curCard(board)) perks.push(curLine);
-  const tut = friend ? t('dareTeach') : !special && TUT_KEY[n] ? t(TUT_KEY[n]) : curCard(board) ? curLine : '';
+  const tut = memory ? t(memory.goal.kind === 'seats' ? 'memSeats' : 'memChain', memory.goal) :
+    friend ? t('dareTeach') : !special && TUT_KEY[n] ? t(TUT_KEY[n]) : curCard(board) ? curLine : '';
   S.tutDrop = !!tut; // the hint card collapses after the first tap (R13: the tutorials too, one line each)
   S.scare = !special && n === 4 ? 1 : 0; // L4: one nudge once a park has cost the win
   S.scareMoves = 0;
@@ -702,29 +725,38 @@ function startLevel(n, daily = false, show = false) {
   clip.clear();
   S.bench0 = board.meta.benchSize; // the seats this attempt started with (a friend challenge link carries them)
   ui.none();
-  ui.play({ ...hudInfo(), level: n, daily, show: show ? (show.kind === 'practice' ? t('practiceHud', { n }) : show.kind === 'friend' ? t('dareTitle') : show.kind === 'rush' ? t('rush') : t('showBoardN', { k: show.k.toUpperCase() })) : false, rush: !!show && (show.kind === 'rush' || (show.kind === 'friend' && show.m === 'time')), tut });
+  const showTitle = memory ? t('memHud', { n }) : !show ? false : show.kind === 'replay' ? t('level', { n }) : show.kind === 'practice' ? t('practiceHud', { n }) :
+    friend ? t('dareTitle') : show.kind === 'rush' ? t('rush') : t('showBoardN', { k: show.k.toUpperCase() });
+  ui.play({ ...hudInfo(), level: n, daily, show: showTitle, memory: !!memory, rush: timed(), tut });
   cui.levelStart(n, !!special, board); // pack room + chip, pack / new-piece cards
   const shapeCard = sui.levelStart(n, !!special, board); // shape lane: one-time card for the first shaped / folded board
   ordUi.startOrder(n, board, special, S.teach || shapeCard); // adoption order: intro card + the keeper strip (normal levels only); R16: a lesson board keeps to its one message
   bossUi.levelStart(n, !!special, board); // boss lane: intro card, HP nameplate, board frame (boss levels)
-  track('level_start', { n, daily });
-  if (!special && S.fails && S.fails.k >= 2) setTimeout(() => giveClue(n, game.state), 700); // R21: a free clue once per attempt, after the intro cards settle
+  track('level_start', { n, daily, show: !!show });
+  const attempt = game.state;
+  if (losses >= 2) setTimeout(() => giveClue(n, attempt), 700);
   if (!special && n === 4) funnel('l4_start');
   if (!special && n === 10) funnel('l10_reach');
-  if (perks.length) setTimeout(() => { if (S.mode === 'play' && S.n === n) perks.forEach((p, i) => setTimeout(() => ui.toast(p, '', p === curLine ? notice.PRI.crit : notice.PRI.flav), i * 1500)); }, 500); // the curated lesson line is a rule cue (critical); perks and the board's flavour wait their turn
+  perks.forEach((p, i) => setTimeout(() => {
+    if (game.state === attempt && !game.over && attempt.aliveCount > 0) ui.toast(p, '', p === curLine ? notice.PRI.crit : notice.PRI.flav);
+  }, 500 + i * 1500));
 }
 
 // Café Rush: the run clock under the board (starts on the first cat out, freezes on the win card)
 setInterval(() => {
   const el = S.mode === 'play' && timed() && ui.screen === 'play' ? document.getElementById('rushclock') : null;
-  if (el) el.textContent = ((S.rushT0 ? performance.now() - S.rushT0 : 0) / 1000).toFixed(1) + 's';
+  if (el) el.textContent = ((S.lastMs ?? (S.rushT0 ? performance.now() - S.rushT0 : 0)) / 1000).toFixed(1) + 's';
 }, 100);
 
 function onFree({ ids, step, purrfect }) {
   if (game.demo) return;
   if (!S.undid) quest('cat', ids.length); // replays after a paid undo do not count twice
   if (!S.undid && !practicing() && !(S.noQuest && S.mode === 'play')) { for (const id of ids) live.reqEvent(save.data, 'cat', 1, game.board.cats[id].color); jobEv('cat', ids.length); }
-  if (timed() && !S.rushT0) S.rushT0 = performance.now();
+  if (timed()) {
+    const time = performance.now();
+    if (!S.rushT0) S.rushT0 = time;
+    if (!game.state.aliveCount && !game.state.failed) S.lastMs = time - S.rushT0;
+  }
   if (S.show && S.show.kind === 'friend' && !S.dareMoved) { S.dareMoved = true; track('dare_first_move', { i: S.show.i || '', m: S.show.m }); }
   audio.mrrp(step);
   if (purrfect) audio.pop();
@@ -732,7 +764,7 @@ function onFree({ ids, step, purrfect }) {
 
 function onBonk(r) {
   if (game.demo) return;
-  audio.mew();
+  audio.mew(r);
   haptics.heavy();
   ui.setHud(hudInfo());
   track('bonk', { n: S.n });
@@ -745,9 +777,9 @@ function onShowWin() {
   const d = save.data;
   const sh = S.show;
   const peek = peekColor();
+  if (sh.kind === 'friend') return onFriendWin();
   audio.clear();
   haptics.success();
-  if (sh.kind === 'friend') return onFriendWin();
   if (sh.kind === 'rush') {
     const ms = S.lastMs || 0;
     econTick(); // a week that turned over mid-run pays last week's prize first
@@ -781,7 +813,25 @@ function onShowWin() {
 function onWin(stars) {
   ui.setTut('');
   S.dailyFirst = false;
-  if (timed()) S.lastMs = S.rushT0 ? performance.now() - S.rushT0 : 0; // before the clip: its burned-in dare carries the time
+  if (S.show?.kind === 'memory') {
+    const m = S.show.memory;
+    const chain = game.log.reduce((best, event) => Math.max(best, event.b || 0), 0);
+    const result = finishMemory(save.data, m, game.state.benchPeak, chain);
+    save.commit();
+    audio.clear();
+    haptics.success();
+    track('memory_clear', { id: m.id, ...result });
+    S.mode = 'cafe';
+    return ui.memories({ m, result });
+  }
+  const score = scoreClear(game.state, S.continued);
+  if (S.show?.kind === 'replay') {
+    recordPaws(save.data, S.n, score);
+    save.commit();
+    audio.clear();
+    haptics.success();
+    return ui.practiceWin({ peek: peekColor(), score });
+  }
   if (practicing()) { audio.clear(); haptics.success(); return ui.practiceWin({ peek: peekColor() }); }
   prepClip();
   if (S.show) return onShowWin();
@@ -814,10 +864,11 @@ function onWin(stars) {
   let cafeStars = 0;
   if (first) {
     d.level++;
+    d.meta.lossLevel = d.meta.lossCount = 0;
     cafeStars = stars; // a first clear pays its star count into the café (normal 1, hard 2, super hard 3)
     cafe.addStars(cafeStars);
   }
-  if (!S.daily) d.bestStars[S.n] = Math.max(d.bestStars[S.n] || 0, stars);
+  if (!S.daily) recordPaws(d, S.n, score);
   let chest = null;
   let drecNew = null;
   if (S.daily && d.daily.doneDay !== dayKey) {
@@ -845,7 +896,7 @@ function onWin(stars) {
   if (full && !dailyRepeat && game.state && game.state.benchPeak <= 2) live.reqEvent(d, 'tidy');
   const purr = S.daily ? '' : d.purr.pend ? t('purrReady') : d.purr.n > 0 ? t('purrProg', { n: d.purr.n, g: econ.purrGoal(d) }) : '';
   save.commit();
-  track('level_win', { n: S.n, stars, firstTry });
+  track('level_win', { n: S.n, stars, paws: score.paws, firstTry, daily: S.daily, show: !!S.show });
   S.fails = null;
   if (cur() && first) track('cur_win', { n: S.n, cur: cur(), tries: S.tries[triesKey()] || 1, undid: !!S.undid, peak: peakUsed });
   if (first) for (const [lv, k] of [[1, 'l1'], [3, 'l3'], [10, 'l10']]) if (S.n === lv) funnel(k);
@@ -863,7 +914,7 @@ function onWin(stars) {
   if (buildMain) d.meta.buildNudge = 1;
   // the title follows how cleanly it went, not the star payout
   const peak = game.state ? game.state.benchPeak : 0;
-  const title = !S.undid && !S.continued && peak <= 1 ? 'winTitle' : !S.continued && peak <= 2 ? 'winTitle2' : 'winTitle1';
+  const title = score.paws === 3 ? 'winTitle' : score.paws === 2 ? 'winTitle2' : 'winTitle1';
   const res = cafe.RESIDENTS.filter((r) => cafe.isBuilt(r.task.id)).at(-1); // the newest resident peeks over the card
   const nr = nextTask && cafe.nextResident();
   const cafeNext = nextTask && { buildId: bTask.id, buildSprite: bTask.sprite, buildName: cafe.loc(bTask.name), buildCost: bTask.cost || 1, sprite: nextTask.sprite, cost: nextTask.cost || 1, name: cafe.loc(nextTask.name), stars: cafe.stars(), res: nr && { id: nr.id, name: nr.name, left: Math.max(0, cafe.starsToResident(nr) - cafe.stars()) }, thread: th };
@@ -876,10 +927,13 @@ function onWin(stars) {
   const pay = parts.length > 1 || (parts[0] && parts[0].k === 'payReplay') ? parts.map((p) => `${t(p.k, { n: p.v })} +${p.n}`).join(' · ') : '';
   // R11 fix 2: the replay card keeps only the order bonus in words (the rest of the breakdown is the coin chip's title)
   const payHi = parts.filter((p) => p.k === 'payUrgent' || p.k === 'payVip').map((p) => `${t(p.k, { n: p.v })} +${p.n}`).join(' · ');
-  ui.win({ stars, title, cheer: { winTitle: 'cheer3', winTitle2: 'cheer2', winTitle1: 'cheer1' }[title], res: res && res.id, coins: reward, coinsBefore: d.coins - reward, pay, payHi, peek: peekColor(), cafeStars, canBuild, buildMain, cafeNext, purr: early ? '' : chest ? [t('streakChest', { n: d.daily.streak }), purr].filter(Boolean).join(' · ') : purr, drec: drecNew ? drecInfo(drecNew) : null, ach, adopt: S.quickAdopt || '', ...shareOn() });
+  ui.win({ stars, score, title, cheer: { winTitle: 'cheer3', winTitle2: 'cheer2', winTitle1: 'cheer1' }[title], res: res && res.id, coins: reward, coinsBefore: d.coins - reward, pay, payHi, peek: peekColor(), cafeStars, canBuild, buildMain, cafeNext, purr: early ? '' : chest ? [t('streakChest', { n: d.daily.streak }), purr].filter(Boolean).join(' · ') : purr, drec: drecNew ? drecInfo(drecNew) : null, ach, adopt: S.quickAdopt || '', ...shareOn() });
   rret.winCard(rtg.winDay(d, dayNum()), rtg.tomorrow(d, { day: dayNum(), res: resOwned(), dailyDone: d.daily.doneDay === todayKey(), streak: streak() })); // R11 ret; R17: from day 1 (one line early)
   save.commit();
-  for (let i = 0; i < stars; i++) setTimeout(() => audio.star(i), 300 + i * 300);
+  const wonAttempt = game.state;
+  for (let i = 0; i < score.paws; i++) setTimeout(() => {
+    if (game.state === wonAttempt && ui.screen === 'win') audio.star(i);
+  }, 300 + i * 300);
   cui.onWin(S.n, first); // a pack's last level: its reward and host
   // R17: a first clear's base coins can be doubled once with a rewarded ad (a small button under Next), capped per day
   S.dcBase = first && reward > 0 && ads.available() && econ.dcLeft(d, dayNum()) > 0 ? reward : 0;
@@ -1219,10 +1273,16 @@ function failInfo() {
 function onFail(silent = false) {
   ui.setTut('');
   hideClue();
-  if (!S.show && !S.daily) S.fails = { n: S.n, k: S.fails && S.fails.n === S.n ? S.fails.k + 1 : 1 };
-  track('level_fail', { n: S.n, show: !!S.show });
+  if (!S.show && !S.daily) {
+    S.fails = { n: S.n, k: campaignLosses(S.n) + 1 };
+    if (S.n === save.data.level) {
+      save.data.meta.lossLevel = S.n;
+      save.data.meta.lossCount = S.fails.k;
+    }
+  }
+  track('level_fail', { n: S.n, show: !!S.show, daily: S.daily });
   if (cur()) track('cur_fail', { n: S.n, cur: cur(), tries: S.tries[triesKey()] || 1, moves: game.state ? game.state.moves : 0 }); // R11: did the curated board's idea land?
-  track('bench_full', { n: S.n });
+  track('bench_full', { n: S.n, show: !!S.show, daily: S.daily });
   if (!S.show && !S.daily) { // Cat Show practice and the daily puzzle are free to retry: no life, no streak
     econ.purrLoss(save.data);
     save.data.purr.lost = S.n;
@@ -1236,7 +1296,7 @@ function onFail(silent = false) {
     document.getElementById('hud-lives')?.classList.add('lost');
   }
   if (silent) return;
-  audio.mew();
+  audio.mew({ failed: true });
   const info = failInfo();
   // R11: the board shows the lesson too: the carrier the stuck cat needs glows with the departures still before it
   const st = game.state;
@@ -1290,6 +1350,28 @@ const actions = {
   starter() { if (!starterOpen()) return; ui.starter(); track('starter_open', { from: S.mode }); },
   cafeback() { ui.cafe(cafeInfo()); },
   residents: () => ui.residents(),
+  replay({ lv }) {
+    const n = Number(lv);
+    if (Number.isInteger(n) && n > 0 && n < save.data.level) tryStart(n, false, { kind: 'replay', k: 'map' });
+  },
+  memories({ id, cat } = {}) {
+    const owned = resOwned();
+    const ready = m => (!cat || m.cast.includes(cat)) && unlocked(m, owned);
+    const m = MEMORIES.find(a => a.id === id) || MEMORIES.find(a => ready(a) && !stamp(save.data, a))
+      || MEMORIES.find(ready) || MEMORIES[0];
+    ui.memories({ m });
+  },
+  memplay({ id }) {
+    const memory = MEMORIES.find(m => m.id === id);
+    if (!memory || !unlocked(memory, resOwned())) return;
+    tryStart(MEMORIES.indexOf(memory) + 1, false, { kind: 'memory', k: id, goal: memory.goal, memory });
+  },
+  memcafe({ id }) {
+    const task = cafe.ALL_TASKS.find(t => t.id === id);
+    hub.roomMode();
+    S.area = Math.min(task?.area ?? 0, cafe.currentArea());
+    ui.cafe(cafeInfo());
+  },
   pet({ id }) {
     if (S.mode !== 'cafe' || !ui.pet(id)) return;
     audio.mrrp(0);
@@ -1298,7 +1380,7 @@ const actions = {
       save.commit();
       const h = document.querySelector(`.guest[data-id="${id}"] .pheart`);
       if (h) h.remove();
-      ui.toast(t('petHeart', { name: resName(id), n: live.heartsOf(save.data, id) }));
+      ui.toast(t('petHeart', { name: resName(id), n: live.heartsOf(save.data, id) }), 'cltoast');
     }
     track('pet', { id });
   },
@@ -1339,7 +1421,11 @@ const actions = {
       save.commit();
       const ask = rq ? t('reqFirst', { name: task.resident.name, what: t('g_' + rq.k, { n: rq.need }) }) : '';
       setTimeout(() => {
-        if (S.mode === 'cafe') { audio.ui('friend'); ui.arrive({ resident: task.resident, sprite: task.sprite, level: save.data.level, ask }); ui.toast(t('arriveGift', { name: task.resident.name })); }
+        if (ui.screen === 'cafe' && !ui.sheet && !document.querySelector('#modal, #cafecard')) {
+          audio.ui('friend');
+          ui.arrive({ resident: task.resident, sprite: task.sprite, level: save.data.level, ask });
+          ui.toast(t('arriveGift', { name: task.resident.name }), 'cltoast');
+        }
       }, 1100);
     }
   },
@@ -1531,7 +1617,7 @@ const actions = {
     if (!e) return;
     ui.hideSheet();
     track('fr_rematch', { m: e.m });
-    startDare({ n: e.n, b: e.b, k: e.k, m: e.m, g: e.g, nm: e.nm, x: 0, i: e.id });
+    startDare({ ...e, rev: e.rev ?? linkRev(e.n), i: e.id });
   },
   album({ p }) { rui.closePostcard(); if (p != null) albumPage = +p; else albumPage = firstAlbumPage(); rui.album(albumInfo()); track('album_open'); },
   // R12: pin an unfinished page as the goal; the map under the sheet redraws its strip for it
@@ -1722,7 +1808,11 @@ const actions = {
     tryStart(showLevelOf(wk, k === 'b' ? 'b' : 'a'), false, { kind: 'show', w: wk, k: k === 'b' ? 'b' : 'a', goal: showGoal(wk, k === 'b' ? 'b' : 'a') });
     track('show_board_play', { w: wk, k });
   },
-  home: () => startHome(),
+  home() {
+    const m = S.mode === 'play' && S.show?.memory;
+    startHome();
+    if (m) ui.memories({ m });
+  },
   dareplay() {
     if (!S.dare) return;
     ui.hideModal();
@@ -1928,14 +2018,21 @@ async function doShare(withClip) {
 // the link is copied in the same tap and a sheet shows what was copied (with the clip's end card, the link burned in)
 // and offers the clip as a file too.
 async function sendLink(text, url, id, o = {}) {
-  track('dare_handoff', { i: id, via: 'link' });
   if (navigator.share) {
-    try { await navigator.share({ text, url }); track('share_done_shared'); } catch (e) { if (e && e.name !== 'AbortError') linkSheet(text, url, o, false); }
-    return;
+    try {
+      await navigator.share({ text, url });
+      track('share_done_shared');
+      track('dare_handoff', { i: id, via: 'link', how: 'shared' });
+      return;
+    } catch (e) {
+      if (e?.name === 'AbortError') return;
+      // Unsupported native share payload: fall through to the same copy path.
+    }
   }
   let copied = false;
   try { if (navigator.clipboard) { await navigator.clipboard.writeText(text + ' ' + url); copied = true; } } catch { /* refused */ }
   track('share_done_' + (copied ? 'copied' : 'nocopy'));
+  if (copied) track('dare_handoff', { i: id, via: 'link', how: 'copied' });
   linkSheet(text, url, o, copied);
 }
 function linkSheet(text, url, o, copied) {
@@ -2002,7 +2099,7 @@ async function boot() {
   game.on.chain = ({ n }) => { if (game.demo) return; S.chainBest = Math.max(S.chainBest || 0, n); track('chain', { n, lv: S.n }); if (!S.show) funnel('first_chain'); };
   game.on.hop = ({ k }) => { if (game.demo) return; audio.chain(k - 1); haptics.light(); };
   game.on.chainLand = ({ k, last }) => { if (game.demo || !last) return; audio.star(Math.min(3, k)); if (!landBuzz()) haptics.success(); }; // the chain's last landing: the big accent (R11 juice: one short firm buzz)
-  game.on.land = (e) => { if (game.demo) return; audio.land(); if (e && e.kind === 'carrier') haptics.light(); }; // the tick lands with the cat, not the tap
+  game.on.land = (e) => { if (game.demo) return; audio.land(e, game.vis.bench.every(id => id >= 0)); if (e && e.kind === 'carrier') haptics.light(); };
   game.on.scoopCan = () => canPayBooster('scoop', SCOOP_COST) || (ui.toast(t('noCoins')), false);
   game.on.scoop = () => { payBooster('scoop', SCOOP_COST); ui.setTut(''); ui.setHud(hudInfo()); track('scoop'); };
   game.on.scoopFull = () => ui.toast(t('offerSub'));
@@ -2014,7 +2111,7 @@ async function boot() {
     r.setProperty('--combo-y', game.comboY + 'px');
   };
   game.on.combo = (text) => { if (S.mode === 'play') ui.combo(text); };
-  game.on.demoReset = () => game.load(generate(1), { demo: true, top: 146, bottom: 246 });
+  game.on.demoReset = loadShowcase;
   ordUi.initOrders(game, { cur: () => S }); // adoption orders: wraps the hooks above (strip, ceremony, album tab)
   bossUi.init(game, { cur: () => S, sync: syncCoins, toast: (s) => ui.toast(s), hubRedraw: () => { if (S.mode === 'cafe' && ui.screen === 'cafe') ui.cafe(cafeInfo()); } }); // boss lane: HP bar, defeat ceremony, chests
   talk.init({ game, audio, cur: () => S, pet: (id) => ui.pet(id) }); // R16 talking cats: wraps on.free/bonk/land/chain and game.load
@@ -2024,13 +2121,18 @@ async function boot() {
   iqui.init({ game, S, actions, ui, tryStart, startLevel, streak }); // R10 iq lane: wraps game.load/on.free/on.win, adds its actions
   initPwa();
   playtest.init();
-  pwa.setIdle(() => S.mode !== 'play' && !ui.sheet && !document.getElementById('modal') && !document.getElementById('arrival')); // R24: a new build applies at Home only
+  pwa.setIdle(() => ['home', 'cafe'].includes(ui.screen) && !ui.sheet && !document.querySelector('#modal, #arrival, #cafecard'));
   pwa.onChange(() => { if (ui.screen === 'settings') ui.settings(settingsInfo()); });
   document.documentElement.lang = save.data.settings.lang;
   window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
+  window.addEventListener('keydown', () => audio.unlock(), { once: true });
   // R17 CrazyGames build only: the SDK loads beside the assets; the first screen waits for both (at most 8 s for the SDK)
   const portalUp = portal.initPortal().then((ok) => { if (ok) { portal.loading(true); portal.checkAdblock(); } });
-  await loadAssets();
+  const loader = document.getElementById('loading');
+  const meter = loader.querySelector('progress');
+  loader.querySelector('strong').textContent = t('title');
+  meter.setAttribute('aria-label', save.data.settings.lang === 'tr' ? 'Yükleniyor' : 'Loading');
+  await loadAssets(fraction => { meter.value = fraction; });
   await portalUp;
   portal.loading(false);
   bigText(save.data.settings.big); // R13 a11y: Settings > Bigger text
@@ -2039,6 +2141,7 @@ async function boot() {
   if (dc) { startHome(); dareLanding(dc); } // a friend's challenge link: one intro card, then straight onto that board
   else if (save.data.level < CAFE_FROM) startLevel(save.data.level);
   else startHome();
+  loader.remove();
   setInterval(() => {
     // R17 CrazyGames: gameplay runs while a board is in play and no card, sheet or intro covers it (only changes are sent)
     portal.gameplay(S.mode === 'play' && ui.screen === 'play' && !ui.sheet && !document.querySelector('#modal, #smodal, #cmodal, #bossintro'));
@@ -2368,4 +2471,8 @@ async function boot() {
   }
 }
 
-boot();
+boot().catch(error => {
+  console.error(error);
+  const reload = document.querySelector('#loading a');
+  if (reload) { reload.textContent = t('retry'); reload.hidden = false; }
+});

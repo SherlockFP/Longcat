@@ -30,9 +30,10 @@
 .hmn.lock { width: 54px; height: 54px; }
 .hmn.lock b { color: #fff; text-shadow: 0 1px 2px rgba(60, 40, 80, .7); translate: 0 -3px; }
 .hmstars { position: absolute; left: 50%; top: -11px; transform: translateX(-50%); display: flex; gap: 0; font-style: normal; }
-.hmstars i { font: 700 15px/1 var(--font); font-style: normal; color: rgba(90, 60, 30, .35); text-shadow: 0 1px 0 rgba(255, 246, 229, .8); }
-.hmstars i.on { color: #ffc93c; text-shadow: 0 1px 0 #8e5530, 0 0 3px rgba(255, 246, 229, .9); }
-.hmstars i:nth-child(2) { translate: 0 -4px; }
+.hmstars img { width: 21px; height: 21px; margin: 0 -2px; filter: grayscale(1) brightness(.6); }
+.hmstars img.on { filter: drop-shadow(0 1px 1px #813f19); }
+.hmstars img:nth-child(2) { translate: 0 -5px; }
+.hmn.done:active { scale: .96 }
 .hmtag { position: absolute; left: 50%; top: calc(100% - 8px); transform: translateX(-50%); padding: 0 7px; border-radius: 999px; font: 700 11px/16px var(--font); font-style: normal; color: #fff; white-space: nowrap; border: 2px solid #fff6e5; box-shadow: 0 2px 2px rgba(0, 0, 0, .25); }
 .hmtag.hard { background: #e5484d; }
 .hmtag.super { background: #8a4fd6; }

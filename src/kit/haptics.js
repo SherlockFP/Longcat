@@ -13,7 +13,7 @@ function buzz(pattern, style) {
       h.impact({ style });
       return;
     }
-    if (navigator.vibrate) navigator.vibrate(pattern);
+    if (navigator.vibrate && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate(pattern);
   } catch {
     /* ignore */
   }

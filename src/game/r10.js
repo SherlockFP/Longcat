@@ -152,8 +152,22 @@ export function noteSent(d, id) {
 export function frImport(d, r, t) {
   if (!r || !r.i) return null;
   const e = { id: r.i, nm: r.nm || '', n: r.n, b: r.b, k: r.k, m: r.m, g: r.g, pg: r.pg ?? null, mine: d.fr.sent.includes(r.r), t };
+  // Keep the board and goal the link actually named, even after a campaign update.
+  e.rev = r.rev ?? 2; // legacy v1 and v2 links have no revision after decoding
+  if (r.m === 'chain' && r.x === 1) e.x = 1;
+  if (r.rd) e.rd = r.rd;
+  if (Array.isArray(r.th)) e.th = r.th.slice(-3).map(({ nm, v }) => ({ nm, v }));
   const old = d.fr.list.findIndex((x) => x.id === e.id);
-  if (old >= 0) d.fr.list.splice(old, 1);
+  if (old >= 0) {
+    const [prev] = d.fr.list.splice(old, 1);
+    // Scanning a QR after opening the full link shouldn't erase names or earlier rounds.
+    if (prev.rev === e.rev && prev.n === e.n && prev.b === e.b && prev.m === e.m && prev.g === e.g) {
+      e.nm ||= prev.nm;
+      if (!e.th && prev.th) e.th = prev.th;
+      if (!e.rd && prev.rd) e.rd = prev.rd;
+      e.mine ||= prev.mine;
+    }
+  }
   d.fr.list.unshift(e);
   d.fr.list = d.fr.list.slice(0, FRIENDS_MAX);
   return e;

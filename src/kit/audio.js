@@ -1,5 +1,4 @@
-// Sampled sfx + a cozy music loop (CC0 files in public/sfx, see CREDITS.md). Files load lazily after the first tap;
-// until a file is decoded (or if it fails) the old WebAudio synth version of that sound plays instead.
+// Samples in public/sfx (licenses in CREDITS.md) + Web Audio tones for gameplay and missing sounds.
 import { save } from './save.js';
 
 let ctx = null;
@@ -44,9 +43,32 @@ export const SFX = {
 export const MUSIC = 'music';
 
 const bufs = {}; // file name -> AudioBuffer
-let loading = false;
+let loadingSfx = false;
+let loadingMusic = false;
 const last = {}; // event -> last variant index (no immediate repeats)
 const voices = {}; // event -> playing sources (oldest stopped past the cap)
+const active = new Set(); // samples + synth notes, including scheduled starts
+const reps = {}; // event -> { at, run }: the same sound fired in a quick burst
+
+function track(src, group) {
+  active.add(src);
+  src.onended = () => {
+    active.delete(src);
+    if (group) {
+      const k = group.indexOf(src);
+      if (k >= 0) group.splice(k, 1);
+    }
+  };
+}
+
+function stopEffects() {
+  for (const src of active) {
+    try { src.stop(); } catch { /* already stopped at voice cap */ }
+  }
+  active.clear();
+  for (const group of Object.values(voices)) group.length = 0;
+  for (const ev of Object.keys(reps)) delete reps[ev];
+}
 
 function ensure() {
   if (!ctx) {
@@ -64,11 +86,11 @@ function ensure() {
       ctx = null;
     }
   }
-  if (ctx && ctx.state === 'suspended' && !document.hidden) ctx.resume().catch(() => {});
+  if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted') && !document.hidden) ctx.resume().catch(() => {});
   return ctx;
 }
 
-const on = () => save.data.settings.sound && ensure();
+const on = () => save.data.settings.sound && !held && typeof document !== 'undefined' && !document.hidden && ensure();
 
 function decode(ab) {
   // the promise form is missing on old Safari: the callback form works everywhere
@@ -89,34 +111,38 @@ async function fetchBuf(name) {
 }
 
 function load() {
-  if (loading || !ctx) return;
-  loading = true;
-  const names = [...new Set(Object.values(SFX).flat())];
-  Promise.all(names.map(fetchBuf)).then(() => fetchBuf(MUSIC)).then(() => syncMusic());
+  // Don't queue the loop behind every UI variant, or download a disabled channel.
+  if (save.data.settings.music && !loadingMusic) {
+    loadingMusic = true;
+    fetchBuf(MUSIC).then(syncMusic);
+  }
+  if (save.data.settings.sound && !loadingSfx) {
+    loadingSfx = true;
+    for (const name of new Set(Object.values(SFX).flat())) fetchBuf(name);
+  }
 }
 
-// One sample voice. Returns false when the file is not ready, so the caller plays the synth version.
-const reps = {}; // event -> { at, run }: the same sound fired in a quick burst
-const DAMP = new Set(['mrrp', 'thump', 'clack', 'jingle', 'tick', 'bonk', 'mew', 'uiclick', 'uitab']); // per-tap sounds; stars, pops and chain plinks keep their full run
-function sample(ev, { rate = 1, vol = 1, t = 0, cap = 4 } = {}) {
+const DAMP = new Set(['mrrp', 'clack', 'jingle', 'tick', 'uiclick', 'uitab', 'uicoin']);
+function strength(ev, gap = 0.07) {
+  const at = ctx.currentTime, r = reps[ev] || (reps[ev] = { at: -9, run: 0 });
+  if (at - r.at < gap) return 0;
+  r.run = at - r.at < 0.45 ? r.run + 1 : 0;
+  r.at = at;
+  return Math.max(0.4, 0.8 ** r.run);
+}
+// False means the file isn't ready, so the caller can play a synth fallback.
+function sample(ev, { rate = 1, vol = 1, t = 0, cap = 4, jitter = 0.03 } = {}) {
+  if (DAMP.has(ev)) vol *= strength(ev);
+  if (!vol) return true; // dropped repeat, suppress the synth fallback too
   const list = SFX[ev];
   const ready = list.filter((n) => bufs[n]);
   if (!ready.length) return false;
-  // fast play stacks meows, landings and clacks: a repeat within 70 ms is dropped, and a run of repeats gets quieter
-  // (true: the caller plays no synth fallback either)
-  if (DAMP.has(ev)) {
-    const at = ctx.currentTime + t, r = reps[ev] || (reps[ev] = { at: -9, run: 0 });
-    if (Math.abs(at - r.at) < 0.07) return true;
-    r.run = at - r.at < 0.45 ? r.run + 1 : 0;
-    r.at = at;
-    vol *= Math.max(0.4, 0.8 ** r.run);
-  }
   let i = Math.floor(Math.random() * ready.length);
   if (ready.length > 1 && i === last[ev]) i = (i + 1) % ready.length;
   last[ev] = i;
   const src = ctx.createBufferSource();
   src.buffer = bufs[ready[i]];
-  src.playbackRate.value = rate * (0.97 + Math.random() * 0.06); // +-3% so repeats do not grate
+  src.playbackRate.value = rate * (1 + jitter * (Math.random() * 2 - 1));
   const g = ctx.createGain();
   g.gain.value = vol;
   src.connect(g);
@@ -126,7 +152,7 @@ function sample(ev, { rate = 1, vol = 1, t = 0, cap = 4 } = {}) {
     try { vs.shift().stop(); } catch { /* already ended */ }
   }
   vs.push(src);
-  src.onended = () => { const k = vs.indexOf(src); if (k >= 0) vs.splice(k, 1); };
+  track(src, vs);
   src.start(ctx.currentTime + t);
   return true;
 }
@@ -159,18 +185,28 @@ function tone({ type = 'sine', f0, f1 = f0, t = 0, dur = 0.15, vol = 0.3, vib = 
     lg.gain.value = f0 * 0.05;
     l.connect(lg);
     lg.connect(o.frequency);
+    track(l);
     l.start(t0);
     l.stop(t0 + dur);
   }
+  track(o);
   o.start(t0);
   o.stop(t0 + dur + 0.02);
 }
 
-// Pentatonic ladder in semitones above C5-ish.
+// Pentatonic ladder in semitones above G4.
 const LADDER = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 const hz = (semi) => 392 * Math.pow(2, semi / 12);
 const semi = (s) => Math.pow(2, s / 12);
 const rung = (i, max = LADDER.length - 1) => LADDER[Math.max(0, Math.min(i, max))];
+
+// A soft mallet with a fast-decaying octave. Notes are semitones above D4.
+// The carrier fills D–F–A, then the departing bell resolves to D–F an octave up.
+function mallet(note, vol, t = 0) {
+  const f = 293.665 * semi(note);
+  tone({ f0: f, t, dur: 0.34, vol });
+  tone({ f0: f * 2, t, dur: 0.12, vol: vol * 0.32 });
+}
 
 // ---- music: one looping source, restarted from where it paused ----
 let mSrc = null;
@@ -212,6 +248,7 @@ if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
     if (document.hidden) {
+      stopEffects(); // discard pending notes before suspending the audio clock
       stopMusic();
       ctx.suspend().catch(() => {});
     } else {
@@ -223,32 +260,55 @@ if (typeof document !== 'undefined') {
 
 export const audio = {
   unlock() {
+    if (!save.data.settings.music && !save.data.settings.sound) return;
     if (!ensure()) return;
     load();
     syncMusic();
   },
   // settings changed (Sound / Music toggles)
   sync() {
-    if (ctx) syncMusic();
+    if (!save.data.settings.sound) stopEffects();
+    if (!save.data.settings.music) stopMusic();
+    this.unlock();
   },
   // silence everything while an ad plays (the music pauses and resumes where it was)
   hold(on) {
     held = !!on;
     if (master) master.gain.value = held ? 0 : MASTER;
+    if (held) stopEffects();
     syncMusic();
   },
   mrrp(step = 0) {
     if (!on()) return;
-    if (sample('mrrp', { rate: semi(rung(step, 4)), vol: 0.75, cap: 3 })) return; // the meow climbs up to +9 semitones
-    const f = hz(rung(step));
+    // Let the bells carry the high notes. Fast combos used to pitch the kitten up nine semitones.
+    const pitch = rung(step, 2);
+    if (sample('mrrp', { rate: semi(pitch), vol: 0.62, cap: 2 })) return;
+    const f = hz(pitch);
     tone({ type: 'triangle', f0: f * 0.8, f1: f * 1.25, dur: 0.1, vol: 0.32, vib: 26 });
     tone({ type: 'triangle', f0: f * 1.05, f1: f * 1.6, t: 0.09, dur: 0.14, vol: 0.28, vib: 30 });
   },
-  mew() {
+  mew({ failed, frozen, locked } = {}) {
     if (!on()) return;
-    const b = sample('bonk', { vol: 0.7, cap: 2 });
-    if (sample('mew', { rate: 0.95, vol: 0.7, t: b ? 0.06 : 0, cap: 1 }) || b) return;
-    tone({ type: 'sawtooth', f0: 520, f1: 250, dur: 0.38, vol: 0.2, vib: 9, lp: 900 });
+    if (failed) {
+      mallet(3, 0.17);
+      mallet(0, 0.17, 0.16);
+      mallet(-5, 0.19, 0.34);
+      sample('mew', { rate: 0.85, vol: 0.48, t: 0.08, cap: 1 });
+      return;
+    }
+    const v = strength('bonk');
+    if (!v) return;
+    if (frozen) {
+      mallet(19, 0.16 * v);
+      mallet(24, 0.12 * v, 0.055);
+    } else if (locked) {
+      if (!sample('clack', { rate: 1.24, vol: 0.65 * v, cap: 2 })) mallet(-5, 0.15 * v);
+      mallet(-5, 0.14 * v, 0.075);
+    } else {
+      if (!sample('bonk', { vol: 0.65 * v, cap: 2 })) tone({ f0: 440, f1: 180, dur: 0.15, vol: 0.21 * v });
+      // Repeated blocked taps still give immediate knocks without restarting a one-second meow.
+      if (strength('mew', 1.2)) sample('mew', { rate: 0.95, vol: 0.43, t: 0.06, cap: 1 });
+    }
   },
   pop() {
     if (!on()) return;
@@ -262,30 +322,43 @@ export const audio = {
   },
   star(i = 0) {
     if (!on()) return;
-    if (sample('star', { rate: semi([0, 4, 7, 12][Math.min(i, 3)]), vol: 0.8 })) return;
+    if (sample('star', { rate: semi([0, 4, 7, 12][Math.min(i, 3)]), vol: 0.8, jitter: 0 })) return;
     tone({ type: 'triangle', f0: hz(LADDER[i * 2 + 2]), f1: hz(LADDER[i * 2 + 2]), dur: 0.22, vol: 0.28 });
   },
   // carrier leaves: the door clacks shut, then a bell that climbs with consecutive carriers
   depart(step = 0) {
     if (!on()) return;
     const c = sample('clack', { vol: 0.7, cap: 2 });
-    if (sample('jingle', { rate: semi(rung(step, 5)), vol: 0.75, t: c ? 0.08 : 0, cap: 3 }) || c) return;
-    const f = hz(rung(step * 2));
-    tone({ type: 'triangle', f0: f, f1: f, dur: 0.2, vol: 0.3 });
-    tone({ type: 'triangle', f0: f * 1.5, f1: f * 1.5, t: 0.1, dur: 0.3, vol: 0.28 });
+    const rise = [0, 5, 7, 12][Math.min(step, 3)];
+    if (sample('jingle', { rate: semi(rise - 4), jitter: 0, vol: 0.72, t: c ? 0.08 : 0, cap: 3 })) return;
+    mallet(15 + rise, 0.18);
+    mallet(12 + rise, 0.17, 0.1);
   },
   // a parked cat hops into its carrier during a bench chain: a glossy plink that climbs with every hop
   chain(step = 0) {
     if (!on()) return;
-    if (sample('plink', { rate: semi(rung(step, 7)) * 0.85, vol: 0.7 })) return;
-    const f = hz(rung(3 + step * 2));
-    tone({ type: 'triangle', f0: f * 0.9, f1: f * 1.15, dur: 0.16, vol: 0.3 });
-    tone({ type: 'sine', f0: f * 2, f1: f * 2, t: 0.06, dur: 0.14, vol: 0.14 });
+    // The two plink samples have very different pitches. Use them as attacks under one rising melody.
+    sample('plink', { rate: 0.84, vol: 0.35 });
+    mallet([12, 15, 17, 19, 22, 24][Math.min(step, 5)], 0.21, 0.02);
   },
-  land() {
+  land(e, full = false) {
     if (!on()) return;
-    if (sample('thump', { vol: 0.65 })) return;
-    tone({ type: 'sine', f0: 520, f1: 300, dur: 0.09, vol: 0.22 });
+    if (e?.kind === 'carrier') {
+      const done = e.fill === e.cap;
+      const v = done ? 1 : strength('fill');
+      if (!v) return;
+      sample('thump', { vol: 0.31 * v });
+      mallet(done ? 7 : e.fill === 1 ? 0 : 3, 0.2 * v);
+      return;
+    }
+    const bench = e?.kind === 'bench';
+    const v = strength(bench && full ? 'lastSeat' : 'thump');
+    if (!v) return;
+    if (!sample('thump', { vol: 0.65 * v, rate: bench ? 0.79 : 1 })) tone({ f0: 520, f1: 240, dur: 0.1, vol: 0.22 * v });
+    if (bench && full) { // the last available cushion: a soft reminder, once on landing
+      mallet(7, 0.15, 0.06);
+      mallet(0, 0.16, 0.18);
+    }
   },
   // UI feedback: click | tab | back | ok | err | coin | chest | rare | claim | build | friend | notify | sparkle
   ui(kind = 'click') {
@@ -296,6 +369,15 @@ export const audio = {
   },
   clear() {
     if (!on()) return;
+    // Leave room for the win jingle, then ease the loop back in without losing the beat.
+    if (mSrc) {
+      const at = ctx.currentTime, gain = musicBus.gain;
+      const level = gain.value;
+      gain.cancelScheduledValues(at);
+      gain.setValueAtTime(level, at);
+      gain.setTargetAtTime(MUSIC_VOL * 0.3, at, 0.06);
+      gain.setTargetAtTime(MUSIC_VOL, at + 1.9, 0.35);
+    }
     if (sample('win', { vol: 0.8, cap: 1 })) return;
     [0, 4, 7, 12, 16].forEach((s, i) => tone({ type: 'triangle', f0: hz(s), f1: hz(s), t: i * 0.09, dur: 0.28, vol: 0.28 }));
   },

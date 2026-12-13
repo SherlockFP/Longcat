@@ -22,7 +22,8 @@ export const BOSSES = [
 // (src/game/boss.js ruleOf: the boss's own rule when its board has the thing, else the board's strongest real feature).
 // It is presentational only: no rule here changes a board, the solver or a score. {b} = bench seats, {n} = mom + kitten pairs.
 export const RULES = {
-  court: { name: { en: 'Five Royal Cushions', tr: 'Beş Kraliyet Minderi' }, line: { en: 'Only {b} cushions at court. A mom + kitten takes 2!', tr: 'Sarayda sadece {b} minder var. Anne + yavru 2 tutar!' } },
+  trio: { name: { en: 'Triple Hop', tr: 'Üçlü Sıçrayış' }, line: { en: 'Park the three blues. Fill pink and they all hop in!', tr: 'Üç maviyi minderlerde beklet. Pembe taşıyıcı dolunca üçü birden atlar!' } },
+  court: { name: { en: 'Royal Cushions', tr: 'Saray Minderleri' }, line: { en: '{b} cushions at court. A mom and kitten take 2!', tr: 'Sarayda {b} minder var. Anne ve yavrusu 2 yer kaplar!' } },
   deck: { name: { en: 'Tight Deck', tr: 'Dar Güverte' }, line: { en: 'Just {b} cushions on deck. Park with care!', tr: 'Güvertede sadece {b} minder var. Dikkatli park et!' } },
   parade: { name: { en: 'Kitten Parade', tr: 'Yavru Geçidi' }, line: { en: '{n} moms lead their kittens out. A parked pair takes 2 seats.', tr: '{n} anne yavrusunu önüne katıp çıkar. Park eden çift 2 yer tutar.' } },
   dog: { name: { en: 'Sleeping Spell', tr: 'Uyku Büyüsü' }, line: { en: 'A dog dozes on the board. It wakes after 3 nearby cats leave.', tr: 'Tahtada bir köpek uyuyor. Yanındaki 3 kedi gidince uyanır.' } },
@@ -47,7 +48,7 @@ export const REACT = {
 };
 // R13: the first session ends on a mini boss (L10, src/game/boss.js MINI): a little chef with his own lines
 // (R14: its own kitten portrait boss_muffin; L20's Duke follows right after, the big chef boss is L60)
-export const MINI_BOSS = { id: 'muffin', art: 'muffin', hue: '#e8590c', name: { en: 'Little Chef Muffin', tr: 'Minik Şef Muffin' },
+export const MINI_BOSS = { id: 'muffin', art: 'muffin', rule: 'trio', hue: '#e8590c', name: { en: 'Little Chef Muffin', tr: 'Minik Şef Muffin' },
   taunt: { en: 'My little order is BIG!', tr: 'Minik siparişim KOCAMAN!' }, defeat: { en: 'Fine! Take my first treasure!', tr: 'Peki! İlk hazinem senin olsun!' } };
 
 // what a boss says: on the intro card (taunt), at 75 / 50 / 25% HP (hurt), when beaten (defeat)

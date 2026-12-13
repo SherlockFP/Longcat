@@ -69,10 +69,10 @@ const mkCanvas = (id) => {
 function opaqueCover() {
   const ui = document.getElementById('ui');
   if (!ui) return false;
-  const W = innerWidth, H = innerHeight;
+  const area = ui.getBoundingClientRect(); // desktop covers the game column, leaving the street visible
   const check = (el) => {
     const r = el.getBoundingClientRect();
-    if (r.left > 1 || r.top > 1 || r.right < W - 1 || r.bottom < H - 1) return false;
+    if (r.left > area.left + 1 || r.top > area.top + 1 || r.right < area.right - 1 || r.bottom < area.bottom - 1) return false;
     const cs = getComputedStyle(el);
     if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 1) return false;
     if (el.getAnimations && el.getAnimations().some((a) => a.playState === 'running')) return false;

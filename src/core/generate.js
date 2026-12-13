@@ -8,6 +8,7 @@
 // 5. the solver measures the DECISIONS on that line (dead-end taps, traps, bench chains). Several candidates are
 //    built and the one that best fits the level's difficulty band is kept.
 import { makeRng, hashSeed, levelSeed } from './rng.js';
+import { DEALS } from '../../data/deals.js';
 import { DIRS, DIR_KEYS, BREEDS, makeBoard, makeCat, dirKey } from './board.js';
 import { exitRay, edgeNeighbours, catsNear, DOG_NEAR } from './rules.js';
 import { dependencyDepth, replay, kittenStats } from './solver.js';
@@ -927,6 +928,15 @@ const MAX_EVALS = 14; // decision measurements per level (each is a few hundred 
 // R21 (board rev 9): a retuned level picks another seed family of the same generator (same params, same theme), so the
 // board stays in the generator's style. variant 0 is the board every older token opens, byte for byte
 let VAR = 0;
+// Search is deterministic. A short table of winning seeds lets phones rebuild
+// just the selected candidate, including its real replay and mechanic checks.
+// The offline verifier runs the exhaustive selection without looking at it.
+let recording = null;
+export function recordDeals(run) {
+  const previous = recording;
+  recording = {};
+  try { run(); return recording; } finally { recording = previous; }
+}
 const ls = (n, ...x) => (VAR ? levelSeed(n, ...x, 'v' + VAR) : levelSeed(n, ...x));
 export function generateVariant(n, sv, v) {
   const key = sv * 1e4 + n;
@@ -943,6 +953,12 @@ export function generateVariant(n, sv, v) {
 export function generate(n, sv = SCHED) {
   n = Number.isFinite(+n) ? Math.max(1, Math.floor(+n)) : 1;
   if (n <= 4) return tutorial(n);
+  const key = sv * 1e4 + n;
+  const id = VAR ? n + 'v' + VAR : n;
+  const deal = !recording && sv === 3 && DEALS[id];
+  if (deal?.[3] === 1) shapeOff.add(key);
+  if (deal?.[3] === 2) altRetry.set(key, 1);
+  const retry = shapeOff.has(key) ? 1 : altRetry.has(key) ? 2 : 0;
   const P = params(n, sv);
   const boss = P.kind === 'boss';
   const needCats = boss ? 24 : 3 * Math.min(P.colors, 5); // a boss board only ships a layout with its giant order (24+ cats)
@@ -975,15 +991,15 @@ export function generate(n, sv = SCHED) {
   let evals = 0;
   let work = 0; // solver nodes spent measuring: a deterministic cap on generation time
   let relax = false;
-  const tryLayout = (L, maxEvals) => {
+  const tryLayout = (L, maxEvals, pin = null) => {
     let mechFails = 0;
     let lEvals = 0; // a boss gives up on a layout whose first three lines hold almost no trap (a giant open board)
     let lTraps = 0;
-    for (let o = 0; o < 3 && evals < maxEvals && more(); o++) {
+    for (let o = pin ? pin[1] : 0; o < (pin ? pin[1] + 1 : 3) && evals < maxEvals && more(); o++) {
       const ord = drawOrder(P, L.units, makeRng(ls(n, 'final', L.a, o)));
       if (!ord) continue;
       let built = 0;
-      for (let v = 0; v < 30 && built < 3 && evals < maxEvals && more(); v++) {
+      for (let v = pin ? pin[2] : 0; v < (pin ? pin[2] + 1 : 30) && built < 3 && evals < maxEvals && more(); v++) {
         const asg = assignColors(ord.groups, P, makeRng(ls(n, 'assign', L.a, o, v)), ord.holdAt);
         if (!asg || (!relax && (!spreadOk(ord.groups, asg, n) || asg.detours < P.minDetours || asg.peak < P.minPeak || (P.hold && asg.peakPre < P.benchSize - 1 && v < 20) || (boss && !asg.chains && v < 20)))) continue; // a boss line fills a whole carrier from the bench: checked here, before the costly measurement
         const board = build(P, L.units, ord, asg, L.a);
@@ -1017,7 +1033,7 @@ export function generate(n, sv = SCHED) {
         }
         const base = bandScore(dd, P);
         const s = base + (dd.mechLate ? 120 : P.teach ? -600 : 0);
-        if (!best || s > best.s) best = { s, base, board: cand, d: dd, L };
+        if (!best || s > best.s) best = { s, base, board: cand, d: dd, L, o, v };
         lTraps = Math.max(lTraps, dd.traps);
         if (boss && ++lEvals >= 3 && lTraps < 2) return false;
         if (s >= 1000 && (base >= 1000 || !cand.cats.some((c) => c.mech === 'spring' || c.mech === 'swivel'))) return true; // a spring / swivel board stops the search only inside its band
@@ -1028,6 +1044,16 @@ export function generate(n, sv = SCHED) {
   const maxEvals = MAX_EVALS + (P.kind === 'boss' || P.kind === 'super' ? 50 : P.kind !== 'normal' ? 30 : P.teach ? 70 : P.after || n < 40 ? 40 : P.medium ? 30 : 22) + (P.evalBonus || 0); // shape lane: a shaped board measures a few more
   let fallback = null;
   let done = false;
+  if (deal && deal[3] === retry) {
+    const r = layoutAt(deal[0]);
+    relax = true;
+    if (r) tryLayout(r.L, 1, deal);
+    relax = false;
+    if (best) {
+      done = true;
+      work = deal[4]; // metadata records the original full search cost
+    } else evals = work = 0;
+  }
   for (let a = 0; a < MAX_ATTEMPTS + 30 && !done && evals < maxEvals; a++) {
     const r = layoutAt(a);
     if (!r) continue;
@@ -1046,6 +1072,7 @@ export function generate(n, sv = SCHED) {
   if (P.shape && ((best.base < 1000 && P.kind === 'normal' && n !== 16) || !shapeKeeps(board, d, P, kittenStats(board), dependencyDepth(board)))) { shapeOff.add(sv * 1e4 + n); return generate(n, sv); } // shape lane: this shape missed the level's band: it ships plain
   if (P.alt && best.base < 1000 && P.kind === 'normal' && !P.after && !shapeOff.has(sv * 1e4 + n) && !altRetry.has(sv * 1e4 + n)) { altRetry.set(sv * 1e4 + n, 1); return generate(n, sv); } // schedule 3: one more box of another aspect
   const inBand = best.base >= 1000;
+  if (recording && sv === 3) recording[id] = [L.a, best.o, best.v, retry, work];
   let filled = 0;
   for (const c of board.cats) filled += c.cells.length;
   Object.assign(board.meta, {

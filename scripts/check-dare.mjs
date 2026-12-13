@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { encode, encodeV1, decode, judge, cleanName, trGenitive, shortCode, qrCode, codeOf } from '../src/kit/dare.js';
 import { qrMatrix } from '../src/kit/qr.js';
-import { boardOf, linkRev, R13, R14, R21 } from '../src/core/curated.js';
+import { boardOf, linkRev, R13, R14, R21, R25 } from '../src/core/curated.js';
 import { generate, levelKind } from '../src/core/generate.js';
 
 const bad = [];
@@ -69,14 +69,14 @@ must(decode('4l34-4-c3', bb)?.b === 4 && sha(boardOf(34, 4)) === OLD34, 'a token
     must(b && !b.shape && !b.folds && sha(b) === OLD[d.n], `old token ${tok} opens the old plain board`);
   }
   const h = boardOf(16, linkRev(16));
-  must(linkRev(16) === 9 && h.shape && h.shape.name === 'heart', 'a new L16 link opens the heart (the R21 re-deal is a heart too)');
-  must(boardOf(16, 8).shape.name === 'heart' && linkRev(24) === 7, 'an 8 / 7 L16 link keeps the R13 heart');
+  must(linkRev(16) === 10 && h.shape?.name === 'heart' && boardOf(16, 9).shape?.name === 'heart', 'a new L16 link opens the heart (the R21 re-deal is a heart too)');
+  must(boardOf(16, 8).shape.name === 'heart' && linkRev(24) === 10, 'an 8 / 7 L16 link keeps the R13 heart');
   const q = boardOf(22, decode(shortCode({ n: 22, b: 5, k: 'l', m: 'chain', g: 2, rev: linkRev(22) }), bb).rev);
   must(q.folds && q.folds.length >= 1, 'a new L22 link opens the quilt');
   // below L15 both schedules deal the same boards, so linkRev keeps those links on their old digit
   const strip = (b) => { const m = { ...b.meta }; delete m.shape; delete m.folds; return JSON.stringify({ ...b, meta: m }); };
   for (let n = 1; n < 15; n++) must(strip(generate(n, 1)) === strip(generate(n, 2)), `L${n} is the same board on both schedules`);
-  for (let n = 1; n < 15; n++) must(linkRev(n) === (R21[n] ? 9 : R14[n] ? 8 : R13[n] ? 7 : 3), `L${n} link digit ${linkRev(n)}`);
+  for (let n = 1; n < 15; n++) must(linkRev(n) === (R25[n] ? 10 : R21[n] ? 9 : R14[n] ? 8 : R13[n] ? 7 : 3), `L${n} link prefix ${linkRev(n)}`);
   // R12: the teaching pair took L9 and the old L9 moved to L10. A token 3-5 L9 link still opens the old L9 (a 2 the
   // generated one), a token 3-5 L10 link the generated L10; a new 6 link opens the new boards
   const OL9 = JSON.stringify({ ...boardOf(10, 6), meta: { ...boardOf(10, 6).meta, n: 9 } });
@@ -95,7 +95,7 @@ must(decode('4l34-4-c3', bb)?.b === 4 && sha(boardOf(34, 4)) === OLD34, 'a token
   const was = { 1: generate(1), 3: generate(3, 2), 5: generate(5, 2), 6: boardOf(6, 6), 7: boardOf(7, 4), 10: boardOf(10, 6) };
   for (const n of [1, 3, 5, 6, 7, 10]) {
     for (const tok of [`3l${n}-5-c3`, `6l${n}-5-c3`]) { const d = decode(tok, bb); const b = boardOf(n, d.rev); must(!R13[n] || JSON.stringify(b) !== JSON.stringify(R13[n]()), `old token ${tok} keeps the old board`); if (d.rev === 6) must(JSON.stringify(b) === JSON.stringify(was[n]), `old token ${tok} opens the rev 6 board`); }
-    const code = shortCode({ n, b: 5, k: 'l', m: 'chain', g: 3, rev: linkRev(n) });
+    const code = shortCode({ n, b: 5, k: 'l', m: 'chain', g: 3, rev: n === 10 ? 7 : linkRev(n) });
     const d7 = decode(code, bb);
     must(code === `7l${n}-5-c3` && d7?.rev === 7 && JSON.stringify(boardOf(n, d7.rev)) === JSON.stringify(R13[n]()), `a new L${n} link (token 7) opens the R13 board: ${code}`);
   }
@@ -110,9 +110,9 @@ must(decode('4l34-4-c3', bb)?.b === 4 && sha(boardOf(34, 4)) === OLD34, 'a token
     const d = decode(`${r}l${n}-5-c3`, bb);
     must(d && d.rev === r && sha(boardOf(n, d.rev)) === OLD2[n], `old token ${r} L${n} opens its schedule-2 board`);
   }
-  must(sha(generate(15, 2)) === 'c2f601c4fd179f0519a9a73a2f8428312c89704b9ad032f443d0280a12460d89' && JSON.stringify(generate(15, 2)) === JSON.stringify(generate(15)) && linkRev(15) === 9 && JSON.stringify(boardOf(15, 8)) === JSON.stringify(generate(15)), 'L15: one board on schedules 2 and 3 (an 8 link keeps it; R21 re-dealt it, new links say 9)');
+  must(sha(generate(15, 2)) === 'c2f601c4fd179f0519a9a73a2f8428312c89704b9ad032f443d0280a12460d89' && JSON.stringify(generate(15, 2)) === JSON.stringify(generate(15)) && linkRev(15) === 10 && JSON.stringify(boardOf(15, 8)) === JSON.stringify(generate(15)), 'L15: one board on schedules 2 and 3 (an 8 link keeps it, 9 and 10 have separate deals)');
   for (const n of [21, 50, 141]) {
-    const code = shortCode({ n, b: 5, k: 'l', m: 'chain', g: 3, rev: linkRev(n) });
+    const code = shortCode({ n, b: 5, k: 'l', m: 'chain', g: 3, rev: n === 21 ? 7 : linkRev(n) });
     const d = decode(code, bb);
     must(code.startsWith('7l') && d && d.rev === 7 && JSON.stringify(boardOf(n, d.rev)) === JSON.stringify(generate(n)), `a new L${n} link (token 7) opens the schedule-3 board`);
   }
@@ -134,13 +134,43 @@ must(decode('4l34-4-c3', bb)?.b === 4 && sha(boardOf(34, 4)) === OLD34, 'a token
     must(d && sha(boardOf(n, d.rev || 2)) === (n === 14 ? OLD14_S1 : OLD21[n]), `old token ${old} L${n} opens the board it was made on`); // L14: a token 3 link is the schedule-1 board, which differs from the rev-8 one in its meta
     if (n === 14) for (const r of [5, 7]) must(sha(boardOf(14, r)) === OLD21[14], `old token ${r} L14 opens the rev-8 board`);
     must(sha(boardOf(n, 8)) === OLD21[n], `L${n}: a rev-8 link opens the rev-8 board`);
-    const code = shortCode({ n, b: 5, k: 'l', m: 'chain', g: 3, rev: linkRev(n) });
+    const code = shortCode({ n, b: 5, k: 'l', m: 'chain', g: 3, rev: R25[n] ? 9 : linkRev(n) });
     const d9 = decode(code, bb);
     must(code === `9l${n}-5-c3` && d9?.rev === 9 && JSON.stringify(boardOf(n, d9.rev)) === JSON.stringify(R21[n]()) && sha(boardOf(n, 9)) !== OLD21[n], `a new L${n} link (token 9) opens the R21 board: ${code}`);
   }
   // every other level: the same board and the same link digit on rev 8 and 9
   for (const n of [1, 2, 3, 8, 9, 13, 21, 31, 50, 53, 60, 86, 101, 120]) must(sha(boardOf(n, 9)) === sha(boardOf(n, 8)) && linkRev(n) !== 9, `L${n} is unchanged by R21`);
   must(linkRev(9) === 8 && linkRev(101) === 8, 'R21 leaves the R14 levels alone');
+}
+// All 100 board tokens issued by f54fbc4 before the two-digit prefix, including
+// the levels that used an older schedule. Pin the boards and their metadata together.
+{
+  const prev = '7773777387333999999977779777797777777779977777979799779997779779779777777797777979777799977777777979';
+  const before = [];
+  for (let n = 1; n <= 100; n++) {
+    const d = decode(`${prev[n - 1]}l${n}-5-c3`, base);
+    const old = boardOf(n, d.rev);
+    before.push([n, d.rev, old]);
+    const rev = linkRev(n);
+    must(rev === (R25[n] ? 10 : d.rev), `L${n} share revision ${rev}`);
+    const board = boardOf(n);
+    // L8 and L12 still share rev 3, which predates the shape and fold fields in meta.
+    const previous = n === 8 || n === 12 ? boardOf(n, 9) : old;
+    must((sha(board) !== sha(previous)) === !!R25[n], `L${n} change list`);
+    if (!R25[n]) continue;
+    const spec = { n, b: 5, k: 'l', m: 'chain', g: 3, rev, i: 'abc123', r: 'xyz987', pg: 2, nm: 'Deniz' };
+    const qr = qrCode(spec);
+    must(shortCode(spec) === `10l${n}-5-c3-abc123`, `L${n} two-digit short code`);
+    must(qrMatrix('https://longcat-746.pages.dev/?c=' + qr).version <= 4, `L${n} compact reply QR`);
+    for (const code of [encode(spec), qr.toUpperCase()]) {
+      const current = decode(code, bb);
+      must(current?.rev === 10 && current.r === spec.r && current.pg === 2 && sha(boardOf(current.n, current.rev)) === sha(board), `L${n} rev 10 reply`);
+    }
+  }
+  must(sha(before) === '85d1f2ef4bed21b1f62b9147092538ea258bfd10f0b049a64199002f56d9dec7', 'pre-R25 campaign links keep all 100 boards');
+  for (const prefix of ['0', '01', '09', '010', '11', '99', '100']) {
+    must(decode(prefix + 'l24-5-c3', base) === null, `reject invalid revision ${prefix}`);
+  }
 }
 must(decode(s2.toUpperCase(), base)?.i === 'ab12cd', 'a typed (capitalised) core still decodes');
 must(decode('2d4-5-s0', base)?.m === 'seats' && decode('2d4-5-s0', base).g === 0 && decode('2d4-5-s0', base).k === 'd', 'daily no-park core');
