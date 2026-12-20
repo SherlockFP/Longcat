@@ -199,13 +199,14 @@ export class Game {
     return [this.ox + (x + 0.5) * this.cell, this.oy + (y + 0.5) * this.cell];
   }
 
-  load(board, { demo = false, top = 104, bottom = 112, extraBottom = 0, tipExtra = 0, tutH = 0 } = {}) {
+  load(board, { demo = false, instantWin = false, top = 104, bottom = 112, extraBottom = 0, tipExtra = 0, tutH = 0 } = {}) {
     this.board = board;
     this.extraBottom = extraBottom;
     this.tipExtra = tipExtra;
     this.tutH = tutH; // R11 fix round 1 (pres): the teaching card's measured height (0: no card)
     this.state = createState(board);
     this.demo = demo;
+    this.instantWin = instantWin;
     this.top = top;
     this.bottom = bottom;
     this.anims = [];
@@ -1085,14 +1086,12 @@ export class Game {
     if (!this.demo && this.winPending && !this.winFired && isWon(this.state) && !this.vis.carriers.length && !this.pending.some((p) => p.vis)) this.startFinale(vc);
   }
 
-  // R20 signature finale (every level): the last carrier snaps shut with a bigger bounce, holds and hops, the ones
-  // that left just before hop after it in turn, a warm burst, then the win card (1.1 s; 0.45 s with reduced motion).
-  // A tap anywhere skips to the card.
+  // The last carrier bounces behind the campaign result. Special boards keep the skippable pause.
   startFinale(vc) {
     const now = this.clock;
     this.winFired = true;
     this.winPending = false;
-    this.finale = { t0: now };
+    this.finale = this.instantWin ? null : { t0: now };
     this.popups = []; // a chain word on the canvas is a board message too: nothing talks over the finale
     if (this.on.finale) this.on.finale(); // the UI clears and holds its board messages: nothing talks over the finale
     const calm = this.calm;
@@ -1108,7 +1107,9 @@ export class Game {
       this.sparks(x, y, '#fff3b0', 8);
     }
     this.confetti();
-    this.pending.push({ at: now + (calm ? 0.45 : 1.1), blk: true, win: true, fn: () => { this.finale = null; if (this.on.win) this.on.win(starsOf(this.state)); } });
+    const finish = () => { this.finale = null; this.on.win?.(starsOf(this.state)); };
+    if (this.instantWin) finish();
+    else this.pending.push({ at: now + (calm ? 0.45 : 1.1), blk: true, win: true, fn: finish });
   }
 
   skipFinale() {

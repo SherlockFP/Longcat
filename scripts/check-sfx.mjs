@@ -7,8 +7,9 @@ import assert from 'node:assert/strict';
 import { save } from '../src/kit/save.js';
 
 // A small fake audio clock lets this check run without a browser or sound device.
+globalThis.window = new EventTarget();
 globalThis.document = Object.assign(new EventTarget(), { hidden: false });
-const { SFX, MUSIC: music, audio } = await import('../src/kit/audio.js');
+const { SFX, GAIN, MUSIC: music, audio, synth } = await import('../src/kit/audio.js');
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const bad = [];
@@ -39,27 +40,32 @@ if (bad.length) {
   process.exit(1);
 }
 
-const starts = [], requests = [];
+assert.deepEqual(Object.keys(GAIN).sort(), [...sfx].sort(), 'every variant has a trim');
+assert.ok(Object.values(GAIN).every(x => x > 0 && x <= 1.5));
+const starts = [], requests = [], primes = [], gains = [];
 const noop = () => {};
 const param = () => ({
-  cancelScheduledValues: noop, setTargetAtTime: noop, exponentialRampToValueAtTime: noop,
+  value: 1, targets: [], cancelScheduledValues: noop, setTargetAtTime(v, t) { this.targets.push([v, t]); }, exponentialRampToValueAtTime: noop,
   setValueAtTime(v) { assert.ok(Number.isFinite(v)); this.value = v; },
 });
 const source = () => ({
-  connect: noop, frequency: param(), playbackRate: param(),
-  start(t, offset) { this.offset = offset; starts.push(this); },
+  connect(to) { this.out = to; }, frequency: param(), playbackRate: param(),
+  start(t, offset) { this.offset = offset; (this.buffer?.silent ? primes : starts).push(this); },
   stop(t) { if (t == null) this.stopped = true; },
 });
-let clock;
-globalThis.window = { AudioContext: class {
-  constructor() { clock = this; this.currentTime = 0; }
-  createGain() { return { gain: param(), connect: noop }; }
+// A silent one-frame unlock is separate from audible starts. Simulate a blocked first mobile gesture.
+let clock, blocked = true;
+window.AudioContext = class {
+  constructor() { clock = this; this.currentTime = 0; this.state = 'suspended'; this.sampleRate = 44100; }
+  createGain() { const gain = param(); gains.push(gain); return { gain, connect: noop }; }
+  createDynamicsCompressor() { return { threshold: {}, ratio: {}, knee: {}, attack: {}, release: {}, connect: noop }; }
+  createBuffer(ch, n) { assert.equal(n, 1); return { silent: true }; }
   createBufferSource() { return source(); }
   createOscillator() { return source(); }
-  decodeAudioData(name, done) { done({ name, duration: 61 }); }
+  decodeAudioData(name, done) { done({ name, duration: name === music ? 2673853 / 44100 : 0.7, sampleRate: 44100 }); }
   async suspend() { this.state = 'suspended'; }
-  async resume() { this.state = 'running'; }
-} };
+  async resume() { if (blocked) throw Error('gesture'); this.state = 'running'; }
+};
 globalThis.fetch = async (url) => {
   const name = url.split('/').pop().split('.')[0];
   requests.push(name);
@@ -71,17 +77,47 @@ settings.sound = settings.music = false;
 audio.unlock();
 assert.equal(requests.length, 0);
 settings.music = true;
-audio.sync();
+audio.prepare();
+await settle();
+assert.equal(starts.length, 0, 'decode ahead without autoplay');
+audio.unlock();
+await settle();
+assert.equal(starts.length, 0, 'rejected unlock leaves music stopped');
+blocked = false;
+audio.unlock();
 await settle();
 assert.deepEqual(requests, [music]);
 const loop = starts[0];
 assert.ok(loop.loop);
+assert.equal(primes.length, 2);
+assert.equal(loop.loopStart, 0);
+assert.equal(loop.loopEnd, 2673853 / 44100, 'gapless decoder keeps the whole track');
 settings.sound = true;
 audio.sync();
 audio.unlock();
 await settle();
 assert.equal(requests.length, sfx.length + 1);
 assert.equal(starts.length, 1, 'unlock must not layer a second music loop');
+const duck = gains[3];
+for (const play of [() => audio.pop(), () => audio.ui('rare'), () => audio.chain(1),
+  () => audio.mew({ failed: true }), () => audio.land({ kind: 'carrier', fill: 3, cap: 3 }),
+  () => synth([{ f0: 330, dur: 0.09 }]), () => audio.clear()]) {
+  clock.currentTime += 1;
+  const n = starts.length;
+  play();
+  const once = starts.length;
+  assert.ok(once > n);
+  for (let i = 0; i < 10; i++) play();
+  assert.equal(starts.length, once, 'no duplicate samples or notes within a frame');
+  assert.ok(duck.targets.at(-2)[0] < 1 && duck.targets.at(-1)[0] === 1, 'music ducks and recovers');
+}
+const winEnd = duck.targets.at(-1)[1];
+audio.ui('claim');
+assert.equal(duck.targets.at(-1)[1], winEnd, 'a click cannot shorten the win duck');
+assert.equal(starts.at(-1).out.gain.value, 0.9 * GAIN[starts.at(-1).buffer.name]);
+// The burst checks above play a failure meow first. Count only the knocks below.
+const mewsBefore = starts.filter(s => SFX.mew.includes(s.buffer?.name)).length;
+clock.currentTime += 2;
 const notes = (play) => {
   clock.currentTime += 0.3;
   const from = starts.length;
@@ -98,7 +134,7 @@ const hops = [0, 1, 2, 3].map((step) => notes(() => audio.chain(step))[0]);
 assert.ok(hops.every((f, i) => !i || f > hops[i - 1]), 'chain tune rises independently of the sample');
 notes(() => audio.mew());
 notes(() => audio.mew());
-assert.equal(starts.filter((s) => SFX.mew.includes(s.buffer?.name)).length, 1, 'nearby knocks share one meow');
+assert.equal(starts.filter((s) => SFX.mew.includes(s.buffer?.name)).length - mewsBefore, 1, 'nearby knocks share one meow');
 audio.clear();
 settings.sound = false;
 audio.sync();
@@ -124,5 +160,45 @@ audio.star(1);
 assert.equal(starts.length, hidden, 'no late reward sounds while hidden');
 document.hidden = false;
 document.dispatchEvent(new Event('visibilitychange'));
+// Resume is asynchronous on mobile, so wait for its promise before checking the restarted loop.
+await settle();
 assert.ok(starts.at(-1).loop);
+clock.state = 'interrupted';
+clock.onstatechange();
+assert.ok(starts.at(-1).stopped);
+audio.unlock();
+await settle();
+assert.ok(starts.at(-1).loop);
+settings.music = false;
+audio.sync();
+assert.ok(starts.at(-1).stopped);
+audio.pop();
+assert.ok(SFX.pop.includes(starts.at(-1).buffer.name), 'effects still play without music');
+assert.equal(requests.length, sfx.length + 1, 'toggles and interruptions reuse decoded buffers');
+// Some mobile decoders expose both MP3 padding regions.
+loop.buffer.duration = 60.682449;
+settings.music = true;
+audio.sync();
+const padded = starts.at(-1);
+assert.equal(padded.loopStart, 1105 / 44100);
+assert.equal(padded.loopEnd, (1105 + 2673853) / 44100);
+assert.ok(Math.abs(padded.offset - padded.loopStart - pos) < 1e-8);
+window.dispatchEvent(new Event('pagehide'));
+assert.ok(padded.stopped);
+const paused = starts.length;
+audio.unlock();
+synth([{ f0: 500 }]);
+assert.equal(starts.length, paused, 'pagehide also mutes without a visibility event');
+window.dispatchEvent(new Event('pageshow'));
+await settle();
+assert.equal(starts.length, paused + 1);
+assert.ok(starts.at(-1).loop);
+settings.music = settings.sound = false;
+audio.sync();
+const muted = starts.length;
+audio.unlock();
+audio.ui('click');
+synth([{ f0: 500 }]);
+assert.equal(starts.length, muted);
+assert.ok(starts.every(s => s.stopped));
 console.log(`check-sfx ok (${sfx.length} sfx + music, landing cues, mute, pause/resume)`);

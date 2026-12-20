@@ -87,7 +87,7 @@ import { bigText } from './kit/a11y.js';
 import { isBoss } from './game/boss.js'; // R17: CrazyGames happytime on boss clears
 import * as bossUi from './ui/boss.js'; // R11 boss lane: boss every 20 levels, chests (src/game/boss.js)
 import './ui/r19-ui.css'; // R19 ui lane: win stars, fail modal, map, settings, HUD fixes (last, so it wins ties)
-import './ui/r24-ui.css'; // R24 ui lane: win card one action, the Next link
+import './ui/r24-ui.css'; // campaign win card
 import * as talk from './ui/talk.js'; // R16: talking cats (board bubbles, café guest lines, Settings > Cat chatter)
 
 const HINT_COST = 60;
@@ -635,6 +635,8 @@ function startHome() {
     S.offerSeen = !!info.offer; // the Shop 'Offer' badge shows on one hub visit a day
     ui.cafe(info); // the Starter Bundle waits as a badge on the rail: never a pop-up over the room
   } else ui.home(homeInfo());
+  cui.hubNotices();
+  notice.showHub();
 }
 
 // one-line hint card: the tutorial levels and the teaching level of each new mechanic
@@ -643,6 +645,7 @@ Object.assign(TUT_KEY, cui.TUT);
 
 function startLevel(n, daily = false, show = false) {
   hideClue();
+  const advancing = !daily && !show && ui.screen === 'win' && n === S.n + 1;
   const losses = !daily && !show && campaignLosses(n);
   S.fails = losses ? { n, k: losses } : null;
   S.afterClaim = null; // the "come back" note lives for one hub visit
@@ -690,7 +693,9 @@ function startLevel(n, daily = false, show = false) {
       save.data.purr.seatLv = n;
       save.commit();
       track('purr_bonus', { k, n });
-      perks.push(t(k > 1 ? 'purrBonusToast2' : 'purrBonusToast'));
+      const bonus = k > 1 ? 'purrBonusToast2' : 'purrBonusToast';
+      if (advancing) notice.defer('purr', () => t(bonus));
+      else perks.push(t(bonus));
     }
   }
   if (!daily && !show && save.data.purr.seatLv === n) board.meta.benchSize++;
@@ -706,7 +711,9 @@ function startLevel(n, daily = false, show = false) {
     save.data.cafe.scoopLevel = n;
     save.data.boosters.scoop++;
     save.commit();
-    perks.push(t('perkScoopToast', { name: cafe.perkOwner('scoop').name }));
+    const name = cafe.perkOwner('scoop').name;
+    if (advancing) notice.defer('scoop', () => t('perkScoopToast', { name }));
+    else perks.push(t('perkScoopToast', { name }));
   }
   if (!special && shopRules.cushionAt(save.data, n)) { board.meta.benchSize++; save.commit(); perks.push(t('shCushOn')); } // shop Extra Cushion (src/game/shop.js)
   // a bench of a different size than last level is announced once (hard levels bring a smaller one)
@@ -723,8 +730,9 @@ function startLevel(n, daily = false, show = false) {
   // R11 fix round 2 (sol-r12-2 pres): every curated board (7 or 8 rows, L9 included) gets the card: since fix round 1 the
   // board keeps a measured slot for it, so L9's full rule reads on two lines instead of an ellipsised toast
   if (curLine && !curCard(board)) perks.push(curLine);
+  const shapeTip = advancing && sui.inlineTip(board);
   const tut = puzzle ? ruleOf(puzzle) : memory ? t(memory.goal.kind === 'seats' ? 'memSeats' : 'memChain', memory.goal) :
-    friend ? t('dareTeach') : !special && TUT_KEY[n] ? t(TUT_KEY[n]) : curCard(board) ? curLine : '';
+    friend ? t('dareTeach') : !special && TUT_KEY[n] ? t(TUT_KEY[n]) : curCard(board) && curLine ? curLine : shapeTip || '';
   S.tutDrop = !!tut; // the hint card collapses after the first tap (R13: the tutorials too, one line each)
   S.scare = !special && n === 4 ? 1 : 0; // L4: one nudge once a park has cost the win
   S.scareMoves = 0;
@@ -735,7 +743,7 @@ function startLevel(n, daily = false, show = false) {
   // slot fits the taller of the rule and the cue that may replace it mid-level (the pair parked / every seat full)
   const tbs = tut ? [tut, ...(!friend && !special && !TUT_KEY[n] && board.meta.cur ? [t(board.meta.cur === 'pair' ? 'curPairPark' : 'curFull')] : [])].map(tutBox) : [];
   const tb = tbs.length ? tbs.reduce((x, y) => (y.h > x.h ? y : x)) : null;
-  game.load(board, { extraBottom: tut ? 64 : 0, tipExtra: tb ? tb.extra : 0, tutH: tb ? tb.h : 0 });
+  game.load(board, { instantWin: !special && !isBoss(n), extraBottom: tut ? 64 : 0, tipExtra: tb ? tb.extra : 0, tutH: tb ? tb.h : 0 });
   game.rulesTeach = friend;
   game.waitTags = !special && (n === 4 || (!!board.meta.cur && tries >= 3)); // L4's clue: the free cats show how many carriers they would wait on a cushion (R11 fun: a curated lesson's 3rd try brings it back)
   game.pairCost = !special && board.meta.cur === 'pair' && n === 9 ? t('pairSeats') : ''; // R11 fix round 1: L9's pair wears its seat cost before the first tap (game/r11-fun.js); R12: L10 (the old L9) is the test, no tag over its row-6 cats
@@ -747,16 +755,16 @@ function startLevel(n, daily = false, show = false) {
   const showTitle = puzzle ? t('pzHud', { name: shopOf(puzzle).keeper.name, n: chapterOf(puzzle).indexOf(puzzle) + 1 }) : memory ? t('memHud', { n }) : !show ? false : show.kind === 'replay' ? t('level', { n }) : show.kind === 'practice' ? t('practiceHud', { n }) :
     friend ? t('dareTitle') : show.kind === 'rush' ? t('rush') : t('showBoardN', { k: show.k.toUpperCase() });
   ui.play({ ...hudInfo(), level: n, daily, show: showTitle, memory: !!memory || !!puzzle, rush: timed(), tut });
-  cui.levelStart(n, !!special, board, !puzzle); // pack room + chip, pack / new-piece cards (a puzzle marks no piece seen)
-  const shapeCard = sui.levelStart(n, !!special, board); // shape lane: one-time card for the first shaped / folded board
-  ordUi.startOrder(n, board, special, S.teach || shapeCard); // adoption order: intro card + the keeper strip (normal levels only); R16: a lesson board keeps to its one message
-  bossUi.levelStart(n, !!special, board); // boss lane: intro card, HP nameplate, board frame (boss levels)
+  cui.levelStart(n, !!special, board, !puzzle, advancing); // pack room + chip, pack / new-piece cards (a puzzle marks no piece seen)
+  const shapeCard = !advancing && sui.levelStart(n, !!special, board); // shape lane: one-time card for the first shaped / folded board
+  ordUi.startOrder(n, board, special, advancing || S.teach || shapeCard); // adoption order: intro card + the keeper strip (normal levels only); R16: a lesson board keeps to its one message
+  bossUi.levelStart(n, !!special, board, advancing); // boss lane: intro card, HP nameplate, board frame (boss levels)
   track('level_start', { n, daily, show: !!show });
   const attempt = game.state;
   if (losses >= 2) setTimeout(() => giveClue(n, attempt), 700);
   if (!special && n === 4) funnel('l4_start');
   if (!special && n === 10) funnel('l10_reach');
-  perks.forEach((p, i) => setTimeout(() => {
+  if (!advancing) perks.forEach((p, i) => setTimeout(() => {
     if (game.state === attempt && !game.over && attempt.aliveCount > 0) ui.toast(p, '', p === curLine ? notice.PRI.crit : notice.PRI.flav);
   }, 500 + i * 1500));
 }
@@ -831,6 +839,7 @@ function onShowWin() {
 }
 
 function onWin(stars) {
+  notice.reset();
   ui.setTut('');
   S.dailyFirst = false;
   if (S.show?.kind === 'memory') {
@@ -931,24 +940,19 @@ function onWin(stars) {
   if (first) for (const [lv, k] of [[1, 'l1'], [3, 'l3'], [10, 'l10']]) if (S.n === lv) funnel(k);
   audio.clear();
   haptics.success();
-  const nextTask = !S.daily && d.level >= CAFE_FROM ? cafe.ALL_TASKS.find((x) => !cafe.isBuilt(x.id)) : null;
   const th = !S.daily ? threadInfo() : null;
-  // R24: Build shows only when the very build the card names is affordable now (not just "some" build), and it opens that build
-  // R26: without a thread the card names the hub's one next step (cafe.nextStep), a Cat Street piece when that is it
-  const ns = nextTask && !th ? cafe.nextStep() : null;
-  const bTask = th ? cafe.ALL_TASKS.find((x) => x.id === th.id) || nextTask : ns && ns.street ? { ...ns.task, id: 'street' } : nextTask;
+  const step = !S.daily && d.level >= CAFE_FROM ? cafe.nextStep() : null;
+  const streetTask = () => ({ ...street.nextTask(d), id: 'street' });
+  let bTask = th ? cafe.ALL_TASKS.find(x => x.id === th.id) : step?.street ? streetTask() : step?.task;
+  // A resident thread can recommend a pricier task. Keep the cheaper street build reachable.
+  if (bTask && !cafe.canAfford(bTask) && cafe.streetOpen()) bTask = streetTask();
   const canBuild = !!bTask && cafe.canAfford(bTask);
-  // R16 (sol-r15 fix 1): the first ~30 minutes stay on one track: Next plus one café line on the win card, and the first
-  // affordable build leads one win card only (after that the café line stays a quiet Build button)
-  const early = !S.daily && S.n <= EARLY;
-  const buildMain = canBuild && !!nextTask && !d.meta.buildNudge; // R26 P0: it leads the card even beside an adoption (ui.win), so it is spent only when shown
+  const buildMain = canBuild && !d.meta.buildNudge;
   if (buildMain) d.meta.buildNudge = 1;
-  // the title follows how cleanly it went, not the star payout
   const peak = game.state ? game.state.benchPeak : 0;
   const title = score.paws === 3 ? 'winTitle' : score.paws === 2 ? 'winTitle2' : 'winTitle1';
-  const res = cafe.RESIDENTS.filter((r) => cafe.isBuilt(r.task.id)).at(-1); // the newest resident peeks over the card
-  const nr = nextTask && cafe.nextResident();
-  const cafeNext = nextTask && { buildId: bTask.id, buildSprite: bTask.sprite, buildHouse: bTask.house && bTask.house.id, buildName: cafe.loc(bTask.name), buildCost: bTask.cost || 1, sprite: nextTask.sprite, cost: nextTask.cost || 1, name: cafe.loc(nextTask.name), stars: cafe.stars(), res: nr && { id: nr.id, name: nr.name, left: Math.max(0, cafe.starsToResident(nr) - cafe.stars()) }, thread: th };
+  const res = cafe.RESIDENTS.filter((r) => cafe.isBuilt(r.task.id)).at(-1);
+  const cafeNext = canBuild && { buildId: bTask.id, buildSprite: bTask.sprite, buildHouse: bTask.house?.id, buildName: cafe.loc(bTask.name), buildCost: bTask.cost || 1, stars: cafe.stars() };
   threadStep('win', th);
   // what the player pulled off, from their own moves only: the best bench chain, a clear without parking
   const ach = [];
@@ -956,21 +960,20 @@ function onWin(stars) {
   if (peak === 0) ach.push({ k: 'nobench', text: t('achNoBench') });
   // the win card is the payoff moment: never an upsell on it (the Starter Bundle shows once, on a lost bench instead)
   const pay = parts.length > 1 || (parts[0] && parts[0].k === 'payReplay') ? parts.map((p) => `${t(p.k, { n: p.v })} +${p.n}`).join(' · ') : '';
-  // R11 fix 2: the replay card keeps only the order bonus in words (the rest of the breakdown is the coin chip's title)
-  const payHi = parts.filter((p) => p.k === 'payUrgent' || p.k === 'payVip').map((p) => `${t(p.k, { n: p.v })} +${p.n}`).join(' · ');
-  ui.win({ stars, score, title, cheer: { winTitle: 'cheer3', winTitle2: 'cheer2', winTitle1: 'cheer1' }[title], res: res && res.id, coins: reward, coinsBefore: d.coins - reward, pay, payHi, peek: peekColor(), cafeStars, canBuild, buildMain, cafeNext, purr: early ? '' : chest ? [t('streakChest', { n: d.daily.streak }), purr].filter(Boolean).join(' · ') : purr, drec: drecNew ? drecInfo(drecNew) : null, ach, adopt: S.quickAdopt || '', ...shareOn() });
-  rret.winCard(rtg.winDay(d, dayNum()), rtg.tomorrow(d, { day: dayNum(), res: resOwned(), dailyDone: d.daily.doneDay === todayKey(), streak: streak() })); // R11 ret; R17: from day 1 (one line early)
+  cui.onWin(S.n, first); // include any pack payout in the final HUD total
+  ui.win({ campaign: !S.daily, stars, score, title, cheer: { winTitle: 'cheer3', winTitle2: 'cheer2', winTitle1: 'cheer1' }[title], res: res && res.id, coins: reward, coinsBefore: d.coins - reward, pay, peek: peekColor(), cafeStars, canBuild, buildMain, cafeNext, purr: chest ? [t('streakChest', { n: d.daily.streak }), purr].filter(Boolean).join(' · ') : purr, drec: drecNew ? drecInfo(drecNew) : null, ach, ...shareOn() });
+  const wins = rtg.winDay(d, dayNum());
+  if (S.daily) rret.winCard(wins, rtg.tomorrow(d, { day: dayNum(), res: resOwned(), dailyDone: d.daily.doneDay === todayKey(), streak: streak() }));
   save.commit();
   const wonAttempt = game.state;
   for (let i = 0; i < score.paws; i++) setTimeout(() => {
     if (game.state === wonAttempt && ui.screen === 'win') audio.star(i);
   }, 300 + i * 300);
-  cui.onWin(S.n, first); // a pack's last level: its reward and host
-  // R17: a first clear's base coins can be doubled once with a rewarded ad (a small button under Next), capped per day
-  S.dcBase = first && reward > 0 && ads.available() && econ.dcLeft(d, dayNum()) > 0 ? reward : 0;
+  // Only a boss clear offers an optional double payout.
+  S.dcBase = first && isBoss(S.n) && reward > 0 && ads.available() && econ.dcLeft(d, dayNum()) > 0 ? reward : 0;
   S.dcToken = S.winToken;
   if (S.dcBase && money.dcOffer(S.dcBase)) ads.offer('dcoins');
-  if (first && (stars === 3 || isBoss(S.n))) portal.happytime(); // CrazyGames: a boss or a super-hard clear only
+  if (first && isBoss(S.n)) portal.happytime();
   clipPreview();
 }
 
@@ -1023,14 +1026,15 @@ function shareOn(extra) {
   else if (noBenchWin()) k = 'sweep';
   else if (c >= 3) k = 'chain';
   if (!friend && c > (d.meta.bestChain || 0)) d.meta.bestChain = Math.min(8, c);
-  const nudge = k === 'first3';
+  const campaign = !S.daily && !S.show;
+  const nudge = !campaign && k === 'first3';
   if (nudge) d.meta.shareNudge = 1;
   save.commit();
-  if (k) track('share_offer_' + k);
+  if (!campaign && k) track('share_offer_' + k);
   if (nudge) track('share_nudge', { n: S.n });
   S.moment = k;
   const head = { first3: t('momFirst3', { n: c }), best: t('momBest', { n: c }), sweep: t('momSweep'), daily: t('momDaily'), gold: t('momGold'), rush3: t('momRush') }[k] || '';
-  return { chain: preview, dare: !!k, nudge, moment: head, rec: canRecord() && !clip.failed() };
+  return { chain: campaign ? clip.has() : preview, dare: !campaign && !!k, nudge, moment: campaign ? '' : head, rec: canRecord() && !clip.failed() };
 }
 // R11: the win card shows the peak still on its first frames and records nothing. The real-time encode (a second game
 // replayed at 30 fps, the win card's 100 ms frames on a slow phone) starts only when the player taps Share clip: the
@@ -1041,9 +1045,9 @@ function clipPreview() {
   S.clipTimer = setTimeout(() => {
     if (token !== S.winToken || ui.screen !== 'win' || !clip.has()) return;
     const cv = document.querySelector('#modal .chainclip canvas');
+    document.querySelectorAll('#modal [data-act=shareclip]').forEach((b) => { b.hidden = false; });
     if (cv) clip.start(cv);
-    document.querySelectorAll('#modal [data-act=shareclip], #modal .clipshare').forEach((b) => { b.hidden = false; }); // the card's thumbnail and the sheet's clip button
-    vir.onWinCard(); // R11 vir: the QR card is drawn (the video waits for a tap)
+    if (S.daily || S.show) vir.onWinCard(); // campaign QR rendering waits for the share sheet
   }, 60); // one frame after the card mounts: the card's pop-in starts before the replay to the peak runs
 }
 // R11 fix round 1: the line under the thumbnail: "Preparing video" until the clip is ready, then "Send video"
@@ -1381,7 +1385,10 @@ const actions = {
   },
   ptexport() { playtest.download(); },
   perfgpu() { toggleGpu(); ui.settings(settingsInfo()); }, // r10 perf: the opt-in PixiJS board renderer
-  click: (el) => audio.ui(uiKind(el)),
+  click(el) {
+    if (el.dataset.act === 'next') audio.stopEffects(); // leave win notes behind, keep the tap
+    if (el.dataset.act !== 'toggle' || el.dataset.k !== 'sound') audio.ui(uiKind(el));
+  },
   play: () => tryStart(save.data.level),
   daily: () => tryStart(dailyLevel(), true),
   cafe: () => startHome(),
@@ -1389,7 +1396,7 @@ const actions = {
     const task = cafe.ALL_TASKS.find((x) => x.id === id);
     startHome();
     if (id === 'street' && S.mode === 'cafe') { hub.roomMode(); ui.setCafeView('street'); ui.cafe(cafeInfo()); return; } // a Cat Street piece: the street
-    if (task && S.mode === 'cafe') { hub.roomMode(); S.area = task.area; ui.cafe(cafeInfo()); } // R26 P0: the café room, not the level map
+    if (task && S.mode === 'cafe') { hub.roomMode(); ui.setCafeView('room'); S.area = task.area; ui.cafe(cafeInfo()); } // R26 P0: the café room, not the level map
   },
   starter() { if (!starterOpen()) return; ui.starter(); track('starter_open', { from: S.mode }); },
   cafeback() { ui.cafe(cafeInfo()); },
@@ -1953,7 +1960,7 @@ const actions = {
     if (S.daily) return startHome();
     const n = S.n;
     const token = S.winToken;
-    if (ads.shouldShowInterstitial(n)) await ads.interstitial();
+    if (isBoss(n) && ads.shouldShowInterstitial(n)) await ads.interstitial();
     if (S.mode !== 'play' || ui.screen !== 'win' || token !== S.winToken) return; // the player went Home while the ad ran
     tryStart(n + 1);
   }),
@@ -2010,7 +2017,10 @@ const actions = {
     audio.ui('coin');
     ui.toast(t('dcGot', { n: got }));
   }),
-  daresheet: () => track('share_sheet'), // R17: the standout win's Dare a friend sheet opened (ui.js toggles it)
+  daresheet() {
+    track('share_sheet');
+    if (!S.daily && !S.show) vir.onWinCard();
+  },
   // Share / Dare a friend: the challenge (text + link to this exact board), at once
   async share() {
     if (S.sharing) return;
@@ -2035,6 +2045,7 @@ const actions = {
     save.data.settings[k] = !save.data.settings[k];
     save.commit();
     if (k === 'music' || k === 'sound') audio.sync();
+    if (k === 'sound' && save.data.settings.sound) audio.ui('tab');
     if (k === 'big') bigText(save.data.settings.big);
     ui.settings(settingsInfo());
   },
@@ -2190,8 +2201,10 @@ async function boot() {
   pwa.setIdle(() => ['home', 'cafe'].includes(ui.screen) && !ui.sheet && !document.querySelector('#modal, #arrival, #cafecard'));
   pwa.onChange(() => { if (ui.screen === 'settings') ui.settings(settingsInfo()); });
   document.documentElement.lang = save.data.settings.lang;
-  window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
-  window.addEventListener('keydown', () => audio.unlock(), { once: true });
+  // Touch activation can arrive on release. Keep retrying after OS interruptions.
+  for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']) {
+    window.addEventListener(type, audio.unlock, { capture: true, passive: true });
+  }
   // R17 CrazyGames build only: the SDK loads beside the assets; the first screen waits for both (at most 8 s for the SDK)
   const portalUp = portal.initPortal().then((ok) => { if (ok) { portal.loading(true); portal.checkAdblock(); } });
   const loader = document.getElementById('loading');
@@ -2201,7 +2214,9 @@ async function boot() {
   // R26 perf: a player who opens on a board (L1-3) waits only for its colours' art, one who opens on the café hub for none;
   // the rest follows in the background (a board whose art is still on the way waits for it: assets.js artFor)
   const first = save.data.level < CAFE_FROM ? [...new Set(boardOf(save.data.level).cats.map((c) => c.color))] : [];
-  await loadAssets(fraction => { meter.value = fraction; }, first);
+  const art = loadAssets(fraction => { meter.value = fraction; }, first);
+  audio.prepare(); // let the board art start first, then warm audio in parallel
+  await art;
   await portalUp;
   portal.loading(false);
   bigText(save.data.settings.big); // R13 a11y: Settings > Bigger text

@@ -151,8 +151,9 @@ export function init(opts) {
   });
   wrap('chain', (e) => {
     if (G.demo || !e || e.n < 3) return; // big chains only
+    const attempt = G.state;
     setTimeout(() => { // R20: a beat after the chain banner has taken the board (the director then holds the line until it is gone)
-      if (!G.state) return;
+      if (G.state !== attempt || !attempt?.aliveCount) return;
       const p = G.benchPos(Math.floor(G.state.benchSize / 2)); // Sol r16: over the bench, clear of the carrier counts
       say('chain', p.x, p.y - p.bw * 0.5, true);
     }, 60);

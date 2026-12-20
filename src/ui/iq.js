@@ -1,4 +1,4 @@
-// R10 "iq" lane UI: the level clock in the play HUD, the time row on the win card, Record Run (5 boards on one clock)
+// R10 "iq" lane UI: the level clock in the play HUD, Record Run (5 boards on one clock)
 // and the Records sheet (Levels with time medals + replay, Run, Stats with Cat IQ, Rank list). It hooks in from one
 // init() call in main.js: it wraps game.load / game.on.free / game.on.win, adds its own actions, and puts a Records
 // button on the café's right rail. The rules live in src/game/iq.js; state under save.data.iq.
@@ -71,9 +71,10 @@ export function init(ctx) {
       clk.done = true;
       if (clk.acc > 0) rec = iq.recordClear(save.data, clk.n, clk.acc, clk.par, clk.kind);
     }
+    document.getElementById('iqclk')?.remove(); // records stay available on the hub
     win(stars); // main.js commits the save
     save.commit();
-    if (rec) { winRow(rec); track('iq_time', { n: clk.n, ms: rec.ms, medal: rec.medal, best: rec.best ? 1 : 0 }); }
+    if (rec) track('iq_time', { n: clk.n, ms: rec.ms, medal: rec.medal, best: rec.best ? 1 : 0 });
   };
   Object.assign(C.actions, actions);
   // the Records button on the café's right rail (the hub re-mounts #ui; the button follows)
@@ -102,7 +103,7 @@ export function init(ctx) {
     } else if (clk) {
       if (clk.t0 && isWon(game.state)) { stopC(clk); clk.done = true; }
       let el = document.getElementById('iqclk');
-      if (!el && C.ui.screen === 'play') el = hudClock();
+      if (!el && !clk.done && C.ui.screen === 'play') el = hudClock();
       if (el) { el.querySelector('b').textContent = iq.fmt(elapsed(clk)); dock(el); }
     }
   }, 100);
@@ -169,26 +170,6 @@ function hudRun() {
   hud.querySelector('#iqrunclk')?.remove();
   hud.insertAdjacentHTML('beforeend', `<div class="rushclock iqrunclk" id="iqrunclk" aria-live="off">${iq.fmt(run.ms + elapsed(run.bc), true)}</div>`);
   return document.getElementById('iqrunclk');
-}
-
-// ---- the win card: this clear's time, a new best, the medal and the next cut ----
-function winRow(rec, tries = 0) {
-  const card = document.querySelector('#modal .card.win');
-  // a first clear plays the adoption ceremony (orders lane) before the card: wait for it (about 3 s, a tap skips)
-  if (!card) { if (tries < 50 && C.S.mode === 'play') setTimeout(() => winRow(rec, tries + 1), 120); return; }
-  if (card.querySelector('.iqwin, .iqchip')) return;
-  const tt = iq.fmt(rec.ms, true);
-  const fresh = rec.best && rec.prev;
-  const sub = t('iqMedal' + rec.medal) + (rec.cut ? ' · ' + t('iqNextCut', { m: t('iqM' + rec.cut.m), t: iq.fmt(rec.cut.ms) }) : '');
-  const calm = reduced() ? 'calm' : '';
-  // R11 fix 2: time and medal are ONE badge (medal art, the time, best / last / medal name under it) in the card's
-  // header: beside the title on the compact card, beside the stars on the big one; the next cut is its tooltip
-  const chip = `<div class="iqchip ${fresh ? 'best' : ''} ${calm}" title="${esc(sub)}">${medalImg(rec.medal, 'iqwm')}<span><b>${tt}</b><small>${esc(fresh ? t('iqChipBest') : rec.prev ? t('iqRunPrev', { t: iq.fmt(rec.prev, true) }) : t('iqMedal' + rec.medal))}</small></span></div>`;
-  const cwt = card.querySelector('.cwtop .cwt');
-  const stars = card.querySelector('.stars');
-  if (cwt) cwt.querySelector('h2.title').insertAdjacentHTML('afterend', chip);
-  else if (stars) stars.insertAdjacentHTML('afterend', chip); // R19: below the three star slots, never inside the row
-  else (card.querySelector('h2.title') || card.firstElementChild).insertAdjacentHTML('afterend', chip);
 }
 
 // ---- Record Run ----

@@ -48,11 +48,8 @@ function ratingRow({ paws }) {
   return `<button class="stars rating n${paws}" data-act="rating" aria-label="${t('rating')} ${paws}/3">${slots}</button>`;
 }
 const SHARE_SVG = '<svg class="shi" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke-width="3" stroke-linecap="round"/></svg>';
-// Share clip: sits on the clip preview (main.js reveals it with the peak still); the first tap records the clip, the
-// next one sends it (R11: nothing records until the player asks)
-// R11 fix 2: the clip button names what the first tap does (makes the video, a few seconds), not "Share"; Dare a friend
-// stays the one-tap link
-const CLIP_BTN = (rec, act = 'shareclip') => `<button class="clipshare" data-act="${act}" hidden aria-label="${t(rec ? 'clipMake' : 'shareClipBtn')}">${SHARE_SVG}<span>${t(rec ? 'clipMake' : 'shareClipBtn')}</span></button>`;
+// The thumbnail opens sharing options. Recording only starts on the clip action in that sheet.
+const CLIP_BTN = () => `<button class="clipshare" data-act="daresheet" aria-label="${t('share')}">${SHARE_SVG}</button>`;
 const SHARE_ROUND = () => `<button class="round share" data-act="share" aria-label="${t('share')}">${SHARE_SVG.replace(' class="shi"', '')}</button>`;
 const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const r7c = (name, cls = '') => `<img class="${cls} cfb" src="${assetUrl('r7/' + name + '.webp')}" alt="" draggable="false">`;
@@ -195,6 +192,7 @@ function flyCoins(from, to) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { hc.textContent = to; return; }
   hc.textContent = from;
   setTimeout(() => {
+    if (!card.isConnected) return;
     const k0 = card.getBoundingClientRect();
     const b = (pill?.querySelector('img') || hc).getBoundingClientRect();
     const o = document.body.getBoundingClientRect(); // the wide-screen body (translateZ) is the fixed coins' containing block
@@ -218,43 +216,13 @@ function flyCoins(from, to) {
       ], { duration: 620, delay: i * Math.round(420 / n), easing: 'cubic-bezier(.4,0,.7,1)', fill: 'both' });
       k.onfinish = () => {
         c.remove();
+        if (!card.isConnected) return;
         if (document.getElementById('coins') === hc && ++landed === n) hc.textContent = to;
         if (pill) { pill.classList.remove('bump'); void pill.offsetWidth; pill.classList.add('bump'); }
         coinLand(pill, i, n);
       };
     }
   }, 500);
-}
-
-// win card: one star flies from the stars into the next-build meter, which then fills
-function flyStar(cn, n) {
-  const bar = document.querySelector('#modal .cafebar .bar i');
-  const src = document.querySelector('#modal .reward.st img');
-  if (!bar) return;
-  const need = Math.max(1, cn.buildCost), have = Math.min(cn.stars, need); // R24: the bar is the named build's
-  const to = Math.min(100, Math.round((have / need) * 100));
-  const from = Math.min(100, Math.round((Math.max(0, have - n) / need) * 100));
-  if (reduced() || !src) return;
-  bar.style.width = from + '%';
-  setTimeout(() => {
-    const a = src.getBoundingClientRect();
-    const b = bar.parentElement.getBoundingClientRect();
-    const s = document.createElement('img');
-    s.src = assetUrl('r7/hud_star.webp');
-    s.className = 'flycoin flystar';
-    const o = document.body.getBoundingClientRect(); // the wide-screen body is the containing block
-    s.style.left = a.left - o.left + a.width / 2 - 18 + 'px';
-    s.style.top = a.top - o.top + a.height / 2 - 18 + 'px';
-    document.body.appendChild(s);
-    const dx = b.left + (b.width * to) / 100 - (a.left + a.width / 2);
-    const dy = b.top + b.height / 2 - (a.top + a.height / 2);
-    const k = s.animate([
-      { transform: 'translate(0,0) scale(1.3) rotate(0)' },
-      { transform: `translate(${dx * 0.5}px,${dy * 0.3 - 50}px) scale(1.1) rotate(180deg)`, offset: 0.45 },
-      { transform: `translate(${dx}px,${dy}px) scale(.5) rotate(360deg)` },
-    ], { duration: 700, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'both' });
-    k.onfinish = () => { s.remove(); bar.style.width = to + '%'; bar.parentElement.classList.add('bump'); };
-  }, 1100);
 }
 
 // zoomed-out townhouse: floors stacked from the street up, the floor under construction with its crane and star cost,
@@ -630,95 +598,72 @@ export const ui = {
       ? `<div class="peek respeek">${r7c('res7_' + info.res + '_idle')}<i class="cheer">${t(info.cheer)}</i></div>`
       : r7c('cat_head_' + info.peek + '_happy', 'peek');
     const cn = info.cafeNext;
-    const nr = cn && cn.res;
-    // the café bar: with a thread it is that resident (portrait, the exact remaining action, the stars toward them),
-    // else the next build; a build the stars already cover makes it a button (Build! on it), and Next never moves
-    // R24: the bar shows only on the first affordable build: it names that build and the primary button below opens it
-    const go = !!info.buildMain && !!info.canBuild && !!cn && !info.friend; // R26 P0: the one-time invitation leads even over an adoption (main.js spends it)
-    const cafeBar = (slim) => {
-      if (!go) return '';
+    const go = !!info.buildMain && !!info.canBuild && !!cn && info.campaign;
+    const cafeBar = () => {
       const icon = cn.buildHouse ? r7c('street_' + cn.buildHouse) : AREAS.flatMap((a) => a.tasks).some((x) => x.id === cn.buildId) ? r7c('decor_' + cn.buildId) : cimg(cn.buildSprite);
       const need = cn.buildCost, have = Math.min(cn.stars, need);
-      return `<div class="cafebar${slim ? ' slim' : ''} go"><span class="ticon">${icon}</span><div class="cbtxt"><small>${t('cafeNext', { name: cn.buildName })}</small><div class="bar"><i style="width:100%"></i><em>${img('ui_star.webp')}${have}/${need}</em></div></div></div>`;
+      return `<div class="cafebar slim go"><span class="ticon">${icon}</span><div class="cbtxt"><small>${t('cafeNext', { name: cn.buildName })}</small><div class="bar"><i style="width:100%"></i><em>${img('ui_star.webp')}${have}/${need}</em></div></div></div>`;
     };
-    // R24: ONE primary button: Next, or Build (the first affordable build) with Next as a quiet link under it
-    const buildBtn = `<button class="btn" data-act="winbuild" data-id="${cn ? cn.buildId : ''}">${t('build')}</button>`;
-    const nextLink = `<button class="link wnext" data-act="next">${t('next')}</button>`;
-    // R11 fix 2: ONE main reward row under the header: the cat adopted on this clear, else a build that is ready
-    const barMain = go; // R16: only the first affordable build leads the card
-    const rrow = `<div class="rrow${info.adopt || barMain ? ' mini' : ''}"${info.pay ? ` title="${escHtml(info.pay)}"` : ''}>${info.coins ? `<div class="reward cn">${img('ui_coin.webp')}<b>+${info.coins}</b></div>` : ''}${info.cafeStars ? `<div class="reward st">${img('ui_star.webp')}<b>+${info.cafeStars}</b></div>` : ''}${info.ribbons ? `<div class="reward st rb">${ribbonSvg}<b>+${info.ribbons}</b></div>` : ''}</div>`;
+    const rewardRow = (extra = '') => `<div class="rrow${info.campaign ? ' mini' : ''}"${info.pay ? ` title="${escHtml(info.pay)}"` : ''}>${info.coins ? `<div class="reward cn">${img('ui_coin.webp')}<b>+${info.coins}</b></div>` : ''}${info.cafeStars ? `<div class="reward st">${img('ui_star.webp')}<b>+${info.cafeStars}</b></div>` : ''}${info.ribbons ? `<div class="reward st rb">${ribbonSvg}<b>+${info.ribbons}</b></div>` : ''}${extra}</div>`;
     const ach = (info.ach || []).slice(0, 1).map((a) => `<li class="a-${a.k}">${a.text}</li>`).join('');
-    // where the coins came from (base, tidy bench, hard level, café perks): a low payout explains itself
-    const pay = ''; // R24: the payout breakdown stays in the coin chip's title
     // a friend challenge: how it went, both scores side by side and the round of the back-and-forth
     // R19: ONE line. A loss never cheers: "You x2 vs Deniz x4" (the title says "So close!"); a win or tie keeps its headline
     const dres = info.friend ? `<div class="dres ${info.friend.res}">${info.friend.res === 'miss' && info.friend.vs ? `${escHtml(info.friend.vs[1])} <i class="dvsx">vs</i> ${escHtml(info.friend.vs[0])}` : info.friend.line}</div>` : '';
     // a share moment (first chain x3, a new best, a clean sweep, today's Daily, Show gold, Rush top 3): its own headline
     const moment = info.moment ? `<div class="moment">${escHtml(info.moment)}</div>` : '';
-    // the replay card keeps its story ON the thumbnail (the moment's headline, else what the player pulled off) and the
-    // café bar in the column beside it, so the card is header, main reward row, replay row, buttons
-    const clipDet = info.moment ? `<div class="clipdet"><i class="mom">${escHtml(info.moment)}</i></div>` : ach ? `<div class="clipdet">${(info.ach || []).slice(0, 1).map((a) => `<i class="a-${a.k}">${a.text}</i>`).join('')}</div>` : '';
-    // R17 (sol-r16 fix 2): a standout win on the big card has ONE share button, Dare a friend; the link, the replay and
-    // the QR card sit in its sheet (inside #modal, so the clip hooks in main.js still find the canvas and the button)
-    const sheet = (!!info.dare || !!info.chain) && !info.friend; // R24: any chain replay lives in the sheet too: one share start
-    const onCard = info.chain && !sheet && !info.friend; // the replay thumbnail stays on the card only without the sheet (and never on a dare result)
-    const clipHd = (btn) => `<div class="cliphd"><div class="chainclip"><canvas width="180" height="320" aria-hidden="true"></canvas>${clipDet}${btn}</div><i class="clipcap" aria-hidden="true"></i></div>`;
-    const hilite = onCard
-      ? `<div class="hilite">${clipHd(CLIP_BTN(info.rec))}<div class="hcol">${dres}${rrow}${info.payHi ? `<div class="ordpay">${info.payHi}</div>` : ''}${barMain ? '' : cafeBar(true)}</div></div>`
-      : `${pay}${ach ? `<ul class="ach inline">${ach}</ul>` : ''}`;
+    const sheet = (info.dare || info.chain) && !info.friend;
+    const clipHd = () => `<div class="cliphd"><div class="chainclip"><canvas width="180" height="320" aria-hidden="true"></canvas></div><i class="clipcap" aria-hidden="true"></i></div>`;
     const homeRound = `<button class="round" data-act="home" aria-label="${t('home')}"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></button>`;
-    // an ordinary clear gets a compact result low on the screen: one thumb action (Next); the big card is kept for hard
-    // levels, a chain replay, a resident ready to move in, the daily and the Show / Rush boards
-    const compact = !info.show && !info.again && info.stars < 2 && !(nr && nr.left <= 0); // a chain loops as a thumbnail in it
-    if (compact) {
-      // R19 declutter: no achievement chips when the moment already names the feat, no QR card button (share keeps the link)
-      const main = (barMain ? cafeBar(true) : '') || info.adopt;
-      const csheet = !!info.chain && !info.friend; // R24: ONE share start: the replay thumbnail and the share button open the same dare sheet (the link first, the clip an option inside)
-      const cShare = csheet ? shareBtn.replace(cardBtn(), '').replace('data-act="share"', 'data-act="daresheet"') : shareBtn.replace(cardBtn(), '');
-      const head = info.chain ? `<div class="cliphd"><div class="chainclip mini"><canvas width="180" height="320" aria-hidden="true"></canvas>${CLIP_BTN(info.rec, 'daresheet')}</div><i class="clipcap" aria-hidden="true"></i></div>` : info.res ? r7c('res7_' + info.res + '_idle', 'cpeek') : r7c('cat_head_' + info.peek + '_happy', 'cpeek');
+    // Campaign clears share one stable layout at every difficulty. Only the first invitation swaps the actions.
+    if (info.campaign || (!info.show && !info.again && info.stars < 2)) {
+      const campaign = info.campaign;
+      const build = info.canBuild && cn ? `<button class="${go ? 'btn' : 'build-small'}" data-act="winbuild" data-id="${cn.buildId}">${t('build')}</button>` : '';
+      const next = `<button class="${go ? 'link wnext' : 'btn'}" data-act="next">${t(campaign ? 'nextLevel' : 'next')}</button>`;
+      const share = campaign
+        ? (info.chain ? '' : SHARE_ROUND())
+        : shareBtn.replace(cardBtn(), '').replace('data-act="share"', info.chain ? 'data-act="daresheet"' : 'data-act="share"');
+      const actions = campaign ? (go ? build + next : next) : next + (info.dare ? '' : homeRound);
+      const head = info.chain ? `<div class="cliphd"><div class="chainclip mini"><canvas width="180" height="320" aria-hidden="true"></canvas>${CLIP_BTN()}</div><i class="clipcap" aria-hidden="true"></i></div>` : info.res ? r7c('res7_' + info.res + '_idle', 'cpeek') : r7c('cat_head_' + info.peek + '_happy', 'cpeek');
       root.insertAdjacentHTML('beforeend', `
-<div class="backdrop winb" id="modal"><div class="card teal win compact ${info.chain ? 'haschain' : ''}">
-  <div class="cwtop">${head}<div class="cwt"><h2 class="title yellow">${t(info.title)}</h2>${moment}</div>${rating}</div>
-  ${main ? `<div class="mainrew">${main}</div>` : ''}
-  ${rrow}
-  ${ach && !info.moment ? `<ul class="ach inline">${ach}</ul>` : !ach && !info.moment ? drecRow(info.drec) : ''}
-  <div class="row r7row nextrow">${go ? buildBtn : `<button class="btn" data-act="next">${t('next')}</button>`}${info.dare ? '' : homeRound}${cShare}</div>${go ? nextLink : ''}
-</div>${csheet ? `<div class="sharesheet dsheet" data-act="daresheet" hidden><div class="sscard">
+<div class="backdrop winb" id="modal"><div class="card teal win compact ${campaign ? 'campaign' : ''} ${info.chain ? 'haschain' : ''}">
+  <div class="cwtop">${head}<div class="cwt"><h2 class="title yellow">${t(info.title)}</h2>${campaign ? rating : moment}</div>${campaign ? homeRound : rating}</div>
+  ${go ? `<div class="mainrew">${cafeBar()}</div>` : ''}
+  ${rewardRow(campaign && !go ? build : '')}
+  ${campaign ? '' : ach && !info.moment ? `<ul class="ach inline">${ach}</ul>` : !ach && !info.moment ? drecRow(info.drec) : ''}
+  <div class="row r7row nextrow">${actions}${share}</div>
+</div>${info.chain ? `<div class="sharesheet dsheet" data-act="daresheet" hidden><div class="sscard">
   <button class="lbx" type="button" data-act="daresheet" aria-label="${t('close')}">&times;</button>
-  <b class="sst">${t('shareDareBtn')}</b>
+  <b class="sst">${t(campaign ? 'share' : 'shareDareBtn')}</b>
   <div class="ssrow"><div class="sscol">
     <button class="btn pink sm" data-act="share">${SHARE_SVG}<span>${t('dareLinkBtn')}</span></button>
     <button class="btn teal sm" data-act="shareclip" hidden>${SHARE_SVG}<span>${t(info.rec ? 'clipMake' : 'shareClipBtn')}</span></button>
+    ${campaign ? `<button class="btn teal sm" data-act="sharecard"><span>${t('virCardBtn')}</span></button>` : ''}
   </div></div>
 </div></div>` : ''}</div>`);
-      if (info.coins) flyCoins(info.coinsBefore, info.coinsBefore + info.coins);
-      if (cn && info.cafeStars) flyStar(cn, info.cafeStars);
+      if (campaign) this.setCoins(save.data.coins);
+      else if (info.coins) flyCoins(info.coinsBefore, info.coinsBefore + info.coins);
       return;
     }
-    // the big card: Next (or the friend's reply) is the last row, at the same height as on the compact card; Home and
-    // Share sit above it
-    const main = (barMain ? cafeBar(false) : '') || info.adopt;
-    const primary = info.friend ? (info.friend.res === 'miss' ? `<button class="btn" data-act="retry">${t('retry')}</button>` : `<button class="btn pink dback" data-act="share">${SHARE_SVG}<span>${t(info.friend.res === 'tie' ? 'dareTieBtn' : 'dareBack')}</span></button>`) : info.again ? `<button class="btn" data-act="retry">${t('runAgain')}</button>` : go ? buildBtn : `<button class="btn" data-act="next">${info.show ? t('show') : t('next')}</button>`;
+    // Special boards keep their own results, retry and challenge actions.
+    const primary = info.friend ? (info.friend.res === 'miss' ? `<button class="btn" data-act="retry">${t('retry')}</button>` : `<button class="btn pink dback" data-act="share">${SHARE_SVG}<span>${t(info.friend.res === 'tie' ? 'dareTieBtn' : 'dareBack')}</span></button>`) : info.again ? `<button class="btn" data-act="retry">${t('runAgain')}</button>` : `<button class="btn" data-act="next">${info.show ? t('show') : t('next')}</button>`;
     root.insertAdjacentHTML('beforeend', `
-<div class="backdrop winb wbig" id="modal"><div class="card teal win ${onCard ? 'withclip' : (info.ach || []).length || info.pay ? 'tight' : ''}">
+<div class="backdrop winb wbig" id="modal"><div class="card teal win ${(info.ach || []).length || info.pay ? 'tight' : ''}">
   ${peek}
   <h2 class="title yellow">${t(info.title)}</h2>
-  ${onCard ? '' : moment}
+  ${moment}
   ${info.show ? `<div class="purr showtag">${ribbonSvg}${info.showTag || t('showBoard')}</div>` : rating}
-  ${main ? `<div class="mainrew">${main}</div>` : ''}
-  ${onCard ? '' : rrow}
-  ${hilite}
-  ${barMain || onCard ? '' : cafeBar(false)}
+  ${rewardRow()}
+  ${ach ? `<ul class="ach inline">${ach}</ul>` : ''}
   ${!ach && !info.moment && !info.show ? drecRow(info.drec) : ''}
   ${info.purr && (info.show || info.again) ? `<div class="purr">${info.purr}</div>` : ''}
-  ${onCard ? '' : dres}
+  ${dres}
   ${info.friend ? primary + nameRow(info.friend.nick) : ''}
   <div class="row r7row">${info.friend ? `<button class="btn teal sm" data-act="next">${t('dareContinue')}</button>${info.friend.res === 'miss' ? `<button class="btn pink sm sharebtn dsend" data-act="share">${SHARE_SVG}<span>${t('dareSendResult')}</span></button>` : ''}` : `${homeRound}${sheet ? shareBtn.replace('data-act="share"', 'data-act="daresheet"').replace(cardBtn(), '') : shareBtn}`}</div>
-  ${info.friend ? '' : primary}${go ? nextLink : ''}
+  ${info.friend ? '' : primary}
 </div>${sheet ? `<div class="sharesheet dsheet" data-act="daresheet" hidden><div class="sscard">
   <button class="lbx" type="button" data-act="daresheet" aria-label="${t('close')}">&times;</button>
   <b class="sst">${t('shareDareBtn')}</b>
-  <div class="ssrow">${info.chain ? clipHd('') : ''}<div class="sscol">
+  <div class="ssrow">${info.chain ? clipHd() : ''}<div class="sscol">
     <button class="btn pink sm" data-act="share">${SHARE_SVG}<span>${t('dareLinkBtn')}</span></button>
     ${info.chain ? `<button class="btn teal sm" data-act="shareclip" hidden>${SHARE_SVG}<span>${t(info.rec ? 'clipMake' : 'shareClipBtn')}</span></button>` : ''}
     <button class="btn teal sm" data-act="sharecard"><span>${t('virCardBtn')}</span></button>
@@ -729,7 +674,6 @@ export const ui = {
     const trim = () => { for (const sel of ['.paybd', '.ach.inline']) if (wc.isConnected && wc.scrollHeight > wc.clientHeight + 1) wc.querySelector(sel)?.remove(); };
     trim(); setTimeout(trim, 250); // again once the mascot image has its size
     if (info.coins) flyCoins(info.coinsBefore, info.coinsBefore + info.coins);
-    if (cn && info.cafeStars) flyStar(cn, info.cafeStars);
   },
 
   // continue offer: first the why (the stuck cat stays visible above the bench with a "No seat left!" tag and the

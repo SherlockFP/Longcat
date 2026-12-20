@@ -3,7 +3,7 @@
 //    the boss nameplate with an HP bar over the LEVEL plaque (HP = cats still to deliver, it drops as each cat lands in
 //    a carrier, with hurt reactions at 75 / 50 / 25%), a red-and-gold frame round the board and a synth sting;
 //  - the board cleared: the defeat ceremony (the boss gives up, confetti, the gold chest drops), then the win card;
-//  - chests (wooden milestone, gold boss) wait in d.boss.q: a pulsing chest on the win card and on the map opens
+//  - chests (wooden milestone, gold boss) wait in d.boss.q: a pulsing chest on boss results and on the map opens
 //    them (drop, three wobbles that each tap speeds up, a lid burst with rays in the rarity colour, items one by one,
 //    a coin shower into the coin counter, a full reveal card for a rare / epic look). Reduced motion: a plain fade.
 //  - the map: castle nodes with the boss portrait, chest markers on every 5th level, the next-chest pill.
@@ -131,7 +131,7 @@ export function init(game, c) {
 }
 
 // ---------------- level start ----------------
-export function levelStart(n, special, board) {
+export function levelStart(n, special, board, advancing = false) {
   dismissIntro(true);
   const b = !special && board && board.meta && board.meta.kind === 'boss' ? B.bossOf(n) : null;
   document.body.classList.toggle('bosslv', !!b);
@@ -143,7 +143,7 @@ export function levelStart(n, special, board) {
   bar.innerHTML = `${portrait(b, 'bsface')}<div class="bsinfo"><b class="bsname"><i>${t('bossTag')}</i><span>${esc(bossName(b))}</span></b><div class="bshp"><i class="bsfill"></i><i class="bsghost"></i><em></em></div></div><div class="bsnote"><i class="bsrule">${esc(loc(cur.rule.name))}</i><i class="bsquip" hidden></i></div>`;
   draw();
   place();
-  if (!seen.has(n)) { seen.add(n); showIntro(); }
+  if (!seen.has(n)) { seen.add(n); if (!advancing) showIntro(); }
   track('boss_start', { n, boss: b.id });
 }
 
@@ -319,12 +319,17 @@ function cleared(stars, go) {
   const camp = !!G && !G.demo && S.mode === 'play' && !S.daily && !S.show;
   const first = camp && S.n === save.data.level; // checked before main's onWin moves the level on
   const got = first ? B.onClear(save.data, S.n) : [];
-  const bk = first ? bask.onWin(S.n) : null; // a basket drop, a start gift
+  if (first) bask.onWin(S.n);
   if (got.length) { save.commit(); track('chest_earned', { n: S.n, t: got.map((e) => e.t).join('+') }); }
   const bossNow = !!cur && G.board === cur.board && camp;
   dismissIntro(true);
   if (bossNow) { cur.shown = cur.total; draw(); }
-  const fin = () => { go(stars); if (!['memory', 'puzzle'].includes(S.show?.kind)) afterWin(bk); };
+  const fin = () => {
+    go(stars);
+    if (!bossNow || flushing) return;
+    const card = document.querySelector('#modal .card.win');
+    if (card) { card.classList.add('bxhas'); chestButton(card); }
+  };
   if (flushing || !bossNow) return fin();
   defeat(got.some((e) => e.t === 'boss'), fin);
 }
@@ -340,10 +345,9 @@ function defeat(chest, go) {
 <b class="bdname">${esc(t('bossGiveUp', { name: bossName(b) }))}</b><span class="bdline">${esc(loc(b.defeat))}</span>${chest ? img('chest_gold', 'bdchest') : ''}`;
   document.body.appendChild(el);
   if (!calm()) { confetti(el, 46); defeatFx(el, b); }
-  SFX.fanfare();
-  audio.ui('claim');
+  SFX.fanfare(); // keep the claim chime for collecting the chest
   haptics.success();
-  const done = () => { if (!cer) return; const c = cer; cer = null; clearTimeout(c.timer); c.el.classList.add('out'); setTimeout(() => c.el.remove(), 260); c.go(); };
+  const done = () => { if (!cer) return; const c = cer; cer = null; clearTimeout(c.timer); c.el.classList.add('out'); c.el.style.pointerEvents = 'none'; setTimeout(() => c.el.remove(), 260); c.go(); };
   cer = { el, go, timer: setTimeout(done, calm() ? 1600 : 3300) };
   el.addEventListener('pointerdown', () => { if (cer && performance.now() - t0 > 250) done(); }); // a tap skips the whole ceremony, the 1.2 s sequence too
   const t0 = performance.now();
@@ -409,19 +413,6 @@ function confetti(host, n) {
 }
 
 // ---------------- win card: a chest waiting to be opened ----------------
-function afterWin(bk) {
-  let n = 0;
-  const poll = setInterval(() => {
-    const card = document.querySelector('#modal .card.win');
-    if (!card && ++n < 60) return;
-    clearInterval(poll);
-    if (!card || card.classList.contains('pracwin')) return; // R20: a practice card never gets a chest or a basket note
-    card.classList.add('bxhas');
-    chestButton(card);
-    if (bk && bk.gift && bk.gift.chest && B.pending(save.data)) setTimeout(openQueue, 700); // start gift 5: the milestone chest opens by itself
-    else bask.winCard(card, bk);
-  }, 120);
-}
 function chestButton(card) {
   const q = B.state(save.data).q;
   const old = card.querySelector('.bxchest');
@@ -446,7 +437,10 @@ function openQueue() {
     const card = document.querySelector('#modal .card.win');
     if (card) chestButton(card);
     if (ctx.hubRedraw && document.querySelector('#cafe .hubmap')) ctx.hubRedraw();
-    if (B.pending(save.data)) setTimeout(openQueue, 250);
+    // Another chest may follow only while still on the map.
+    if (B.pending(save.data)) setTimeout(() => {
+      if (document.querySelector('#cafe.on .hubmap') && !document.querySelector('#sheet, #modal')) openQueue();
+    }, 250);
   });
 }
 

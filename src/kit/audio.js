@@ -5,11 +5,20 @@ let ctx = null;
 let master = null;
 let sfxBus = null;
 let musicBus = null;
+let duckBus = null;
 let held = false;
+let unlocked = false;
+let away = false;
+let gestureUntil = 0;
+const hidden = () => away || typeof document === 'undefined' || document.hidden;
+const enabled = () => save.data.settings.music || save.data.settings.sound;
 
 const MASTER = 0.5;
 const MUSIC_VOL = 0.4; // relative to master; the loop is mastered ~7 LU under the sfx too
-const MUSIC_LEN = 60.632; // cozy_puzzle_title_bpm95: 96 beats at 95 bpm, loops seamlessly
+// 96 beats at 95 bpm. Decoders that ignore Xing gapless metadata leave 1105 leading
+// frames and tail padding in this 44.1 kHz file. Other decoders already trim both.
+const MUSIC_LEN = 96 * 60 / 95;
+const MP3_DELAY = 1105 / 44100;
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || './';
 // event -> variants (public/sfx/<name>.mp3). scripts/check-sfx.mjs reads this list.
@@ -42,6 +51,21 @@ export const SFX = {
 };
 export const MUSIC = 'music';
 
+// File trims before the event mix. Compare the loudest 80 ms and true peaks, keeping
+// headroom for the hot rare/chest transients and lifting the very short click attacks.
+export const GAIN = {
+  mrrp1: 0.92, mrrp2: 0.78, mrrp3: 0.96, mew1: 1, mew2: 0.72,
+  bonk: 0.98, clack: 0.93, jingle: 0.83, star: 0.78, win: 0.77,
+  pop1: 1.12, pop2: 1.16, pop3: 0.94, pop4: 1.02, tick1: 1, tick2: 1.16,
+  plink1: 0.86, plink2: 1.09, thump1: 0.92, thump2: 0.91,
+  ui_click1: 1.42, ui_click2: 1.06, ui_click3: 1, ui_tab1: 1, ui_tab2: 1.32,
+  ui_back1: 0.9, ui_back2: 0.9, ui_ok1: 0.86, ui_ok2: 0.81, ui_err1: 1, ui_err2: 0.88,
+  ui_coin1: 0.71, ui_coin2: 0.82, ui_chest1: 0.78, ui_chest2: 0.78,
+  ui_rare1: 0.6, ui_rare2: 0.54, ui_claim1: 0.75, ui_claim2: 0.68,
+  ui_build1: 0.75, ui_build2: 0.82, ui_friend: 0.92, ui_notify1: 0.73, ui_notify2: 0.8,
+  ui_sparkle1: 0.76, ui_sparkle2: 0.84,
+};
+
 const bufs = {}; // file name -> AudioBuffer
 let loadingSfx = false;
 let loadingMusic = false;
@@ -66,6 +90,7 @@ function stopEffects() {
     try { src.stop(); } catch { /* already stopped at voice cap */ }
   }
   active.clear();
+  resetDuck();
   for (const group of Object.values(voices)) group.length = 0;
   for (const ev of Object.keys(reps)) delete reps[ev];
 }
@@ -73,36 +98,66 @@ function stopEffects() {
 function ensure() {
   if (!ctx) {
     try {
-      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
       master = ctx.createGain();
       master.gain.value = held ? 0 : MASTER;
-      master.connect(ctx.destination);
+      // Catch coincident carrier, chain and UI attacks after the buses are mixed.
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -6;
+      limiter.knee.value = 4;
+      limiter.ratio.value = 16;
+      limiter.attack.value = 0.002;
+      limiter.release.value = 0.12;
+      master.connect(limiter);
+      limiter.connect(ctx.destination);
       sfxBus = ctx.createGain();
       sfxBus.connect(master);
       musicBus = ctx.createGain();
       musicBus.gain.value = MUSIC_VOL;
-      musicBus.connect(master);
+      duckBus = ctx.createGain();
+      musicBus.connect(duckBus);
+      duckBus.connect(master);
+      ctx.onstatechange = () => {
+        if (ctx.state === 'running') syncMusic();
+        else if (ctx.state === 'interrupted') { gestureUntil = 0; stopEffects(); stopMusic(); }
+      };
     } catch {
       ctx = null;
     }
   }
-  if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted') && !document.hidden) ctx.resume().catch(() => {});
   return ctx;
 }
 
-const on = () => save.data.settings.sound && !held && typeof document !== 'undefined' && !document.hidden && ensure();
+// Only a live gesture may schedule feedback while resume() is settling. A locked
+// audio clock would otherwise accumulate old effects and play them all at once.
+const on = () => save.data.settings.sound && !held && !hidden() && unlocked && ctx &&
+  (ctx.state === 'running' || performance.now() < gestureUntil);
+
+function resume() {
+  if (ctx.state !== 'running') ctx.resume().then(syncMusic).catch(() => {
+    if (ctx.state !== 'running') { gestureUntil = 0; stopEffects(); }
+  });
+  else syncMusic();
+}
+
+function decodeMusicBounds(buffer) {
+  const start = buffer.duration >= MUSIC_LEN + MP3_DELAY ? MP3_DELAY : 0;
+  const rate = buffer.sampleRate;
+  const frame = t => Math.round(t * rate) / rate;
+  return { start: frame(start), end: Math.min(buffer.duration, frame(start + MUSIC_LEN)) };
+}
 
 function decode(ab) {
   // the promise form is missing on old Safari: the callback form works everywhere
   return new Promise((res, rej) => {
     const p = ctx.decodeAudioData(ab, res, rej);
-    if (p && p.catch) p.catch(rej);
+    if (p?.then) p.then(res, rej);
   });
 }
 
 async function fetchBuf(name) {
   try {
-    const r = await fetch(`${BASE}sfx/${name}.mp3`);
+    const r = await fetch(`${BASE}sfx/${name}.mp3`, { priority: 'low' });
     if (!r.ok) return;
     bufs[name] = await decode(await r.arrayBuffer());
   } catch {
@@ -122,7 +177,29 @@ function load() {
   }
 }
 
-const DAMP = new Set(['mrrp', 'clack', 'jingle', 'tick', 'uiclick', 'uitab', 'uicoin']);
+// Separate gain automation lets a tap duck even during the music fade-in.
+let duckUntil = 0, depth = 1;
+function resetDuck() {
+  duckUntil = 0;
+  depth = 1;
+  if (!duckBus) return;
+  const gain = duckBus.gain;
+  gain.cancelScheduledValues(ctx.currentTime);
+  gain.setValueAtTime(1, ctx.currentTime);
+}
+function duck(duration, level = 0.66) {
+  if (!mSrc) return;
+  const now = ctx.currentTime, gain = duckBus.gain;
+  if (now >= duckUntil) depth = 1;
+  depth = Math.min(depth, level);
+  duckUntil = Math.max(duckUntil, now + duration);
+  const current = gain.value;
+  gain.cancelScheduledValues(now);
+  gain.setValueAtTime(current, now);
+  gain.setTargetAtTime(depth, now, 0.025);
+  gain.setTargetAtTime(1, duckUntil, 0.19);
+}
+
 function strength(ev, gap = 0.07) {
   const at = ctx.currentTime, r = reps[ev] || (reps[ev] = { at: -9, run: 0 });
   if (at - r.at < gap) return 0;
@@ -132,7 +209,7 @@ function strength(ev, gap = 0.07) {
 }
 // False means the file isn't ready, so the caller can play a synth fallback.
 function sample(ev, { rate = 1, vol = 1, t = 0, cap = 4, jitter = 0.03 } = {}) {
-  if (DAMP.has(ev)) vol *= strength(ev);
+  vol *= strength('sample:' + ev, 0.055);
   if (!vol) return true; // dropped repeat, suppress the synth fallback too
   const list = SFX[ev];
   const ready = list.filter((n) => bufs[n]);
@@ -144,7 +221,7 @@ function sample(ev, { rate = 1, vol = 1, t = 0, cap = 4, jitter = 0.03 } = {}) {
   src.buffer = bufs[ready[i]];
   src.playbackRate.value = rate * (1 + jitter * (Math.random() * 2 - 1));
   const g = ctx.createGain();
-  g.gain.value = vol;
+  g.gain.value = vol * GAIN[ready[i]];
   src.connect(g);
   g.connect(sfxBus);
   const vs = (voices[ev] = voices[ev] || []);
@@ -154,12 +231,15 @@ function sample(ev, { rate = 1, vol = 1, t = 0, cap = 4, jitter = 0.03 } = {}) {
   vs.push(src);
   track(src, vs);
   src.start(ctx.currentTime + t);
+  const win = ev === 'win';
+  duck(t + Math.min(win ? 1.9 : 0.55, src.buffer.duration / src.playbackRate.value), win ? 0.3 : 0.66);
   return true;
 }
 
 function tone({ type = 'sine', f0, f1 = f0, t = 0, dur = 0.15, vol = 0.3, vib = 0, lp = 0 }) {
   const c = ctx;
   const t0 = c.currentTime + t;
+  duck(t + dur);
   const o = c.createOscillator();
   const g = c.createGain();
   o.type = type;
@@ -214,12 +294,13 @@ let mPos = 0; // seconds into the loop when it last stopped
 let mAt = 0; // ctx time the current source started at offset mPos
 
 function musicWanted() {
-  return !!(ctx && save.data.settings.music && !held && !document.hidden && bufs[MUSIC]);
+  return !!(ctx && unlocked && ctx.state === 'running' && save.data.settings.music && !held && !hidden() && bufs[MUSIC]);
 }
 
 function stopMusic() {
   if (!mSrc) return;
-  mPos = (mPos + ctx.currentTime - mAt) % mSrc.loopEnd;
+  mPos = (mPos + ctx.currentTime - mAt) % (mSrc.loopEnd - mSrc.loopStart);
+  resetDuck();
   try { mSrc.stop(); } catch { /* already stopped */ }
   mSrc = null;
 }
@@ -232,52 +313,79 @@ function syncMusic() {
   const s = ctx.createBufferSource();
   s.buffer = b;
   s.loop = true;
-  s.loopStart = 0;
-  s.loopEnd = Math.min(b.duration, MUSIC_LEN);
+  const bounds = decodeMusicBounds(b);
+  s.loopStart = bounds.start;
+  s.loopEnd = bounds.end;
   s.connect(musicBus);
   // a short fade in so a resume never clicks
   musicBus.gain.cancelScheduledValues(ctx.currentTime);
   musicBus.gain.setValueAtTime(0.0001, ctx.currentTime);
   musicBus.gain.exponentialRampToValueAtTime(MUSIC_VOL, ctx.currentTime + 0.8);
   mAt = ctx.currentTime;
-  s.start(0, mPos % s.loopEnd);
+  s.start(mAt, s.loopStart + mPos);
   mSrc = s;
 }
 
+function visibility() {
+  if (!ctx) return;
+  if (hidden()) {
+    gestureUntil = 0;
+    stopEffects();
+    stopMusic();
+    ctx.suspend().then(() => {
+      // A fast tab switch can return before the audio thread finishes suspending.
+      if (!hidden() && ctx.state === 'suspended' && unlocked && enabled() && !held) resume();
+    }).catch(() => {});
+  } else if (unlocked && enabled() && !held) resume();
+}
+
 if (typeof document !== 'undefined') {
-  document.addEventListener('visibilitychange', () => {
-    if (!ctx) return;
-    if (document.hidden) {
-      stopEffects(); // discard pending notes before suspending the audio clock
-      stopMusic();
-      ctx.suspend().catch(() => {});
-    } else {
-      ctx.resume().catch(() => {});
-      syncMusic();
-    }
-  });
+  document.addEventListener('visibilitychange', visibility);
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', () => { away = true; visibility(); });
+    window.addEventListener('pageshow', () => { away = false; visibility(); });
+  }
 }
 
 export const audio = {
-  unlock() {
-    if (!save.data.settings.music && !save.data.settings.sound) return;
-    if (!ensure()) return;
-    load();
-    syncMusic();
+  // Warm the cache without starting playback or waiting for the first cat tap.
+  prepare() {
+    if (enabled() && !hidden() && ensure()) load();
   },
-  // settings changed (Sound / Music toggles)
+  unlock() {
+    if (held || hidden() || !enabled() || !ensure()) return;
+    if (unlocked && ctx.state === 'running') return;
+    unlocked = true;
+    if (ctx.state !== 'running') {
+      gestureUntil = performance.now() + 150;
+      setTimeout(() => {
+        if (ctx.state !== 'running' && performance.now() >= gestureUntil) stopEffects();
+      }, 160);
+    }
+    // WebKit may require a buffer start in the trusted event itself, even after resume().
+    resume();
+    const prime = ctx.createBufferSource();
+    prime.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+    prime.connect(master);
+    prime.start();
+    load();
+  },
+  // Settings are changed by a gesture too, including enabling the first channel.
   sync() {
     if (!save.data.settings.sound) stopEffects();
     if (!save.data.settings.music) stopMusic();
+    if (!enabled() || hidden() || held) return;
+    this.prepare();
     this.unlock();
+    syncMusic();
   },
-  // silence everything while an ad plays (the music pauses and resumes where it was)
   hold(on) {
     held = !!on;
     if (master) master.gain.value = held ? 0 : MASTER;
-    if (held) stopEffects();
-    syncMusic();
+    if (held) { stopEffects(); stopMusic(); }
+    else if (unlocked && !hidden() && enabled()) { load(); resume(); }
   },
+  stopEffects,
   mrrp(step = 0) {
     if (!on()) return;
     // Let the bells carry the high notes. Fast combos used to pitch the kitten up nine semitones.
@@ -290,6 +398,7 @@ export const audio = {
   mew({ failed, frozen, locked } = {}) {
     if (!on()) return;
     if (failed) {
+      if (!strength('failed')) return;
       mallet(3, 0.17);
       mallet(0, 0.17, 0.16);
       mallet(-5, 0.19, 0.34);
@@ -336,7 +445,7 @@ export const audio = {
   },
   // a parked cat hops into its carrier during a bench chain: a glossy plink that climbs with every hop
   chain(step = 0) {
-    if (!on()) return;
+    if (!on() || !strength('chain', 0.045)) return;
     // The two plink samples have very different pitches. Use them as attacks under one rising melody.
     sample('plink', { rate: 0.84, vol: 0.35 });
     mallet([12, 15, 17, 19, 22, 24][Math.min(step, 5)], 0.21, 0.02);
@@ -345,7 +454,7 @@ export const audio = {
     if (!on()) return;
     if (e?.kind === 'carrier') {
       const done = e.fill === e.cap;
-      const v = done ? 1 : strength('fill');
+      const v = strength(done ? 'fullCarrier' : 'fill');
       if (!v) return;
       sample('thump', { vol: 0.31 * v });
       mallet(done ? 7 : e.fill === 1 ? 0 : 3, 0.2 * v);
@@ -369,15 +478,6 @@ export const audio = {
   },
   clear() {
     if (!on()) return;
-    // Leave room for the win jingle, then ease the loop back in without losing the beat.
-    if (mSrc) {
-      const at = ctx.currentTime, gain = musicBus.gain;
-      const level = gain.value;
-      gain.cancelScheduledValues(at);
-      gain.setValueAtTime(level, at);
-      gain.setTargetAtTime(MUSIC_VOL * 0.3, at, 0.06);
-      gain.setTargetAtTime(MUSIC_VOL, at + 1.9, 0.35);
-    }
     if (sample('win', { vol: 0.8, cap: 1 })) return;
     [0, 4, 7, 12, 16].forEach((s, i) => tone({ type: 'triangle', f0: hz(s), f1: hz(s), t: i * 0.09, dur: 0.28, vol: 0.28 }));
   },
@@ -386,6 +486,6 @@ export const audio = {
 // R11 boss lane: short synth stings (boss intro, hits, the defeat fanfare, chest bursts in src/ui/boss.js), played on
 // the same tone() voice as the fallbacks above. notes: [{ type, f0, f1, t, dur, vol, vib, lp }]
 export function synth(notes) {
-  if (!on()) return;
+  if (!on() || !notes.length || !strength('synth:' + notes[0].f0)) return;
   for (const n of notes) tone(n);
 }

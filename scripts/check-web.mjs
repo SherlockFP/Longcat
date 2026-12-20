@@ -85,6 +85,28 @@ must(/class="madeby"[^>]*>Made by Sher</.test(read('src/ui/ui.js')), 'Settings: 
   must((await (await c2.match('assets/a.webp'))?.text()) === 'art-a', 'sw: an unchanged file is carried into the new cache');
   must(!(await c2.match('assets/b.webp')), 'sw: a changed file is not carried over');
 }
+// The carrier animation can run behind a campaign result. Verify payment fires once on that frame.
+{
+  const { Game } = await import('../src/game/game.js');
+  const { boardOf } = await import('../src/core/curated.js');
+  const { hint } = await import('../src/core/solver.js');
+  const g = new Game({ getContext: () => ({}) }, { size: { W: 375, H: 667, dpr: 1, top: 0, bottom: 0 } });
+  for (const instantWin of [false, true]) {
+    g.load(boardOf(3), { instantWin });
+    const events = [];
+    g.on.finale = () => events.push('departure');
+    g.on.win = stars => events.push(stars);
+    for (let i = 0; i < 1800 && !events.length; i++) {
+      if (!g.busy() && g.state.aliveCount) g.tapCat(hint(g.state));
+      g.clock += 1 / 60;
+      g.update(1 / 60);
+    }
+    must(events.join() === (instantWin ? 'departure,1' : 'departure'), 'campaign result is immediate, replay finale is skippable');
+    g.skipFinale();
+    g.flushWin();
+    must(events.join() === 'departure,1' && !g.pending.some(p => p.win), 'one win even after skip and flush');
+  }
+}
 // R26 P0 (qa/codex-r26-review.md item 3): the first Build invitation is never spent behind an adoption row (it leads
 // the win card over it), and Build lands in the café room, not on the level map (full flow: a fresh-save playwright run)
 {
@@ -92,7 +114,28 @@ must(/class="madeby"[^>]*>Made by Sher</.test(read('src/ui/ui.js')), 'Settings: 
   const uiSrc = read('src/ui/ui.js');
   must(/winbuild\(\{ id \}\) \{[^]*?startHome\(\);[^]*?hub\.roomMode\(\);[^]*?ui\.cafe\(/.test(mainSrc), 'R26: the win card Build opens the café room (hub.roomMode after startHome)');
   must(/const go = !!info\.buildMain && !!info\.canBuild/.test(uiSrc) && !/const go = !info\.adopt/.test(uiSrc), 'R26: an adoption no longer hides the first Build invitation');
-  must(/main = \(barMain \? cafeBar\(true\) : ''\) \|\| info\.adopt/.test(uiSrc) && /main = \(barMain \? cafeBar\(false\) : ''\) \|\| info\.adopt/.test(uiSrc), 'R26: the invitation bar leads the card over the adoption row');
+  // All campaign difficulties now share one card, so exercise the invitation and follow-up actions on that template.
+  const renderWin = uiSrc.slice(uiSrc.indexOf('  win(info) {'), uiSrc.indexOf('  // continue offer:'));
+  const render = new Function('root', 'save', 't', 'img', 'r7c', 'cardBtn', 'SHARE_ROUND', 'ratingRow', 'CLIP_BTN', 'AREAS', 'escHtml',
+    `let cur, SHARE_SVG = ''; return { setCoins() {}, ${renderWin} };`);
+  let html;
+  const empty = () => '';
+  const { save } = await import('../src/kit/save.js');
+  const { t } = await import('../src/i18n.js');
+  const card = render({ insertAdjacentHTML: (_, s) => { html = s; } }, { data: { coins: 57 } }, t, empty, empty, empty, empty, empty,
+    () => '<button class="clipshare" data-act="daresheet"></button>', [{ tasks: [{ id: 'counter' }] }], s => s);
+  for (const [lang, label] of [['en', 'Next level'], ['tr', 'Sonraki seviye']]) for (const stars of [1, 2, 3]) {
+    save.data.settings.lang = lang;
+    const info = { campaign: true, stars, score: { paws: 3 }, title: 'winTitle', coins: 27, cafeStars: stars, chain: true,
+      cafeNext: { buildId: 'counter', buildName: 'Counter', buildCost: 1, stars }, adopt: 'adoption', canBuild: true };
+    card.win({ ...info, buildMain: true });
+    must(html.includes('cafebar slim go') && html.includes('class="btn" data-act="winbuild" data-id="counter"') && !html.includes('adoption'), 'the first invitation leads even beside an adoption');
+    card.win(info);
+    must(html.includes(`class="btn" data-act="next">${label}</button>`) && html.includes('class="build-small" data-act="winbuild" data-id="counter"'), 'Next leads and Build stays secondary');
+    must(html.includes('class="rrow mini"') && html.includes('+27') && html.includes('+' + stars) && html.includes('class="clipshare"') && !html.includes('sharebtn'), 'compact payout and thumbnail sharing');
+    card.win({ ...info, canBuild: false });
+    must(!html.includes('winbuild') && !html.includes('cafebar'), 'an unaffordable build is hidden');
+  }
 }
 // R26 town v2 (ui.js streetHtml + town.css): the Cat Street panorama's art, props and alignment
 {

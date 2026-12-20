@@ -46,7 +46,7 @@ function loadH5() {
     s.onload = () => resolve(true);
     s.onerror = () => { if (h5Ready === p) h5Ready = null; resolve(false); }; // a failed load may be retried later
     document.head.appendChild(s);
-    window.adConfig({ sound: 'on', preloadAdBreaks: 'on', onReady() {} });
+    window.adConfig({ sound: save.data.settings.sound ? 'on' : 'off', preloadAdBreaks: 'on', onReady() {} });
   });
   h5Ready = p;
   // a stalled script request (captive portal, silent drop) never settles: give up this time, keep the load going
@@ -61,6 +61,7 @@ const PLAY_CEILING_MS = 90000;
 // -> Promise<boolean> true only when the player watched the whole rewarded ad
 async function h5Rewarded(reason) {
   if (!(await loadH5())) return false;
+  window.adConfig({ sound: save.data.settings.sound ? 'on' : 'off' });
   return new Promise((resolve) => {
     let viewed = false;
     let done = false;
@@ -84,6 +85,7 @@ async function h5Rewarded(reason) {
 // -> Promise<boolean> true when an interstitial was actually shown
 async function h5Interstitial() {
   if (!(await loadH5())) return false;
+  window.adConfig({ sound: save.data.settings.sound ? 'on' : 'off' });
   return new Promise((resolve) => {
     let done = false;
     let ceiling = null;
@@ -100,6 +102,7 @@ async function h5Interstitial() {
 }
 
 function fakeAd(label) {
+  audio.hold(true);
   return new Promise((resolve) => {
     const el = document.createElement('div');
     el.className = 'fake-ad';
@@ -109,7 +112,7 @@ function fakeAd(label) {
       el.remove();
       resolve(true);
     }, globalThis.__qaAdMs || FAKE_MS); // __qaAdMs: qa-fast shortens the dev fake ad
-  });
+  }).finally(() => audio.hold(false));
 }
 
 const cgOk = () => ADS_CONFIG.provider === 'crazygames' && portal.adsUsable();

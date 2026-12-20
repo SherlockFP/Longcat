@@ -1,6 +1,7 @@
-// Content lane UI: the themed packs past L60 (HUD chip, pack intro, pack-complete ceremony, the packs sheet), the one-time
+// Content lane UI: the themed packs past L60 (HUD chip, pack intro, hub notice, the packs sheet), the one-time
 // cards for the spring cat and the swivel bed, and the pack hosts moving into the café (as visiting cats).
 // main.js calls init() at boot, levelStart() after ui.play() and onWin() after ui.win(). State: save.data.content.
+import { defer } from './notice.js';
 import { t, lang } from '../i18n.js';
 import { save } from '../kit/save.js';
 import { assetUrl } from '../game/breeds.js';
@@ -74,9 +75,9 @@ export function init(o) {
   }
 }
 
-// ---- level start: the pack room, the HUD chip, and any card owed (pack done, pack intro, a new piece) ----
+// ---- level start: the pack room, the HUD chip, and any card owed (pack intro, a new piece) ----
 // mark = false (a Shopkeeper's puzzle): a new piece's card still shows, but the campaign keeps its own New! card for it
-export function levelStart(n, special, board, mark = true) {
+export function levelStart(n, special, board, mark = true, advancing = false) {
   const p = special ? null : packOf(n);
   if (p) preload(); // R26: a board in a pack room needs its room now, not after every colour's art (preload runs once)
   if (game) {
@@ -87,23 +88,19 @@ export function levelStart(n, special, board, mark = true) {
   queue.length = 0;
   if (p) chip(p);
   const c = D();
-  if (c.pend) { // a pack finished on the last win: its ceremony comes first
-    queue.push({ k: 'done', p: c.pend });
-    delete c.pend;
-  }
   if (p && !c.intro[p.idx]) {
     c.intro[p.idx] = 1;
-    queue.push({ k: 'intro', p });
+    if (!advancing) queue.push({ k: 'intro', p });
   }
   for (const m of ['spring', 'swivel', 'lock', 'gate', 'twin']) {
     if (!c.seen[m] && (board.cats.some((x) => x.mech === m) || (board.objs || []).some((o) => o.kind === m))) {
       if (mark) c.seen[m] = 1;
-      queue.push({ k: 'mech', m });
+      if (!advancing) queue.push({ k: 'mech', m });
     }
   }
   if (!c.seen.paint && board.paint) { // R26: the first painted board (L601 or a daily puzzle)
     if (mark) c.seen.paint = 1;
-    queue.push({ k: 'mech', m: 'paint' });
+    if (!advancing) queue.push({ k: 'mech', m: 'paint' });
   }
   save.commit();
   next();
@@ -130,8 +127,7 @@ function next() {
   const c = queue.shift();
   if (!c) return;
   if (c.k === 'mech') mechCard(c.m);
-  else if (c.k === 'intro') introCard(c.p);
-  else doneCard(c.p);
+  else introCard(c.p);
 }
 
 function modal(k, html, cls = '') {
@@ -220,13 +216,17 @@ ${teach}
 <button class="btn green sm" type="button" data-cgo>${esc(t('packGo'))}</button>`, 'intro');
 }
 
-function doneCard(p) {
-  const host = HOSTS[p.pack.host];
-  const pk = PACKS.find((x) => x.id === p.pack.id) || p.pack;
-  modal('done', `<div class="cpband" style="--pc:${pk.color}"><b>${esc(t('packDone', { name: p.name }))}</b></div>
-<div class="cphost big">${portrait(pk.host, 'cpimg')}<div>${p.lap ? '' : `<p class="cpt2">${esc(t('packMoved', { host: host.name }))}</p><p class="cpb">${esc(loc(host.bio))}</p>`}</div></div>
-<div class="cprew">${esc(p.lap ? t('packRewardLap', { c: PACK_REWARD_LAP.coins }) : t('packReward', { c: PACK_REWARD.coins }))}</div>
-<button class="btn green sm" type="button" data-cgo>${esc(t('packGo'))}</button>`, 'done');
+// Older saves have one pending pack. A long run can finish several before visiting the map.
+export function hubNotices() {
+  const c = D();
+  if (!c.pend) return;
+  for (const p of Array.isArray(c.pend) ? c.pend : [c.pend]) {
+    if (!p?.pack) continue;
+    const host = HOSTS[p.pack.host];
+    defer('pack' + p.idx, () => p.lap || !host ? t('packDone', { name: p.name }) : t('packToast', { name: p.name, host: host.name }));
+  }
+  delete c.pend;
+  save.commit();
 }
 
 // the packs sheet (from the HUD chip): the four themes of the first lap, progress and their hosts
@@ -260,11 +260,7 @@ export function onWin(n, first) {
     registerHosts();
     grant(d, PACK_REWARD);
   } else grant(d, PACK_REWARD_LAP);
-  c.pend = { idx: p.idx, lap: p.lap, i: p.i, from: p.from, to: p.to, name: packName(p), pack: { id: p.pack.id, host: p.pack.host, color: p.pack.color } };
+  if (!Array.isArray(c.pend)) c.pend = c.pend ? [c.pend] : [];
+  c.pend.push({ idx: p.idx, lap: p.lap, name: packName(p), pack: { host: p.pack.host } });
   save.commit();
-  const tst = document.createElement('div');
-  tst.className = 'toast cptoast';
-  tst.textContent = p.lap ? t('packDone', { name: packName(p) }) : t('packToast', { name: packName(p), host: host.name });
-  document.body.appendChild(tst);
-  setTimeout(() => tst.remove(), 2600);
 }

@@ -76,3 +76,27 @@ export function reset() {
   for (const m of wait.splice(0)) { m.done = true; if (m.drop) m.drop(); }
   if (cur) end(cur);
 }
+
+// Rewards are already saved. Coalesce repeat announcements until the player visits the hub.
+// Attach the toast to that screen so a fast Play or Build removes it with the old view.
+const hub = new Map();
+export function defer(key, message) {
+  hub.set(key, message);
+}
+
+export function showHub() {
+  if (!hub.size) return;
+  const view = document.querySelector('#cafe.on, #menu.on');
+  if (!view || view.querySelector('.hubnotice')) return;
+  setTimeout(function announce() {
+    if (!view.isConnected || !hub.size || document.querySelector('#sheet, #modal, #arrival, #chestfx')) return;
+    const [key, message] = hub.entries().next().value;
+    hub.delete(key);
+    const el = document.createElement('div');
+    el.className = 'toast hubnotice';
+    el.setAttribute('role', 'status');
+    el.textContent = message();
+    view.appendChild(el);
+    setTimeout(() => { el.remove(); announce(); }, 2000);
+  }, 300);
+}

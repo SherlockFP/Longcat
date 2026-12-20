@@ -6,9 +6,7 @@
 //  - the strip at the left end of the carrier belt: the keeper in a shop door, n/N cats delivered, a mood (a heart on
 //    chains, a sweat drop when the bench is one seat from full). A full carrier drives off the left edge into that door:
 //    the count ticks when it gets there.
-//  - the delivery ceremony before the win card: the first adoption ever, a finished set, an Urgent / VIP order. The cats
-//    hop into the shop, the keeper says thanks, the named cat joins the shop's album set (a full set pays). Tap skips it.
-//    Any other first clear credits the adoption at once and names the cat in one row on the win card (R11).
+//  - only the first adoption gets a story scene. Later adoptions live in the album and milestones wait for the hub.
 //  - "Adopted cats" tab in the album sheet: one page per shop served; street façades get doorstep cats as they fill up.
 // Hooks (main.js): initOrders(game, ctx) once at boot, startOrder(n, board, special) after each level load.
 import { t, lang } from '../i18n.js';
@@ -213,22 +211,12 @@ function delivered(go) {
   happyT = performance.now() + 4000;
   dismissIntro(true);
   if (!a || flushing) return go();
-  // R11: the full ceremony only for the first adoption ever, a finished set and Urgent / VIP orders; an ordinary first
-  // clear credits the cat at once and names it on the win card (main.js reads S.quickAdopt)
-  if (!(O.totalAdopted(save.data) <= 1 || a.reward || (cur.o.kind !== 'normal' && !(cur.board.meta && cur.board.meta.kind === 'boss')))) { // boss lane: a boss has its own ceremony
-    S.quickAdopt = adoptRow(a);
-    try { go(); } finally { S.quickAdopt = null; }
-    return;
+  if (O.totalAdopted(save.data) <= 1 && cur.board.meta?.kind !== 'boss') {
+    return showCeremony(a, go, { n: S.n, daily: S.daily, show: S.show });
   }
-  showCeremony(a, go, { n: S.n, daily: S.daily, show: S.show });
-}
-
-// the win card's adoption row: the new cat's face, "Cupcake now lives at the Library", the set's progress
-function adoptRow(a) {
-  const c = O.CUSTOMERS[a.shop];
-  const name = O.CAT_NAMES[a.cat[1]];
-  const segs = Array.from({ length: a.set.size }, (_, i) => `<i class="${i < a.set.have ? 'on' : ''}"></i>`).join('');
-  return `<div class="ordwin${calm() ? ' calm' : ''}">${r7(head(a.cat[2]), 'owcat')}<span><b>${esc(t('ordAdopted', { name, at: loc(c.at) }))}</b><small>${esc(t('ordSet', { k: a.set.k, a: a.set.have, b: a.set.size }))}<i class="ocsegs">${segs}</i></small></span></div>`;
+  if (a.reward) N.defer('adoptSet', () => t('ordSetDone') + ' ' + t('giftCoins', { n: a.reward.coins }));
+  else if (cur.o.kind !== 'normal') N.defer('adopt', () => t('ordAdopted', { name: O.CAT_NAMES[a.cat[1]], at: loc(O.CUSTOMERS[a.shop].at) }));
+  go();
 }
 
 function showCeremony(a, go, snap) {
@@ -268,8 +256,11 @@ function finishCer(restore, tapped = false) {
   setTimeout(() => el.remove(), 260);
   if (tapped) { // the click of the tap that closed it never lands on the win card that just opened under it
     const eat = (e) => { e.stopPropagation(); e.preventDefault(); };
+    // The next deliberate press must always work, even during the fade.
+    const disarm = () => window.removeEventListener('click', eat, true);
     window.addEventListener('click', eat, { capture: true, once: true });
-    setTimeout(() => window.removeEventListener('click', eat, { capture: true }), 450);
+    window.addEventListener('pointerdown', disarm, { capture: true, once: true });
+    setTimeout(disarm, 450);
   }
   if (!restore) { go(); return; }
   const S = ctx.cur();
