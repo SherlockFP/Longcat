@@ -1,14 +1,17 @@
 // Headless QA: vite dev + chrome-headless-shell over raw CDP, 375x812 @2x, real touch taps.
 // Frames land in qa/. Usage: node scripts/qa.mjs   (PORT env, default 5193)
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import net from 'node:net';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const CHROME = process.env.CHROME_PATH || 'C:/Users/Admin/AppData/Local/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-win64/chrome-headless-shell.exe';
+const WIN = process.platform === 'win32';
+// Linux: the newest Playwright chrome-headless-shell (PLAYWRIGHT_BROWSERS_PATH, default /opt/pw-browsers); CHROME_PATH overrides
+const pwShell = () => { const d = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers'; const v = readdirSync(d).filter((n) => /^chromium_headless_shell-\d+$/.test(n)).sort().pop(); return join(d, v, 'chrome-headless-shell-linux64/chrome-headless-shell'); };
+const CHROME = process.env.CHROME_PATH || (WIN ? 'C:/Users/Admin/AppData/Local/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-win64/chrome-headless-shell.exe' : pwShell());
 const OUT = join(ROOT, 'qa');
 const PORT = +(process.env.PORT || 5193);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -17,19 +20,19 @@ mkdirSync(OUT, { recursive: true });
 const profile = mkdtempSync(join(tmpdir(), 'lco-qa-'));
 const procs = [];
 const errs = [];
-const kill = () => { for (const p of procs.splice(0)) { try { spawn('taskkill', ['/PID', String(p), '/T', '/F'], { stdio: 'ignore' }); } catch { /* gone */ } } };
+const kill = () => { for (const p of procs.splice(0)) { try { if (WIN) spawn('taskkill', ['/PID', String(p), '/T', '/F'], { stdio: 'ignore' }); else process.kill(p, 'SIGTERM'); } catch { /* gone */ } } };
 const bye = (code) => { kill(); setTimeout(() => { try { rmSync(profile, { recursive: true, force: true }); } catch { /* locked */ } process.exit(code); }, 1000); };
 setTimeout(() => { console.log('hard timeout'); bye(2); }, 150 * 60 * 1000).unref();
 
 try {
   // R11 fix 2: frames show the public address form (link, typed code and QR share it); QA_LOCAL_URL=1 keeps localhost
   if (!process.env.VITE_PUBLIC_URL && !process.env.QA_LOCAL_URL) process.env.VITE_PUBLIC_URL = 'https://example.github.io/long-cat-out/';
-  const vite = spawn(process.execPath, [join(ROOT, 'node_modules/vite/bin/vite.js'), '--port', String(PORT), '--strictPort'], { cwd: ROOT, stdio: 'ignore', env: process.env });
+  const vite = spawn(process.execPath, [join(ROOT, 'node_modules/vite/bin/vite.js'), ...(existsSync(join(ROOT, 'vite.local.config.js')) ? ['--config', 'vite.local.config.js'] : []), '--port', String(PORT), '--strictPort'], { cwd: ROOT, stdio: 'ignore', env: process.env });
   procs.push(vite.pid);
   const origin = `http://localhost:${PORT}`;
   for (let i = 0; ; i++) { try { if ((await fetch(origin + '/')).ok) break; } catch { /* not yet */ } if (i > 150) throw new Error('vite did not start'); await sleep(200); }
   const cport = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
-  const ch = spawn(CHROME, [`--remote-debugging-port=${cport}`, `--user-data-dir=${profile}`, '--headless', '--mute-audio', ...(process.env.QA_NOGPU ? ['--disable-gpu'] : ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist']), '--window-size=375,812', '--disable-extensions', '--no-first-run', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
+  const ch = spawn(CHROME, [`--remote-debugging-port=${cport}`, `--user-data-dir=${profile}`, '--headless', '--mute-audio', ...(process.env.QA_NOGPU ? ['--disable-gpu'] : WIN ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--no-sandbox', '--disable-background-networking']), '--window-size=375,812', '--disable-extensions', '--no-first-run', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
   procs.push(ch.pid);
   let targets;
   for (let i = 0; ; i++) { try { targets = await (await fetch(`http://127.0.0.1:${cport}/json/list`)).json(); if (targets.some((t) => t.type === 'page')) break; } catch { /* not yet */ } if (i > 100) throw new Error('chrome did not start'); await sleep(200); }

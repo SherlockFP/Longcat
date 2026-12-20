@@ -1,22 +1,26 @@
 // Fast QA (R11x): at most 5 minutes. No playing through: every screen is reached by "teleporting" (a save injected
 // into localStorage lco_save, then the window.__qa hooks), one frame each, console errors and page scroll asserted.
-// vite dev on PORT (default 5193) + chrome-headless-shell over raw CDP on the GPU (QA_NOGPU=1: software raster, CPU-heavy). Frames land in qa/fast/.
+// vite dev on PORT (default 5193) + chrome-headless-shell over raw CDP: on Windows on the GPU (QA_NOGPU=1: software raster, CPU-heavy), on Linux the
+// Playwright build with software raster (a 15 min cap; QA_LIMIT_S overrides). Frames land in qa/fast/.
 // Usage: npm run qa:fast
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import net from 'node:net';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const CHROME = process.env.CHROME_PATH || 'C:/Users/Admin/AppData/Local/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-win64/chrome-headless-shell.exe';
+const WIN = process.platform === 'win32';
+// Linux: the newest Playwright chrome-headless-shell (PLAYWRIGHT_BROWSERS_PATH, default /opt/pw-browsers); CHROME_PATH overrides
+const pwShell = () => { const d = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers'; const v = readdirSync(d).filter((n) => /^chromium_headless_shell-\d+$/.test(n)).sort().pop(); return join(d, v, 'chrome-headless-shell-linux64/chrome-headless-shell'); };
+const CHROME = process.env.CHROME_PATH || (WIN ? 'C:/Users/Admin/AppData/Local/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-win64/chrome-headless-shell.exe' : pwShell());
 const OUT = join(ROOT, 'qa', 'fast');
 const PORT = +(process.env.PORT || 5193);
 const production = process.argv.includes('--production');
 if (production) process.env.QA_ONLY = 'production';
 if (process.argv.includes('--r25')) process.env.QA_ONLY = 'r25-';
-const LIMIT = 5 * 60 * 1000;
+const LIMIT = (+process.env.QA_LIMIT_S || (WIN ? 300 : 900)) * 1000; // Linux headless has no GPU: software raster is ~3x slower
 const T0 = Date.now();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -25,19 +29,19 @@ const profile = mkdtempSync(join(tmpdir(), 'lco-qaf-'));
 const procs = [];
 const errs = [];
 const fails = [];
-const kill = () => { for (const p of procs.splice(0)) { try { spawn('taskkill', ['/PID', String(p), '/T', '/F'], { stdio: 'ignore' }); } catch { /* gone */ } } };
+const kill = () => { for (const p of procs.splice(0)) { try { if (WIN) spawn('taskkill', ['/PID', String(p), '/T', '/F'], { stdio: 'ignore' }); else process.kill(p, 'SIGTERM'); } catch { /* gone */ } } };
 const bye = (code) => { kill(); setTimeout(() => { try { rmSync(profile, { recursive: true, force: true }); } catch { /* locked */ } process.exit(code); }, 800); };
 setTimeout(() => { console.log(`HARD TIMEOUT after ${LIMIT / 1000}s`); bye(2); }, LIMIT).unref();
 
 try {
   process.env.QA_ISOLATED = '1'; // never hot-reload an attempt during a QA run
   if (!process.env.VITE_PUBLIC_URL && !process.env.QA_LOCAL_URL) process.env.VITE_PUBLIC_URL = 'https://example.github.io/long-cat-out/';
-  const vite = spawn(process.execPath, [join(ROOT, 'node_modules/vite/bin/vite.js'), ...(production ? ['preview'] : []), '--port', String(PORT), '--strictPort'], { cwd: ROOT, stdio: 'ignore', env: process.env });
+  const vite = spawn(process.execPath, [join(ROOT, 'node_modules/vite/bin/vite.js'), ...(existsSync(join(ROOT, 'vite.local.config.js')) ? ['--config', 'vite.local.config.js'] : []), ...(production ? ['preview'] : []), '--port', String(PORT), '--strictPort'], { cwd: ROOT, stdio: 'ignore', env: process.env });
   procs.push(vite.pid);
   const origin = `http://localhost:${PORT}`;
   for (let i = 0; ; i++) { try { if ((await fetch(origin + '/')).ok) break; } catch { /* not yet */ } if (i > 150) throw new Error('vite did not start'); await sleep(200); }
   const cport = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
-  const ch = spawn(CHROME, [`--remote-debugging-port=${cport}`, `--user-data-dir=${profile}`, '--headless', '--mute-audio', ...(process.env.QA_NOGPU ? ['--disable-gpu'] : ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist']), '--window-size=375,667', '--disable-extensions', '--no-first-run', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
+  const ch = spawn(CHROME, [`--remote-debugging-port=${cport}`, `--user-data-dir=${profile}`, '--headless', '--mute-audio', ...(process.env.QA_NOGPU ? ['--disable-gpu'] : WIN ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--no-sandbox', '--disable-background-networking']), '--window-size=375,667', '--disable-extensions', '--no-first-run', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
   procs.push(ch.pid);
   let targets;
   for (let i = 0; ; i++) { try { targets = await (await fetch(`http://127.0.0.1:${cport}/json/list`)).json(); if (targets.some((t) => t.type === 'page')) break; } catch { /* not yet */ } if (i > 100) throw new Error('chrome did not start'); await sleep(200); }
