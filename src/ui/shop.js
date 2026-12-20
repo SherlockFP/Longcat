@@ -15,7 +15,7 @@ import { haptics } from '../kit/haptics.js';
 import { dayOf, dayStart } from '../game/econ.js';
 import * as S from '../game/shop.js';
 import * as BK from '../game/basket.js';
-import { IMG } from '../game/assets.js';
+import { IMG, artDone, allArt } from '../game/assets.js';
 import { drawHead } from '../game/render.js';
 import { drawHat, drawCarrierSkin, drawSkinCat, lookOf, roomImage } from '../game/shop-look.js';
 import { ui, openSheet } from './ui.js';
@@ -251,6 +251,7 @@ function render() {
   const pg = panel.querySelector('.s4pg');
   if (keep) pg.scrollTop = keep;
   drawPreviews();
+  if (!artDone) allArt.then(drawPreviews); // opened on a slow first visit: the previews redraw once the carrier / head art lands
   clearInterval(timer);
   timer = setInterval(tick, 1000);
 }

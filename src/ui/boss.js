@@ -20,7 +20,7 @@ import * as SH from '../game/shop.js';
 import { drawHead } from '../game/render.js';
 import { drawHat, drawCarrierSkin, drawSkinCat } from '../game/shop-look.js';
 import { LOOKS } from '../../data/shop.js';
-import { IMG } from '../game/assets.js';
+import { IMG, artDone, allArt } from '../game/assets.js';
 import { bonusOf } from '../game/orders.js';
 import * as N from './notice.js'; // R20 director: a boss line is priority 'boss'
 import * as bask from './basket.js'; // R13 timed baskets + start gifts: open with this chest opening
@@ -576,6 +576,7 @@ function itemArt(it) {
   return img('btn_' + it.k);
 }
 function paintCos(cv, id) {
+  if (!artDone) allArt.then(() => { if (cv.isConnected) paintCos(cv, id); }); // art still on the way: paint again when it lands
   const x = SH.item(id);
   const c = cv.getContext('2d');
   const w = cv.width;

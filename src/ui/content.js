@@ -9,7 +9,7 @@ import { VISITORS } from '../game/live.js';
 import { packOf } from '../core/content-mech.js';
 import { PACKS, HOSTS, PACK_FROM, PACK_LEN, PACK_REWARD, PACK_REWARD_LAP } from '../../data/content.js';
 import { preload } from '../game/content.js';
-import { booted } from '../game/assets.js';
+import { allArt } from '../game/assets.js';
 import './content.css';
 
 // teaching levels' one-line hint (main.js TUT_KEY)
@@ -51,7 +51,7 @@ const queue = [];
 
 export function init(o) {
   game = o.game;
-  booted.then(preload); // R26 perf: the pack rooms load after the first screen's art, not against it
+  allArt.then(preload); // R26 perf: the pack rooms load after all the board art, not against it
   registerHosts();
   // sounds for the new pieces: a pop for the spring's hop, a tick when a bed turns
   const prev = game.on.mech;

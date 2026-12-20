@@ -53,7 +53,11 @@ if (typeof window !== 'undefined') window.__perf = stats;
 
 if (typeof document !== 'undefined') {
   const st = document.createElement('style');
-  st.textContent = 'html.pf-cov #game, html.pf-cov canvas[id^="pf-"] { visibility: hidden; }';
+  // pf-art: a board waits for its colour's art (artFor below): a small spinner where the board will be, not a blank screen
+  st.textContent = 'html.pf-cov #game, html.pf-cov canvas[id^="pf-"] { visibility: hidden; }'
+    + 'html.pf-art body::after { content: ""; position: fixed; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; box-sizing: border-box;'
+    + ' border: 4px solid rgba(255, 246, 229, .45); border-top-color: #8e5530; border-radius: 50%; animation: pfSpin .8s linear infinite; pointer-events: none; }'
+    + '@keyframes pfSpin { to { transform: rotate(1turn); } }';
   document.head.appendChild(st);
 }
 
@@ -233,11 +237,11 @@ class Perf {
       // frame though nothing showed. Toggled here, in rAF before paint, so the frame that uncovers shows them again
       if (was !== this.covered) document.documentElement.classList.toggle('pf-cov', this.covered || this.artWait);
     }
-    if (this.covered) { stats.skipped++; return g.demo || !g.board ? 3 : 2; }
+    if (this.covered) { if (this.artWait) { this.artWait = false; document.documentElement.classList.remove('pf-art'); } stats.skipped++; return g.demo || !g.board ? 3 : 2; }
     // R26: a colour's art is still on the way (assets.js, a very slow first visit): the board layers stay hidden (no stale
     // last board, no stand-in art) and game.js takes no taps until it lands
     const wait = !artFor(g.board);
-    if (wait !== this.artWait) { this.artWait = wait; document.documentElement.classList.toggle('pf-cov', wait); }
+    if (wait !== this.artWait) { this.artWait = wait; document.documentElement.classList.toggle('pf-cov', wait); document.documentElement.classList.toggle('pf-art', wait && !g.demo); }
     if (wait) { stats.skipped++; return 1; }
     const busy = this.busy();
     const min = busy ? 1000 / 61 : g.calm ? 1000 / 12 : 1000 / 31;

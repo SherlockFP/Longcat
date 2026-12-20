@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { join, relative, sep } from 'node:path';
 
 // After the build: write dist/sw.js. Its cache name comes from the contents of every built file (a new build = a new
-// cache; the old one is deleted on activate). Relative URLs, so it works in a subfolder.
+// cache; on activate the old one hands over its unchanged files, then is deleted). Relative URLs, so it works in a subfolder.
 // R26 perf: install precaches only the app shell (the page, what index.html loads, the fonts): the old worker fetched all
 // ~485 files (17 MB of art and sound) on a phone's first visit, against the first board's own art. Now everything is cached
 // as the game fetches it; the page hands the worker the list of what it loaded before the worker took over (pwa.js), and
@@ -30,7 +30,8 @@ function offlineSw() {
       walk(outDir);
       const list = files.filter((f) => f !== 'sw.js' && f !== 'privacy.html').sort();
       const digest = createHash('sha256');
-      for (const f of list) digest.update(f).update(readFileSync(join(outDir, f)));
+      const sums = {}; // file -> its own content hash: activate carries unchanged files over from the old cache
+      for (const f of list) { const b = readFileSync(join(outDir, f)); digest.update(f).update(b); sums[f] = createHash('sha256').update(b).digest('hex').slice(0, 10); }
       const hash = digest.digest('hex').slice(0, 12);
       const page = readFileSync(join(outDir, 'index.html'), 'utf8');
       const shell = [...page.matchAll(/(?:src|href)="\.\/([^"]+)"/g)].map((m) => m[1]);
@@ -40,15 +41,30 @@ function offlineSw() {
 const CACHE = 'lco-${hash}';
 const URLS = ${JSON.stringify(urls)};
 const REST = ${JSON.stringify(rest)};
+const SUMS = ${JSON.stringify(sums)};
+const MAP = './__lco_sums'; // this cache's SUMS, read by the next deploy's worker
+const opt = { ignoreSearch: true, ignoreVary: true };
 const same = (u) => new URL(u, location.href).origin === location.origin;
 const keep = (c, key, res) => (res.status === 200 && res.type === 'basic' ? c.put(key, res) : undefined); // never a 206 range or an error page
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(URLS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.all([c.addAll(URLS), c.put(MAP, new Response(JSON.stringify(SUMS)))])).then(() => self.skipWaiting()));
 });
+// R26: an old cache's files whose content did not change move into the new cache before it is deleted, so a deploy does
+// not wipe the offline art of a phone that never fills the rest (Data Saver / 2G / 3G)
+const carry = async (c, k) => {
+  const old = await caches.open(k);
+  const was = await old.match(MAP).then((r) => (r ? r.json() : {})).catch(() => ({}));
+  await Promise.all(Object.keys(was).filter((u) => was[u] === SUMS[u]).map(async (u) => {
+    const hit = !(await c.match(u, opt)) && (await old.match(u, opt));
+    if (hit) await c.put(u, hit);
+  }));
+};
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('lco-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(Promise.all([caches.keys(), caches.open(CACHE)]).then(async ([ks, c]) => {
+    for (const k of ks.filter((k) => k.startsWith('lco-') && k !== CACHE)) { await carry(c, k).catch(() => {}); await caches.delete(k); }
+  }).then(() => self.clients.claim()));
 });
-const add = (c, u) => c.match(u, { ignoreSearch: true, ignoreVary: true }).then((hit) => hit || fetch(u).then((res) => keep(c, u, res))).catch(() => {});
+const add = (c, u) => c.match(u, opt).then((hit) => hit || fetch(u).then((res) => keep(c, u, res))).catch(() => {});
 const slow = () => { const n = self.navigator.connection; return !!n && (n.saveData || /2g|3g/.test(n.effectiveType || '')); };
 let filling = false;
 // the page's own resource list from before this worker controlled it (mostly HTTP-cache hits, no new download), then the
@@ -69,7 +85,7 @@ self.addEventListener('fetch', (e) => {
   // the page itself: network first, so a new deploy shows on the next open (the old cache-first page kept phones on old builds)
   if (r.mode === 'navigate') return e.respondWith(fetch(r).catch(() => caches.match('./')));
   // ignoreVary: a host that sends Vary: Origin (vite preview) made module scripts miss the cache, so offline never booted
-  e.respondWith(caches.match(r, { ignoreSearch: true, ignoreVary: true }).then((hit) => hit || fetch(r).then((res) => {
+  e.respondWith(caches.match(r, opt).then((hit) => hit || fetch(r).then((res) => {
     if (res.status === 200) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then((c) => keep(c, r, copy))); }
     return res;
   }).catch(() => Response.error())));

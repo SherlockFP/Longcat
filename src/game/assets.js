@@ -25,7 +25,7 @@ const load = (n) => new Promise((res) => {
 // the carrier colour a file belongs to, -1 for the room and the props
 const colorOf = (n) => COLOR_PAL.findIndex((c) =>
   [`r7/carrier_${c.name}.`, `r7/carrier_${c.name}_shut.`, `r7/cat_curl_${c.name}.`, `r7/cat_head_${c.name}_`].some((p) => n.startsWith(p)));
-let artDone = false; // every colour's art has settled
+export let artDone = false; // every colour's art has settled
 let firstColors = null;
 
 // colors: the carrier colours of the first board, or null for everything up front. R26 perf: a new player's L1 is all
@@ -37,17 +37,17 @@ export function loadAssets(progress, colors = null) {
   let ready = 0;
   return Promise.all(first.map((n) => load(n).then(() => progress?.(++ready / first.length)))).then(() => {
     makeMystery7();
-    bootDone();
-    Promise.all(rest.map(load)).then(() => { artDone = true; makeMystery7(); }); // after the first screen's art, never against it
+    Promise.all(rest.map(load)).then(() => { artDone = true; makeMystery7(); allDone(); }); // after the first screen's art, never against it
   });
 }
 
 // the board's colours all have their art (or failed for good): it may draw and take taps
 export const artFor = (board) => artDone || !board || (!!firstColors && board.cats.every((c) => c.color < 0 || firstColors.includes(c.color)));
 
-// R26: art that is not needed for the first screen (pack rooms) waits for this, so it never competes with the boot set
-let bootDone;
-export const booted = new Promise((r) => { bootDone = r; });
+// R26: every colour's art has settled. Art the first screen does not need (pack rooms) waits for it, so it never competes
+// with the board's own; one-shot canvas previews drawn before it (shop, chest loot) redraw then
+let allDone;
+export const allArt = new Promise((r) => { allDone = r; });
 
 // draw src through a CSS filter onto a fresh canvas; null when the engine has no canvas filters
 function filtered(src, filter) {

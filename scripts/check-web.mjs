@@ -43,6 +43,49 @@ must(/class="madeby"[^>]*>Made by Sher</.test(read('src/ui/ui.js')), 'Settings: 
   must(st.n === 2 && !save.soon, 'commitSoon writes once after the burst');
 }
 
+// R26: a new deploy's worker carries the old cache's unchanged files over on activate (a changed one is dropped)
+{
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const sw = (await import('../vite.config.js')).default.plugins.find((p) => p.name === 'lco-offline-sw');
+  const deploy = (files) => {
+    const d = mkdtempSync(join(tmpdir(), 'lco-sw-'));
+    mkdirSync(join(d, 'assets'));
+    for (const [f, b] of Object.entries({ 'index.html': '<script src="./assets/main.js"></script>', 'assets/main.js': '1', ...files })) writeFileSync(join(d, f), b);
+    sw.configResolved({ build: { outDir: d }, env: {} });
+    sw.closeBundle();
+    const src = readFileSync(join(d, 'sw.js'), 'utf8');
+    rmSync(d, { recursive: true, force: true });
+    return src;
+  };
+  const BASE = 'https://x.test/g/sw.js';
+  const store = new Map();
+  const abs = (u) => { const x = new URL(typeof u === 'string' ? u : u.url, BASE); x.search = ''; return x.href; };
+  const caches = {
+    open: async (k) => { if (!store.has(k)) store.set(k, new Map()); const m = store.get(k);
+      return { match: async (u) => m.get(abs(u))?.clone(), put: async (u, r) => { m.set(abs(u), r); }, addAll: async (us) => { for (const u of us) m.set(abs(u), new Response('net')); } }; },
+    keys: async () => [...store.keys()],
+    delete: async (k) => store.delete(k),
+  };
+  const run = async (src) => {
+    const on = {};
+    const self = { addEventListener: (t, f) => { on[t] = f; }, skipWaiting: () => {}, clients: { claim: () => {} }, navigator: {} };
+    new Function('self', 'caches', 'location', 'fetch', src)(self, caches, new URL(BASE), async () => new Response('net'));
+    for (const t of ['install', 'activate']) { let p; on[t]({ waitUntil: (x) => { p = x; } }); await p; }
+  };
+  await run(deploy({ 'assets/a.webp': 'A', 'assets/b.webp': 'B' }));
+  const [k1] = store.keys();
+  const c1 = await caches.open(k1);
+  await c1.put('https://x.test/g/assets/a.webp?v=1', new Response('art-a'));
+  await c1.put('https://x.test/g/assets/b.webp', new Response('art-b'));
+  await run(deploy({ 'assets/a.webp': 'A', 'assets/b.webp': 'B2' }));
+  const ks = [...store.keys()];
+  const c2 = await caches.open(ks[0]);
+  must(ks.length === 1 && ks[0] !== k1, 'sw: the old cache is deleted after a deploy: ' + ks);
+  must((await (await c2.match('assets/a.webp'))?.text()) === 'art-a', 'sw: an unchanged file is carried into the new cache');
+  must(!(await c2.match('assets/b.webp')), 'sw: a changed file is not carried over');
+}
+
 if (bad.length) {
   console.error('check-web FAILED:\n  ' + bad.join('\n  '));
   process.exit(1);

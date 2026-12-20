@@ -1,11 +1,14 @@
 """Composite previews approximating target screens from the r7 pieces (390x844 @2x)."""
+import os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 R = '../../public/assets/r7/'
 W, H = 780, 1688
 
 
 def L(n):
-    return Image.open(R + n + '.webp').convert('RGBA')
+    # art the game no longer ships (badge_honey, R26) is kept here in art-src/r7 beside this script
+    p = R + n + '.webp'
+    return Image.open(p if os.path.exists(p) else n + '.webp').convert('RGBA')
 
 
 def put(cv, im, cx, cy, w=None, h=None, anchor='c'):
