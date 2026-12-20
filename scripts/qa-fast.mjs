@@ -1559,8 +1559,12 @@ try {
   });
   await step('r26-daily-dare-paint', async () => {
     // a daily dare carries its day: the friend gets the same paint puddles the sender played. R27: from L40 the Daily is
-    // painted every day (econ.dailyPaint), and the typed code / QR core carries the day too (dare.js shortCode)
-    await put(40); await boot();
+    // painted every day (econ.dailyPaint), and the typed code / QR core carries the day too (dare.js shortCode). Some
+    // boards take no puddle (paint.js addPaint), so the step plays the first band from L40 whose board today does
+    const E = await import('../src/game/econ.js'); const { boardOf, BOARD_REV } = await import('../src/core/curated.js'); const { addPaint } = await import('../src/core/paint.js');
+    const today = E.dayOf(Date.now());
+    const lv = [40, 45, 50, 55, 60, 65, 70, 75, 80].find((l) => addPaint(boardOf(E.dailyPick(today, l, (n) => boardOf(n, BOARD_REV)), BOARD_REV), 2, 'daily', today) > 0);
+    await put(lv); await boot();
     await qa('daily()'); await sleep(1200);
     const mine = JSON.stringify(await qa('paint()'));
     const code = await ev(`(async () => { const d = await import('/src/kit/dare.js'); const { dayOf } = await import('/src/game/econ.js'); const { linkRev } = await import('/src/core/curated.js');
