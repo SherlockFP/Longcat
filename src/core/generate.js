@@ -1095,6 +1095,7 @@ export function generate(n, sv = SCHED) {
   });
   if (sv === 1) return board; // schedule 1: exactly the board an old dare link was made on (no shape, no flaps, no shape meta)
   const out = shapeFinish(board, P, { decide: decisions, solveLine: foldLine }); // shape lane: board.shape, folded flaps (meta follows their decisions)
+  // shortcut: an L601+ dare shared on rev 7-9 before R26 now opens with puddles (same line, new look); gate paint on a board revision if shared boards must match pixel for pixel
   const paint = addPaint(out, paintPlan(n), n, VAR); // R26: puddles only recolour what the board shows, so the line and its measures stand
   if (paint) out.meta.paint = paint;
   return out;
