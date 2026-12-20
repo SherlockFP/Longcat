@@ -1557,6 +1557,17 @@ try {
     must(await inView('#modal .card.settings [data-act=close]'), 'Close fits on screen');
     await shot('r26-settings-install');
   });
+  await step('r26-daily-dare-paint', async () => {
+    // a daily dare carries its day: the friend gets the same paint puddles the sender played
+    await put(30); await boot();
+    await qa('daily()'); await sleep(1200);
+    const mine = JSON.stringify(await qa('paint()'));
+    const code = await ev(`(async () => { const d = await import('/src/kit/dare.js'); const { dayOf } = await import('/src/game/econ.js'); const { linkRev } = await import('/src/core/curated.js');
+      const n = window.__qa.state().level; return d.encode({ n, b: 5, k: 'd', m: 'seats', g: 5, i: 'qa26dy', rev: linkRev(n), dy: dayOf(Date.now()) }); })()`);
+    await boot('?c=' + code); await qa('act("dareplay")'); await sleep(1200);
+    const theirs = JSON.stringify(await qa('paint()'));
+    must(mine.includes('cell') && theirs === mine, 'the dare board has the daily puddles: ' + mine + ' vs ' + theirs);
+  });
   const secs = ((Date.now() - T0) / 1000).toFixed(1);
   console.log(`\nqa-fast: ${secs}s, ${fails.length} failure(s), ${errs.length} console error(s)`);
   for (const f of fails) console.log('  FAIL ' + f);
