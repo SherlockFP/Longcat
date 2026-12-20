@@ -1086,7 +1086,7 @@ export const ui = {
 <div id="resi" class="screen on">
   <div class="cafe-bg"></div>
   <div class="hud-top"><button class="round" data-act="cafeback" aria-label="${t('back')}"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" fill="none" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2 class="title yellow sm">${t('residents')}</h2><button class="albbtn" data-act="album">${r7c('album_book')}<b>${t('album')}</b><small>${cardsOwned(save.data)}/${WEEKS.length}</small></button></div>
-  <div class="resi-sub">${t('resSub', { a: owned, b: RESIDENTS.length })}<button class="pzopen" data-act="puzzles">${r7('icon_shop')}${t('pzShort')} ${puzzlesSolved(save.data)}/${PUZZLES.length}</button></div>
+  <div class="resi-sub">${t('resSub', { a: owned, b: RESIDENTS.length })}<button class="pzopen" data-act="puzzles" aria-label="${t('pzTitle')} ${puzzlesSolved(save.data)}/${PUZZLES.length}">${r7('icon_shop')}<span class="pzl">${t('pzShort')}</span> ${puzzlesSolved(save.data)}/${PUZZLES.length}</button></div>
   <div class="rgrid">${RESIDENTS.slice(resPage * 4, resPage * 4 + 4).map(card).join('')}</div>
   <div class="rpager">${arrow(-1)}<span class="pdots">${pdots}</span>${arrow(1)}</div>
   ${accPill(save.data)}

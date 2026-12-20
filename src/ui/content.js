@@ -75,7 +75,8 @@ export function init(o) {
 }
 
 // ---- level start: the pack room, the HUD chip, and any card owed (pack done, pack intro, a new piece) ----
-export function levelStart(n, special, board) {
+// mark = false (a Shopkeeper's puzzle): a new piece's card still shows, but the campaign keeps its own New! card for it
+export function levelStart(n, special, board, mark = true) {
   const p = special ? null : packOf(n);
   if (game) {
     game.lv = special ? save.data.level : n;
@@ -95,12 +96,12 @@ export function levelStart(n, special, board) {
   }
   for (const m of ['spring', 'swivel', 'lock', 'gate', 'twin']) {
     if (!c.seen[m] && (board.cats.some((x) => x.mech === m) || (board.objs || []).some((o) => o.kind === m))) {
-      c.seen[m] = 1;
+      if (mark) c.seen[m] = 1;
       queue.push({ k: 'mech', m });
     }
   }
   if (!c.seen.paint && board.paint) { // R26: the first painted board (L601 or a daily puzzle)
-    c.seen.paint = 1;
+    if (mark) c.seen.paint = 1;
     queue.push({ k: 'mech', m: 'paint' });
   }
   save.commit();

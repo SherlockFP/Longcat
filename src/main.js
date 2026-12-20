@@ -747,7 +747,7 @@ function startLevel(n, daily = false, show = false) {
   const showTitle = puzzle ? t('pzHud', { name: shopOf(puzzle).keeper.name, n: chapterOf(puzzle).indexOf(puzzle) + 1 }) : memory ? t('memHud', { n }) : !show ? false : show.kind === 'replay' ? t('level', { n }) : show.kind === 'practice' ? t('practiceHud', { n }) :
     friend ? t('dareTitle') : show.kind === 'rush' ? t('rush') : t('showBoardN', { k: show.k.toUpperCase() });
   ui.play({ ...hudInfo(), level: n, daily, show: showTitle, memory: !!memory || !!puzzle, rush: timed(), tut });
-  cui.levelStart(n, !!special, board); // pack room + chip, pack / new-piece cards
+  cui.levelStart(n, !!special, board, !puzzle); // pack room + chip, pack / new-piece cards (a puzzle marks no piece seen)
   const shapeCard = sui.levelStart(n, !!special, board); // shape lane: one-time card for the first shaped / folded board
   ordUi.startOrder(n, board, special, S.teach || shapeCard); // adoption order: intro card + the keeper strip (normal levels only); R16: a lesson board keeps to its one message
   bossUi.levelStart(n, !!special, board); // boss lane: intro card, HP nameplate, board frame (boss levels)
