@@ -20,6 +20,36 @@ const H = 3600000;
 const at = (y, mo, d, h = 12, mi = 0) => new Date(y, mo, d, h, mi).getTime(); // local time: TZ independent
 const T0 = at(2026, 0, 7, 12); // a Wednesday in January
 
+// R26 star pacing, shared by the café pacing check and the 120-day sim: a player who wins every level first try (normal
+// 1 star, hard 2, boss 3; the hub opens at L4 with the L1-3 stars banked, CAFE_FROM in main.js) and builds the hub's one
+// next step as soon as it is affordable: the café tasks in order, and from the Counter on (cafe.streetOpen) Cat Street
+// side by side, whichever street.streetFirst names. cafeAt[i] / streetAt[p]: the level whose win paid café task i / street
+// piece p; built[n]: builds made right after the win of level n.
+const { readFileSync } = await import('node:fs');
+const { levelKind } = await import('../src/core/generate.js');
+const CAFE = JSON.parse(readFileSync(new URL('../data/cafe.json', import.meta.url), 'utf8'));
+const PACE = (() => {
+  const tasks = CAFE.areas.flatMap((a, ai) => a.tasks.map((t) => ({ ...t, ai })));
+  const n0 = CAFE.areas[0].tasks.length;
+  const d = { cafe: { stars: 0, street: 0 }, coins: 0, boosters: {} };
+  const cafeAt = [], streetAt = [], built = {};
+  let i = 0;
+  for (let n = 1; n < 400 && i < tasks.length; n++) {
+    const k = levelKind(n);
+    d.cafe.stars += k === 'boss' ? 3 : k === 'hard' ? 2 : 1;
+    if (n + 1 < 4) continue; // the café opens once level 4 is reached
+    built[n] = 0;
+    for (;;) {
+      const ct = tasks[i] || null;
+      if (i >= n0 && ST.streetFirst(d, ct, i - n0)) { if (!ST.streetBuild(d)) break; streetAt.push(n); }
+      else if (ct && d.cafe.stars >= ct.cost) { d.cafe.stars -= ct.cost; cafeAt[i++] = n; }
+      else break;
+      built[n]++;
+    }
+  }
+  return { tasks, cafeAt, streetAt, built, streetBy: (lv) => streetAt.filter((x) => x < lv).length };
+})();
+
 // ---------------- lives ----------------
 {
   const d = fresh();
@@ -260,13 +290,9 @@ const T0 = at(2026, 0, 7, 12); // a Wednesday in January
 // the daily puzzle 6 days out of 7, both Show boards each week (gold on board A, gold on B every other week), a
 // mid Café Rush time (2.4 s per cat), pets 2 residents a day, collects the jar and claims what is ready.
 {
-  const { readFileSync } = await import('node:fs');
-  const { levelKind } = await import('../src/core/generate.js');
-  const C = JSON.parse(readFileSync(new URL('../data/cafe.json', import.meta.url), 'utf8'));
-  const tasks = C.areas.flatMap((a) => a.tasks);
-  // café pacing (as above): the level after which each task is built
-  const builtAt = [];
-  { let st = 0, i = 0; for (let n = 1; n < 400 && i < tasks.length; n++) { const k = levelKind(n); st += k === 'boss' ? 3 : k === 'hard' ? 2 : 1; if (n + 1 < 4) continue; while (i < tasks.length && st >= tasks[i].cost) { st -= tasks[i].cost; builtAt[i++] = n; } } }
+  const C = CAFE;
+  const tasks = PACE.tasks;
+  const builtAt = PACE.cafeAt; // café and street pacing (PACE above): the level after which each task is built
   const houseDone = Math.max(...builtAt);
   const resAt = (lv) => tasks.map((t, i) => (t.resident && builtAt[i] < lv ? t.resident.id : null)).filter(Boolean);
   const d = fresh();
@@ -353,7 +379,7 @@ const T0 = at(2026, 0, 7, 12); // a Wednesday in January
           if (!ST.streetBuild(d)) break;
           earn.add('build');
         }
-      } else stars = 0; // (the house itself is paced by the cafe sim below)
+      } else { stars = 0; d.cafe.street = PACE.streetBy(d.level); } // (the house and the street beside it are paced by PACE)
       for (const x of d.quests.list) if (E.questClaim(d, x.id, day)) earn.add('task');
       const j = L.jarState(d, now, res.length, 0);
       if (j.on && j.fullMs > 0) ticking.add('jar');
@@ -393,9 +419,11 @@ const T0 = at(2026, 0, 7, 12); // a Wednesday in January
 {
   const d = fresh();
   eq([ST.house(0).id, ST.house(1).id, ST.house(6).name.en, ST.house(7).name.tr], ['bakery', 'library', 'Bakery 2', 'Kütüphane 2'], 'the street laps forever');
-  ok(ST.house(0).tasks.length === ST.HOUSE_TASKS && ST.house(0).tasks.every((x) => x.cost >= 2 && x.cost <= 5 && x.name.en && x.name.tr), 'every street piece has a cost and EN+TR names');
+  ok([0, 1, 9].every((k) => ST.house(k).tasks.length === ST.HOUSE_TASKS && ST.house(k).tasks.every((x) => x.cost >= (k ? 2 : 1) && x.cost <= 5 && x.name.en && x.name.tr)), 'every street piece has a cost and EN+TR names');
+  // R26: the first Bakery is 1 star a piece (8, was 18) so it opens soon after the Counter; later houses keep their prices
+  eq([ST.house(0).tasks.map((x) => x.cost).join(''), ST.house(1).tasks.map((x) => x.cost).join(''), ST.house(3).tasks.map((x) => x.cost).join('')], ['11111111', '22222233', '33333344'], 'street piece costs');
   ok(ST.house(9).tasks[0].cost > ST.house(0).tasks[0].cost, 'later houses cost a bit more');
-  d.cafe.stars = 1;
+  d.cafe.stars = 0; // R26: the first Bakery's pieces cost 1 star
   ok(ST.streetBuild(d) === null && d.cafe.street === 0, 'no stars, no build');
   d.cafe.stars = 100; const c0 = d.coins;
   let r;
@@ -599,30 +627,47 @@ const T0 = at(2026, 0, 7, 12); // a Wednesday in January
 // A first clear pays its stars (normal 1, hard 2, boss 3) into the café; the hub opens at L4 with the L1-3 stars banked
 // (CAFE_FROM in main.js) and the player builds the next task as soon as it is affordable.
 {
-  const { readFileSync } = await import('node:fs');
-  const { levelKind } = await import('../src/core/generate.js');
-  const C = JSON.parse(readFileSync(new URL('../data/cafe.json', import.meta.url), 'utf8'));
-  const tasks = C.areas.flatMap((a, ai) => a.tasks.map((t) => ({ ...t, ai })));
+  const C = CAFE;
+  const { tasks, cafeAt: builtAt, streetAt, built } = PACE;
   ok(tasks.every((t) => t.cost >= 1 && t.cost <= 3), 'every café task costs 1-3 stars');
-  let st = 0;
-  let i = 0;
-  const builtAt = [];
-  for (let n = 1; n < 400 && i < tasks.length; n++) {
-    const k = levelKind(n);
-    st += k === 'boss' ? 3 : k === 'hard' ? 2 : 1;
-    if (n + 1 < 4) continue; // the café opens once level 4 is reached
-    while (i < tasks.length && st >= tasks[i].cost) { st -= tasks[i].cost; builtAt[i++] = n; }
-  }
-  eq(i, tasks.length, 'every café task gets built');
+  eq(builtAt.length, tasks.length, 'every café task gets built');
   const arrive = Object.fromEntries(tasks.map((t, k) => [t.resident && t.resident.id, builtAt[k]]).filter((x) => x[0]));
   ok(arrive.mochi <= 5, `Mochi moves in by L5 (got after L${arrive.mochi})`);
-  for (let k = 1; k < builtAt.length; k++) ok(builtAt[k] - builtAt[k - 1] <= 3, `no decor takes more than 3 levels (${tasks[k].id}: ${builtAt[k] - builtAt[k - 1]})`);
   const areaEnd = C.areas.map((_, ai) => Math.max(...builtAt.filter((_, k) => tasks[k].ai === ai)));
+  // R26: Cat Street opens with the Counter: its first piece follows the Counter's last task within a win, and the Bakery
+  // (8 pieces at 1 star, data/street.js taskCost) opens for business within 10 levels of it (was: the street only after
+  // the whole house, L57, and the Bakery after L72)
+  ok(areaEnd[0] <= 9 && streetAt[0] - areaEnd[0] <= 1, `the street opens at the Counter milestone (Counter after L${areaEnd[0]}, first street piece after L${streetAt[0]})`);
+  const bakery = streetAt[ST.HOUSE_TASKS - 1];
+  ok(bakery - areaEnd[0] <= 10, `the first Bakery opens within 10 levels of the Counter (after L${bakery})`);
+  // the opening L1-15: a build after almost every win (the café opens after L3's win), never two empty wins in a row
+  const open = Object.keys(built).map(Number).filter((n) => n <= 15);
+  const empty = open.filter((n) => !built[n]);
+  ok(empty.length <= 2 && empty.every((n) => built[n + 1]), `L3-15: a build after almost every win (none after L${empty.join(', L')})`);
+  // every build, café or street, at most 3 levels after the one before (was: café decor alone) until the house is done
+  const all = [...builtAt, ...streetAt.filter((n) => n <= Math.max(...builtAt))].sort((a, b) => a - b);
+  for (let k = 1; k < all.length; k++) ok(all[k] - all[k - 1] <= 3, `no build takes more than 3 levels (after L${all[k - 1]}: ${all[k] - all[k - 1]})`);
+  // with the stars shared with the street a room past the Counter takes longer: 10-15 levels became 14-30 (rooms of 11
+  // and 16 stars beside 18-star shops); the whole house (rooftop party, renovation) by ~L100 (was L57), with 3+ shops
   areaEnd.forEach((end, ai) => {
     const len = end - (ai ? areaEnd[ai - 1] : 0);
-    ok(ai === 0 ? len <= 13 : len >= 10 && len <= 15, `area ${C.areas[ai].id} takes ${len} levels (want ${ai ? '10-15' : '<= 13'})`);
+    ok(ai === 0 ? len <= 13 : len >= 14 && len <= 30, `area ${C.areas[ai].id} takes ${len} levels (want ${ai ? '14-30' : '<= 13'})`);
   });
-  console.log('  café pacing: residents after ' + Object.entries(arrive).map(([r, n]) => `L${n} ${r}`).join(', ') + '; areas done after L' + areaEnd.join(', L'));
+  const shops = ST.unitOf(streetAt.filter((n) => n <= areaEnd.at(-1)).length);
+  ok(areaEnd.at(-1) <= 110 && shops >= 3, `the whole house by L110 (after L${areaEnd.at(-1)}), with ${shops} shops on the street`);
+  console.log('  café pacing: residents after ' + Object.entries(arrive).map(([r, n]) => `L${n} ${r}`).join(', ') + '; areas done after L' + areaEnd.join(', L') + `; street from L${streetAt[0]}, Bakery after L${bakery}, ${shops} shops by the rooftop`);
+}
+
+// ---------------- R26: a beginner's Daily comes from levels already met (econ.dailyCands, main.js dailyLevel) ----------------
+{
+  for (let lv = 1; lv < 120; lv++) for (let day = 20000; day < 20030; day++) {
+    const c = E.dailyCands(day, lv);
+    const lo = Math.max(5, lv - 25), hi = Math.max(12, lv - 1);
+    ok(c.length === 3 && new Set(c).size === 3 && c.every((n) => n >= lo && n <= hi), `L${lv} day ${day}: Daily candidates within L${lo}-${hi} (got ${c})`);
+    ok(JSON.stringify(c) === JSON.stringify(E.dailyCands(day, lv - (lv % 5))), `L${lv}: one band (of 5 levels) shares the day's board`);
+  }
+  eq(E.dailyCands(20000, 120), [100 + (60000 % 400), 101 + (60000 % 400), 102 + (60000 % 400)], 'from L120 the pool stays L100-499');
+  ok(E.dailyCands(20000, 30).join() !== E.dailyCands(20001, 30).join(), 'a new day, a new Daily');
 }
 
 // ---------------- adoption orders (src/game/orders.js, data/orders.js) ----------------

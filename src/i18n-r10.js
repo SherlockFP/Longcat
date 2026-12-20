@@ -9,7 +9,7 @@ addStrings({
     guestArrive: '{name} moved in at the {place}!', guestSub: '{theme} on Cat Street',
     // the finished floor card + the house-done ceremony
     floorDoneShort: '{floor} done', nextIn: 'Next: {room}', readyBuild: 'ready to build', starsMissing: '{n} more ★ needed · win a level', goThere: 'Go',
-    houseDoneTitle: 'The house is done!', streetOpensSub: 'Cat Street is next: shops, keepers and more.', toStreet: 'To Cat Street',
+    houseDoneTitle: 'The house is done!', streetOpensSub: 'Rooftop parties are open, and Cat Street keeps growing!', toStreet: 'To Cat Street', streetOpenNow: 'Cat Street is open too: build the Bakery!',
     // the Daily record
     drecHint: '1 free Hint', drecUndo: '1 free Undo', drecGot: 'Unlocked: {name}!', drecTotal: 'Daily record: {n} clears', drecProg: 'Daily record {n}/{at}', drecNext: 'Next: {name}', drecAll: 'Every Daily keepsake unlocked',
     // resident jobs
@@ -39,7 +39,7 @@ addStrings({
     upDone: '{place} tamam!', upDoneSub: '{name} yeni görünümle hava atıyor.',
     guestArrive: '{name} {place} dükkanına taşındı!', guestSub: 'Kedi Sokağı’nda {theme}',
     floorDoneShort: '{floor} bitti', nextIn: 'Sırada: {room}', readyBuild: 'yapmaya hazır', starsMissing: '{n} ★ daha lazım · bir seviye kazan', goThere: 'Git',
-    houseDoneTitle: 'Ev tamamlandı!', streetOpensSub: 'Sırada Kedi Sokağı var: dükkanlar, esnaf ve dahası.', toStreet: 'Kedi Sokağı’na',
+    houseDoneTitle: 'Ev tamamlandı!', streetOpensSub: 'Çatı partileri başladı, Kedi Sokağı da büyümeye devam ediyor!', toStreet: 'Kedi Sokağı’na', streetOpenNow: 'Kedi Sokağı da açıldı: Fırını inşa et!',
     drecHint: '1 bedava İpucu', drecUndo: '1 bedava Geri Al', drecGot: 'Açıldı: {name}!', drecTotal: 'Günlük rekor: {n} bulmaca', drecProg: 'Günlük rekor {n}/{at}', drecNext: 'Sıradaki: {name}', drecAll: 'Tüm günlük hatıralar açıldı',
     jobsTitle: 'Sakin işleri', jobsRule: ' · ilk biten ödül kazandırır', jobFor: '{name} için', jobGoal: '{name}: {task}', jobTomorrow: 'Yarın · {name}', jobReset: 'Yeni işler {t} sonra', jobThanks: '{name} teşekkür ediyor! +{c} jeton',
     jk_win: '{n} seviye kazan', jk_cat: '{n} kedi çıkar', jk_carrier: '{n} taşıyıcı doldur', jk_tidy: 'En fazla 2 minderle kazan',

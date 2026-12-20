@@ -116,15 +116,16 @@ const todayKey = () => String(dayNum());
 let dailyMemo = null;
 function dailyLevel() {
   const day = dayNum();
-  if (dailyMemo && dailyMemo.day === day) return dailyMemo.n;
+  const lv = save.data.level;
+  const key = `${day}:${lv >= 120 ? 'x' : lv - (lv % 5)}`; // R26: per day and level band (econ.dailyCands)
+  if (dailyMemo && dailyMemo.key === key) return dailyMemo.n;
   let best = 0, bs = -1;
-  for (let i = 0; i < 3; i++) {
-    const n = 100 + ((day * 3 + i) % 400);
+  for (const n of econ.dailyCands(day, lv)) {
     const m = generate(n).meta;
     const s = 3 * (m.chains || 0) + 4 * (m.chain3 || 0) + 2 * (m.late || 0) + (m.traps || 0) + (m.band ? 2 : 0);
     if (s > bs) { bs = s; best = n; }
   }
-  dailyMemo = { day, n: best };
+  dailyMemo = { key, n: best };
   return best;
 }
 
@@ -458,7 +459,8 @@ function liveHub() {
   // the one spotlight (priority: claimable > finished request > full jar > next build)
   const reqI = d.req.list.findIndex((x) => x.p >= x.need);
   const claim = econ.dots(d, now()).quests ? 'quests' : open && d.rush.pend ? 'rush' : '';
-  const buildOk = cafe.partyOpen() ? cafe.stars() >= street.nextTask(d).cost : cafe.anyAffordable();
+  const ns = cafe.nextStep(); // R26: the spotlight follows the one next build the card suggests (café or Cat Street)
+  const buildOk = !!ns && cafe.stars() >= (ns.task.cost || 1);
   let spot = live.spotlight({ claim, req: reqI, jarFull: jar.on && jar.pct >= 1, build: buildOk });
   if (spot && spot.k === 'req') {
     const x = d.req.list[reqI];
@@ -574,7 +576,8 @@ function wallInfo() {
 function streetInfo() {
   const d = save.data;
   const nt = street.nextTask(d);
-  return { open: cafe.partyOpen(), shops: street.keepers(d).length, done: street.housesDone(d), at: street.atPiece(d), next: nt, left: street.houseLeft(d), ok: cafe.stars() >= nt.cost, looks: Object.fromEntries(street.ALL_SHOPS.map((x) => [x.id, street.shopLook(d, x.id)])) };
+  const open = cafe.streetOpen(); // R26: from the Counter on; first: while the house grows, the hub's next step is a street piece
+  return { open, first: open && !cafe.partyOpen() && cafe.nextStep().street, shops: street.keepers(d).length, done: street.housesDone(d), at: street.atPiece(d), next: nt, left: street.houseLeft(d), ok: cafe.stars() >= nt.cost, looks: Object.fromEntries(street.ALL_SHOPS.map((x) => [x.id, street.shopLook(d, x.id)])) };
 }
 function renoInfo() {
   const d = save.data;
@@ -1442,7 +1445,7 @@ const actions = {
   },
   // Cat Street: the next piece of the house under construction; a finished house brings its shopkeeper
   streetbuild() {
-    if (S.mode !== 'cafe' || !cafe.partyOpen()) return;
+    if (S.mode !== 'cafe' || !cafe.streetOpen()) return;
     const d = save.data;
     const r = street.streetBuild(d);
     if (!r) return audio.ui('err'), ui.toast(t('needStars', { n: street.nextTask(d).cost }));
