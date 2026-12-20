@@ -26,23 +26,27 @@ const load = (n) => new Promise((res) => {
 const colorOf = (n) => COLOR_PAL.findIndex((c) =>
   [`r7/carrier_${c.name}.`, `r7/carrier_${c.name}_shut.`, `r7/cat_curl_${c.name}.`, `r7/cat_head_${c.name}_`].some((p) => n.startsWith(p)));
 export let artDone = false; // every colour's art has settled
-let firstColors = null;
+// R27 (qa/codex-r26-rescore.md P1 5): files of each colour not settled yet (1 each before loadAssets: nothing is ready),
+// so a board whose colours have landed plays even while an unrelated colour's file still hangs
+const pending = COLOR_PAL.map(() => 1);
 
 // colors: the carrier colours of the first board, or null for everything up front. R26 perf: a new player's L1 is all
 // orange, so its first tap waits for 16 files instead of 58; the other colours load right after (see artFor)
 export function loadAssets(progress, colors = null) {
-  firstColors = colors;
+  pending.fill(0);
+  for (const n of NAMES) if (colorOf(n) >= 0) pending[colorOf(n)]++;
+  const one = (n) => load(n).then(() => { if (colorOf(n) >= 0) pending[colorOf(n)]--; });
   const first = NAMES.filter((n) => { const c = colorOf(n); return !colors || c < 0 || colors.includes(c); });
   const rest = NAMES.filter((n) => !first.includes(n));
   let ready = 0;
-  return Promise.all(first.map((n) => load(n).then(() => progress?.(++ready / first.length)))).then(() => {
+  return Promise.all(first.map((n) => one(n).then(() => progress?.(++ready / first.length)))).then(() => {
     makeMystery7();
-    Promise.all(rest.map(load)).then(() => { artDone = true; makeMystery7(); allDone(); }); // after the first screen's art, never against it
+    Promise.all(rest.map(one)).then(() => { artDone = true; makeMystery7(); allDone(); }); // after the first screen's art, never against it
   });
 }
 
 // the board's colours all have their art (or failed for good): it may draw and take taps
-export const artFor = (board) => artDone || !board || (!!firstColors && board.cats.every((c) => c.color < 0 || firstColors.includes(c.color)));
+export const artFor = (board) => artDone || !board || board.cats.every((c) => c.color < 0 || !pending[c.color]);
 
 // R26: every colour's art has settled. Art the first screen does not need (pack rooms) waits for it, so it never competes
 // with the board's own; one-shot canvas previews drawn before it (shop, chest loot) redraw then

@@ -115,6 +115,29 @@ must(/class="madeby"[^>]*>Made by Sher</.test(read('src/ui/ui.js')), 'Settings: 
   must(/html:not\(\.hubwide\) \.vstreet \.room\.goaled \{ --g: 76px; \}/.test(css), 'town.css: no goals-strip reserve on wide screens (the strip is in the side panels)');
 }
 
+// R27 (qa/codex-r26-rescore.md P1 5): art readiness is per colour. L1 (orange) loads first, then every other file settles
+// but one red head: a blue + orange board plays, a red one waits, and the red board plays once that file settles
+{
+  const imgs = [];
+  globalThis.Image = class { set src(u) { this.u = u; imgs.push(this); } };
+  const A = await import('../src/game/assets.js');
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+  const settle = (f) => { for (const im of imgs.filter((x) => !x.done && f(x.u))) { im.done = true; im.onerror(); } };
+  const board = (...cols) => ({ cats: cols.map((color) => ({ color })) });
+  must(!A.artFor(board(0)), 'art: nothing is ready before loadAssets');
+  const p = A.loadAssets(null, [0]);
+  settle(() => true);
+  await p; await flush();
+  must(A.artFor(board(0)) && !A.artFor(board(0, 1)), 'art: the first colour plays, a colour still loading waits');
+  settle((u) => !u.includes('cat_head_red_happy'));
+  await flush();
+  must(!A.artDone && A.artFor(board(0, 1)) && !A.artFor(board(7, 0)), 'art: a board whose colours landed plays while an unrelated red head hangs');
+  settle(() => true);
+  await flush(); await flush();
+  must(A.artDone && A.artFor(board(7)), 'art: the red board plays once its last file settles');
+  delete globalThis.Image;
+}
+
 if (bad.length) {
   console.error('check-web FAILED:\n  ' + bad.join('\n  '));
   process.exit(1);
