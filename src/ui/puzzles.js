@@ -11,6 +11,7 @@ addStrings({
     pzNext: 'Next puzzle', pzAgain: 'Retry for gold', pzGold: 'Gold · Use at most {n} seats', pzGoldWon: 'Gold medal!',
     pzNeed: 'Finish the {shop} on Cat Street and {name} moves in with three puzzles.', pzToStreet: 'To Cat Street',
     pzReward: 'First solve: +{c} coins · +{s} star', pzPaid: '+{c} coins · +{s} star', pzPeak: 'Peak seats {p}', pzWon: 'Solved',
+    pzLoose: 'Solved, but the trick is still hiding. Use at most {n} seats to find it.',
     pzRule_thaw2: 'Twins count as two neighbours: one tap can thaw two frozen cats.',
     pzRule_page2: 'Flaps count the cats that leave, not the taps. A mother + kitten count two.',
     pzRule_hurdle: 'A spring cat hops one thing. A mother + kitten are ONE thing, however long.',
@@ -22,6 +23,7 @@ addStrings({
     pzNext: 'Sonraki bulmaca', pzAgain: 'Altın için tekrarla', pzGold: 'Altın · En çok {n} minder', pzGoldWon: 'Altın madalya!',
     pzNeed: 'Kedi Sokağı’nda {shop} binasını bitir, {name} üç bulmacasıyla taşınsın.', pzToStreet: 'Kedi Sokağı’na git',
     pzReward: 'İlk çözüm: +{c} jeton · +{s} yıldız', pzPaid: '+{c} jeton · +{s} yıldız', pzPeak: 'En çok {p} minder', pzWon: 'Çözüldü',
+    pzLoose: 'Çözüldü, ama numara hâlâ saklı. Bulmak için en çok {n} minder kullan.',
     pzRule_thaw2: 'İkizler iki komşu sayılır: tek dokunuş iki donmuş kediyi birden eritir.',
     pzRule_page2: 'Kapaklar dokunuşu değil, çıkan kediyi sayar. Anne + yavru iki sayılır.',
     pzRule_hurdle: 'Yaylı kedi tek engelin üstünden atlar. Anne + yavru ne kadar uzun olsa da TEK engeldir.',
@@ -30,7 +32,8 @@ addStrings({
   },
 });
 
-// [title, setup (before the solve), payoff (after it)] per board, EN then TR
+// [title, setup (before the solve), payoff (after it)] per board, EN then TR. R27: the payoff tells the twist, so a loose
+// board (a clear without the twist exists, game/puzzles.js) says it on gold only; a plain clear gets pzLoose
 const STORY = {
   thaw1: [['Frozen butter', 'The butter froze solid overnight. Crumb needs two warm paws on each block.', 'The twins hugged both blocks at once. Croissants by breakfast!'],
     ['Donmuş tereyağı', 'Tereyağı gece buz kesmiş. Crumb’ın her kalıba iki sıcak pati lazım.', 'İkizler iki kalıba birden sarıldı. Kahvaltıya kruvasan hazır!']],
@@ -101,7 +104,7 @@ export function puzzlePage({ p, result }) {
       </div>
       <b class="mnames">${shop.keeper.name}</b>
       <h3>${title}</h3>
-      <p>${!open ? t('pzNeed', { shop: shopName(shop), name: shop.keeper.name }) : mark ? payoff : setup}</p>
+      <p>${!open ? t('pzNeed', { shop: shopName(shop), name: shop.keeper.name }) : mark === 2 || (mark && !p.loose) ? payoff : mark ? t('pzLoose', { n: p.gold }) : setup}</p>
       ${open ? `<p class="pzrule">${ruleOf(p)}</p>` : ''}
       <div class="mgoal">${pic('hud_medal', 'mmedal')}${result?.gold ? t('pzGoldWon') : t('pzGold', { n: p.gold })}</div>
     </section>

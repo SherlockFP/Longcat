@@ -4,13 +4,15 @@
 // f frozen, t twin (consecutive t cats pair up), s spring, k kitten of the cat before it. A queue token is a carrier
 // colour, ':cap' for a carrier with fewer places. objs: g<x><y><colour> a gate, d<x><y><x><y> a sleeping dog.
 // folds: [x0, y0, x1, y1, need] a flap over that box that opens once `need` cats have left.
-// scripts/check-puzzles.mjs proves every board with its real bench and that its twist is on every winning line.
+// scripts/check-puzzles.mjs proves every board with its real bench and that its twist is on every gold line (and on
+// every winning line unless the board is loose).
 import { makeCat, makeBoard, DIRS, BREEDS } from '../core/board.js';
 import { keepers } from './street.js';
 
-// gold = the fewest seats a clear can use (check-puzzles proves no clear uses fewer)
+// gold = the fewest seats a clear can use (check-puzzles proves no clear uses fewer). loose: a clear on the real bench
+// can skip the twist (only gold clears are sure to show it; check-puzzles proves which), so the story's payoff waits for gold
 function pz(id, shop, twist, seats, gold, queue, size, paths, extra = {}) {
-  return { id, shop, twist, seats, gold, queue, size, paths, objs: extra.objs || '', folds: extra.folds || [] };
+  return { id, shop, twist, seats, gold, queue, size, paths, objs: extra.objs || '', folds: extra.folds || [], loose: !!extra.loose };
 }
 
 export const PUZZLES = [
@@ -18,10 +20,10 @@ export const PUZZLES = [
   pz('thaw1', 'bakery', 'thaw2', 3, 2, '0 1', [5, 4], '122ULt 132URt 020Rf 033Lf 002D 110L'),
   pz('thaw2', 'bakery', 'thaw2', 4, 3, '0 1 2', [6, 5], '222ULt 232URt 020Rf 033Lf 001D 153U 103D 124R 210L'),
   pz('thaw3', 'bakery', 'thaw2', 5, 4, '0 1 2 3', [6, 6],
-    '123ULt 133URt 021Rf 034Lf 245R 225Rk 011LU 143R 203U 314U 320RR 354L', { objs: 'd0405' }),
+    '123ULt 133URt 021Rf 034Lf 245R 225Rk 011LU 143R 203U 314U 320RR 354L', { objs: 'd0405', loose: 1 }),
   // ---- Page's Library: the double page (a mother + kitten is two readers leaving: two flaps open on one tap) ----
   pz('page1', 'library', 'page2', 3, 2, '0 1 2', [6, 6], '015U 035U 055U 141R 121Rk 103U 223U 243U 201U',
-    { folds: [[0, 4, 2, 5, 1], [3, 4, 5, 5, 2]] }),
+    { folds: [[0, 4, 2, 5, 1], [3, 4, 5, 5, 2]], loose: 1 }),
   pz('page2', 'library', 'page2', 5, 4, '0 1 2 3', [6, 6], '001U 155U 233R 213Rk 040L 015LU 132U 153U 225U 312R 303U 341D',
     { folds: [[0, 0, 2, 1, 2], [3, 4, 5, 5, 3]] }),
   pz('page3', 'library', 'page2', 5, 4, '0 1 2 3', [6, 6], '005U 041R 233R 213Rk 122Uf 001UR 112U 145U 203U 325U 335U 320R',

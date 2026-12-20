@@ -113,6 +113,7 @@ function main() {
     const shows = (order) => { const st = createState(b); return order.some((id) => { const pre = preOf[p.twist]?.(st, id); return tw(tap(st, id), st, pre); }); };
     assert(shows(gl), p.id + ': the gold line shows the twist');
     const strict = !search(b, tw, preOf[p.twist]); // every clear on the real bench shows it too
+    assert.equal(p.loose, !strict, p.id + ': loose (the payoff waits for gold) exactly when a clear can skip the twist'); // R27
     const st = createState(b);
     const open = roots(b).filter((id) => canExit(st, id));
     const good = open.filter((id) => { const r = tap(st, id); const ok = r.ok && !r.failed && !!search(b, null, null, st); undo(st, true); return ok; });
@@ -140,6 +141,8 @@ function main() {
   const ui = readFileSync(new URL('../src/ui/puzzles.js', import.meta.url), 'utf8');
   for (const p of PUZZLES) assert.match(ui, new RegExp(`\\n  ${p.id}: \\[\\['[^']+', '[^']+', '[^']+'\\],\\n    \\['[^']+', '[^']+', '[^']+'\\]\\],`), p.id + ' story EN + TR');
   for (const tw of new Set(PUZZLES.map((p) => p.twist))) assert.equal(ui.split(`pzRule_${tw}:`).length, 3, tw + ' rule EN + TR');
+  assert.equal(ui.split('pzLoose:').length, 3, 'R27: the loose clear line EN + TR');
+  assert.match(ui, /mark === 2 \|\| \(mark && !p\.loose\) \? payoff : mark \? t\('pzLoose'/, 'R27: a loose board tells its payoff on gold only');
   const uiJs = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(uiJs, /data-act="puzzles" data-shop=/, 'a built shop on Cat Street opens its chapter');
