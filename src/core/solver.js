@@ -174,12 +174,13 @@ function compiledFor(state) {
   return C;
 }
 
-// Win search on the real rules from a live state. Returns { order: cat ids, nodes } or { order: null, nodes }.
+// Win search on the real rules from a live state. Returns { order, nodes, status }: order = the cat ids of a winning
+// line or null; status 'win', 'lost' (proven: no line wins from here) or 'unknown' (the node budget ran out first).
 export function solveFrom(state, budget = 4000) {
   const C = compiledFor(state);
   const sim = Sim.fromState(C, state);
   const r = searchWin(sim, budget);
-  return { order: r === 1 ? sim.line.map((u) => C.units[u]) : null, nodes: sim.nodes || 0 };
+  return { order: r === 1 ? sim.line.map((u) => C.units[u]) : null, nodes: sim.nodes || 0, status: r === 1 ? 'win' : r === 0 ? 'lost' : 'unknown' };
 }
 
 // Solve a fresh board with the real rules.
@@ -188,8 +189,8 @@ export function solve(board, budget = 20000) {
   return { solvable: !!r.order, order: r.order, nodes: r.nodes };
 }
 
-// Hint: best next tap. A move that keeps a winning line (search), else the cheapest free cat
-// that does not overflow the bench.
+// Hint: best next tap. A move that keeps a winning line (search), else the cheapest free cat that does not overflow
+// the bench, else null (R26: never a cat that loses at once). The free arrow of the first levels; a PAID hint is sureHint.
 export function hint(state, budget = 3000) {
   if (state.failed || isWon(state)) return null;
   const free = freeCats(state);
@@ -205,7 +206,17 @@ export function hint(state, budget = 3000) {
       if (!bad) return id;
     }
   }
-  return free[0];
+  return null;
+}
+
+// R26 P0 (qa/codex-r26-review.md 6A): a hint worth paying for, the first tap of a proven winning line. { id, status }:
+// id is null unless status is 'win'; 'lost' = no move wins from here (offer a rewind), 'unknown' = the search ran out
+// of budget twice (nothing is promised), 'none' = no free cat / the board is over.
+export function sureHint(state, budget = 3000) {
+  if (state.failed || isWon(state) || !freeCats(state).length) return { id: null, status: 'none' };
+  let r = solveFrom(state, budget);
+  if (r.status === 'unknown') r = solveFrom(state, budget * 8); // a deeper second look before giving up
+  return { id: r.order && r.order.length ? r.order[0] : null, status: r.status };
 }
 
 export function analyze(board) {

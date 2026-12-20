@@ -9,6 +9,7 @@ const ST = await import('../src/game/street.js');
 const R = await import('../src/game/r10.js');
 const RT = await import('../src/game/r11-ret.js'); // R11 retention lane: album card, day goal, tomorrow
 const { applyPurchase, PRODUCTS } = await import('../src/kit/iap.js');
+const AN = await import('../src/kit/analytics.js');
 
 let failures = 0;
 const ok = (c, msg) => { if (!c) { failures++; console.error('FAIL ' + msg); } };
@@ -1252,6 +1253,37 @@ const T0 = at(2026, 0, 7, 12); // a Wednesday in January
   recordPaws(save, 7, scoreClear(clean, false));
   eq(save.bestStars[7], 3, 'a clean replay improves the mark');
   eq(save.cafe.stars, 9, 'paws do not mint café stars');
+}
+
+// ---------------- R26 P0 (qa/codex-r26-review.md 6B, 6C, 7, section 5) ----------------
+{
+  // the weekly shield: a 6-day streak, one missed day, then a Daily clear keeps the streak (7) and pays day 7's boosters
+  const day = E.dayOf(T0);
+  const dl = { last: String(day - 2), streak: 6, doneDay: String(day - 2), shieldW: -1 };
+  eq(L.streakOn(dl, day), 6, 'R26 shield: the missed day is covered');
+  eq(L.streakClear(dl, day), 7, 'R26 shield: a 6-day streak + one missed day clears day 7');
+  eq(dl.shieldW, E.weekOf(day), 'R26 shield: the week shield is spent');
+  const chest = L.streakChest(dl.streak);
+  ok(chest.scoop === 1 && chest.undo === 1, 'R26 shield: day 7 pays the Scoop and the Undo');
+  dl.last = String(day);
+  eq(L.streakClear(dl, day + 2), 1, 'R26 shield: a second missed day in the same week resets the streak');
+  eq(L.streakClear({ last: String(day - 1), streak: 3, shieldW: -1 }, day), 4, 'R26 shield: a plain next day keeps counting');
+  const ws = { last: String(day - 1), streak: 3, shieldW: -1 };
+  L.streakClear(ws, day);
+  eq(ws.shieldW, -1, 'R26 shield: no missed day, the shield stays');
+  // quest credit per cat / carrier id: an undone move's cats count once, new moves still count
+  const seen = new Set();
+  eq(L.credit(seen, [3, 4]), [3, 4], 'R26 credit: first exits count');
+  eq(L.credit(seen, [4]), [], 'R26 credit: a cat that leaves again after an undo is not counted twice');
+  eq(L.credit(seen, [5, 5, 6]), [5, 6], 'R26 credit: new cats after an undo count');
+  // seat prices: n seats bought at once cost the next n prices of the ladder
+  eq([E.seatsCost(0, 1), E.seatsCost(0, 2), E.seatsCost(1, 2), E.seatsCost(2, 2)], [120, 320, 500, 600], 'R26 seats: the price of the seats a lost bench needs');
+  // exact-day returns: D1 / D7 / D30 count only on that calendar day after the first open
+  const ret = (first, ...opens) => { const d = fresh(); d.meta.firstOpen = first; for (const t of opens) AN.retention(t); return Object.keys(d.meta.ret).sort(); };
+  eq(ret(T0, T0 + 10 * 24 * H), [], 'R26 retention: a return on day 10 is neither D1 nor D7');
+  eq(ret(T0, T0 + 24 * H, T0 + 7 * 24 * H, T0 + 30 * 24 * H), ['d1', 'd30', 'd7'], 'R26 retention: D1, D7 and D30 on their day');
+  eq(ret(at(2026, 0, 7, 23), at(2026, 0, 8, 1)), ['d1'], 'R26 retention: D1 is the next calendar day');
+  eq(ret(T0, T0 + 3 * H), [], 'R26 retention: the first day is not D1');
 }
 
 if (failures) {

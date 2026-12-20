@@ -3,9 +3,9 @@ import { generate, levelKind } from './core/generate.js';
 import { boardOf, BOARD_REV, linkRev } from './core/curated.js';
 import { addPaint } from './core/paint.js';
 import { COLORS, DIRS, makeCat, makeBoard } from './core/board.js';
-import { freeCats, hint as solverHint, solveFrom } from './core/solver.js';
+import { freeCats, hint as solverHint, sureHint, solveFrom } from './core/solver.js';
 import { compile, Sim, searchWin, maxChain } from './core/search.js';
-import { findBlocker, isFailed, canUndo, dogLeft, isHidden, tap as rulesTap, createState, undo as rulesUndo, isLocked } from './core/rules.js';
+import { findBlocker, isFailed, canUndo, dogLeft, isHidden, tap as rulesTap, createState, undo as rulesUndo, isLocked, withSeats } from './core/rules.js';
 import { loadAssets } from './game/assets.js';
 import { Game } from './game/game.js';
 import { ui } from './ui/ui.js';
@@ -65,6 +65,7 @@ import './ui/r11.css'; // R11 fix round 1: plaque pack line, on-demand clip, fea
 import './ui/r11-pres.css'; // R11 pres: one Play per hub screen, the resident line in full, shared card spacing
 import './ui/r11b.css'; // R11 fix round 2: win card rows, thread bar, video progress
 import './i18n-fun.js';
+import './i18n-p0.js'; // R26 P0: hint / seat trust messages
 import * as fun from './game/r11-fun.js'; // R11 fun lane: winnable Take back, park ghosts, teaching rewind, a free opening
 import * as vir from './ui/r11-vir.js'; // R11 vir: QR dare card, background video
 import './i18n-r11-vir.js';
@@ -89,10 +90,19 @@ import * as talk from './ui/talk.js'; // R16: talking cats (board bubbles, café
 const HINT_COST = 60;
 const UNDO_COST = 90;
 const SCOOP_COST = 150;
-const seatCost = () => econ.SEAT_COSTS[Math.min(S.seatBuys || 0, econ.SEAT_COSTS.length - 1)]; // 120 / 200 / 300 within one level
+const seatCost = (n = 1) => econ.seatsCost(S.seatBuys || 0, n); // 120 / 200 / 300 within one level
+// R26 P0 (qa/codex-r26-review.md 6B): the seats a lost bench really needs, simulated before anything is sold: every
+// waiting cat seated and the run not proven lost after it. { n, cost } or null (no number of seats saves this run).
+function seatPlan() {
+  const st = game.state;
+  const s = st && st.failed ? withSeats(st) : null;
+  if (!s || solveFrom(s, 2500).status === 'lost') return null;
+  const n = s.benchSize - st.benchSize;
+  return { n, cost: seatCost(n) };
+}
 const EARLY = 15; // R16: the opening levels (about 30 minutes): one track on the win card, no Shop badge on the hub
 const CAFE_FROM = 4; // the café hub is home from this level; levels 1-3 go straight to play
-const S = { mode: 'home', n: 1, daily: false, show: false, area: 0, tries: {}, freeBack: {} }; // show: false | { kind: 'show', w, k, goal } | { kind: 'rush', w }
+const S = { mode: 'home', n: 1, daily: false, show: false, area: 0, tries: {}, freeBack: {}, credCats: new Set(), credCars: new Set() }; // show: false | { kind: 'show', w, k, goal } | { kind: 'rush', w }
 let game;
 let busy = false; // guards async actions (ads) against double taps
 let busyTok = null;
@@ -130,13 +140,8 @@ function dailyLevel() {
 }
 
 // forgiving streak: one missed day a week is covered by a shield (the streak survives a two-day gap once per week)
-const shieldFree = (today = dayNum()) => save.data.daily.shieldW !== econ.weekOf(+today);
-function streak(today = dayNum()) {
-  const d = save.data.daily;
-  if (!d.last) return 0;
-  const gap = +today - +d.last;
-  return gap <= 1 || (gap === 2 && shieldFree(today)) ? d.streak : 0;
-}
+const shieldFree = (today = dayNum()) => live.shieldFree(save.data.daily, today);
+const streak = (today = dayNum()) => live.streakOn(save.data.daily, today);
 // attempts, seat prices and the Purr "lost" flag are per level; the daily puzzle reuses a level number, so it gets its own key
 const triesKey = () => (S.show ? S.show.kind + (S.show.w || '') + (S.show.k || '') : S.daily ? 'd' : '') + S.n;
 
@@ -658,7 +663,9 @@ function startLevel(n, daily = false, show = false) {
   S.guidedNext = false;
   S.seatBuys = S.seatN === triesKey() ? S.seatBuys || 0 : 0; // the seat price keeps climbing across retries of one level
   S.seatN = triesKey();
-  S.undid = false;
+  S.undid = false; // analytics only (cur_win); quest credit goes by id:
+  S.credCats = new Set(); // R26 P0: the cats and carriers already credited to quests this attempt (an undo no longer stops it)
+  S.credCars = new Set();
   S.dayKey = todayKey(); // one snapshot decides daily-repeat for the whole attempt, even across midnight
   S.noQuest = daily && save.data.daily.doneDay === S.dayKey;
   const special = daily || show; // the daily puzzle and the Cat Show board: no perks, no lessons
@@ -752,8 +759,9 @@ setInterval(() => {
 
 function onFree({ ids, step, purrfect }) {
   if (game.demo) return;
-  if (!S.undid) quest('cat', ids.length); // replays after a paid undo do not count twice
-  if (!S.undid && !practicing() && !(S.noQuest && S.mode === 'play')) { for (const id of ids) live.reqEvent(save.data, 'cat', 1, game.board.cats[id].color); jobEv('cat', ids.length); }
+  const fresh = live.credit(S.credCats, ids); // a cat that leaves again after an undo is not counted twice
+  if (fresh.length) quest('cat', fresh.length);
+  if (fresh.length && !practicing() && !(S.noQuest && S.mode === 'play')) { for (const id of fresh) live.reqEvent(save.data, 'cat', 1, game.board.cats[id].color); jobEv('cat', fresh.length); }
   if (timed()) {
     const time = performance.now();
     if (!S.rushT0) S.rushT0 = time;
@@ -874,8 +882,7 @@ function onWin(stars) {
   let chest = null;
   let drecNew = null;
   if (S.daily && d.daily.doneDay !== dayKey) {
-    if (d.daily.last && d.daily.streak && +dayKey - +d.daily.last === 2 && shieldFree(+dayKey)) d.daily.shieldW = econ.weekOf(+dayKey); // the missed day spent this week's shield
-    d.daily.streak = streak(+dayKey) + 1; // one day snapshot (taken at level start) for the whole daily bookkeeping
+    live.streakClear(d.daily, +dayKey); // one day snapshot (taken at level start); a missed day spends this week's shield
     chest = live.streakChest(d.daily.streak);
     econ.grant(d, { ...chest, coins: 0 }); // the chest's coins are in the pay breakdown
     live.reqEvent(d, 'daily');
@@ -912,7 +919,7 @@ function onWin(stars) {
   // R16 (sol-r15 fix 1): the first ~30 minutes stay on one track: Next plus one café line on the win card, and the first
   // affordable build leads one win card only (after that the café line stays a quiet Build button)
   const early = !S.daily && S.n <= EARLY;
-  const buildMain = canBuild && !d.meta.buildNudge;
+  const buildMain = canBuild && !!nextTask && !d.meta.buildNudge; // R26 P0: it leads the card even beside an adoption (ui.win), so it is spent only when shown
   if (buildMain) d.meta.buildNudge = 1;
   // the title follows how cleanly it went, not the star payout
   const peak = game.state ? game.state.benchPeak : 0;
@@ -1240,6 +1247,16 @@ function onFriendWin() {
   clipPreview();
 }
 
+// R26 P0: a hint the solver cannot back is not charged. A proven loss points at the rewind instead (Undo on the bar,
+// lit up); a search out of budget says so.
+function noSureHint(status) {
+  if (status === 'lost' && canUndo(game.state)) {
+    document.getElementById('b-undo')?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 520, iterations: 3 });
+    return ui.toast(t('hintLost'), 'funtoast');
+  }
+  ui.toast(t(status === 'unknown' ? 'hintUnsure' : status === 'lost' ? 'hintLostNoUndo' : 'noHint'), 'funtoast');
+}
+
 // the continue card: what went wrong (the stuck cat, seats vs the missing carrier), then the ways out
 function failInfo() {
   const st = game.state;
@@ -1248,6 +1265,7 @@ function failInfo() {
   const sp = sid != null && game.vis.stuck.length ? game.stuckPos(0) : null;
   // how far down the belt the stuck cat's carrier is: the loss names the distance, not just "not here yet"
   const away = st && sid != null ? st.carriers.findIndex((c) => c.color === game.board.cats[sid].color) : -1;
+  const sp0 = seatPlan();
   const why = !st ? '' : away === 1 ? t('offerWhyNext', { n: st.benchSize, c: t('col_' + color) }) : away > 1 ? t('offerWhyK', { n: st.benchSize, c: t('col_' + color), k: away }) : t('offerWhy', { n: st.benchSize, c: t('col_' + color) });
   return {
     peek: color,
@@ -1255,13 +1273,14 @@ function failInfo() {
     lifeLost: !!S.lifeLost,
     stuckAt: sp && { x: Math.round(Math.min(game.W - 72, Math.max(72, sp.x))), y: Math.round(sp.y + game.bw * 0.55) }, // R19: BELOW the stuck cat (above it sat the carriers)
     coins: save.data.coins,
-    seatCost: seatCost(),
-    canSeat: save.data.coins >= seatCost(),
+    seatCost: sp0 ? sp0.cost : 0,
+    seatN: sp0 ? sp0.n : 0,
+    canSeat: !!sp0 && save.data.coins >= sp0.cost,
     scoop: save.data.boosters.scoop,
     scoopCost: SCOOP_COST,
-    ad: !S.show && ads.available() && S.adSeat !== triesKey() && !!st && (S.qaClose || econ.closeLoss(st.aliveCount, game.board.cats.length)), // R17: a close loss, once per board
+    ad: !S.show && !!sp0 && sp0.n === 1 && ads.available() && S.adSeat !== triesKey() && !!st && (S.qaClose || econ.closeLoss(st.aliveCount, game.board.cats.length)), // R17: a close loss, once per board
     store: iap.available(),
-    tip: S.daily ? t('dailyRetryFree') : cur() ? t('curTry_' + cur()) : t(st && st.carriers[0] && freeCats(st).some((i) => game.board.cats[i].color === st.carriers[0].color) ? 'failTip2' : 'failTip'),
+    tip: !sp0 && !S.show && st && st.failed ? t('seatNoHelp') : S.daily ? t('dailyRetryFree') : cur() ? t('curTry_' + cur()) : t(st && st.carriers[0] && freeCats(st).some((i) => game.board.cats[i].color === st.carriers[0].color) ? 'failTip2' : 'failTip'),
     // the first lost bench on a level offers one free Take Back (the losing tap undone), so the lesson can be applied
     guided: !S.show && !S.daily && guidedOk(S.n), // R24: Retry is the free guided retry
     freeBack: !S.show && !S.freeBack[triesKey()] && !!st && canUndo(st),
@@ -1347,7 +1366,7 @@ const actions = {
   winbuild({ id }) { // R24: the win card's Build opens the café on the area of the build it names
     const task = cafe.ALL_TASKS.find((x) => x.id === id);
     startHome();
-    if (task && S.mode === 'cafe') { S.area = task.area; ui.cafe(cafeInfo()); }
+    if (task && S.mode === 'cafe') { hub.roomMode(); S.area = task.area; ui.cafe(cafeInfo()); } // R26 P0: the café room, not the level map
   },
   starter() { if (!starterOpen()) return; ui.starter(); track('starter_open', { from: S.mode }); },
   cafeback() { ui.cafe(cafeInfo()); },
@@ -1826,6 +1845,8 @@ const actions = {
     const st = game.state;
     if (S.mode !== 'play' || !game.over || !st.failed || !ads.available()) return;
     if (S.adSeat === triesKey()) return;
+    const plan = seatPlan(); // R26 P0: the rewarded seat only where one seat saves the run (failInfo offers it so)
+    if (!plan || plan.n !== 1) return ui.toast(t('seatNoHelp'));
     if (!(await ads.rewarded('seat'))) return ui.toast(t('adNone'));
     if (S.mode !== 'play' || game.state !== st || !game.over || !st.failed) return; // the failure was already resolved while the ad ran
     S.adSeat = triesKey(); // one rewarded seat per board
@@ -1839,13 +1860,15 @@ const actions = {
   }),
   coinseat() {
     if (busy || S.mode !== 'play' || !game.over) return;
-    const cost = seatCost();
     if (!game.state.failed) return;
+    const plan = seatPlan(); // R26 P0: never coins for a seat that cannot save the run
+    if (!plan) return audio.ui('err'), ui.toast(t('seatNoHelp'));
+    const cost = plan.cost;
     if (save.data.coins < cost) return audio.ui('err'), ui.toast(t('needCoins', { n: cost }));
     save.data.coins -= cost;
-    S.seatBuys = (S.seatBuys || 0) + 1;
+    S.seatBuys = (S.seatBuys || 0) + plan.n;
     save.commit();
-    game.heartsAdd();
+    game.heartsAdd(plan.n);
     ui.hideModal();
     ui.resume();
     ui.setHud(hudInfo());
@@ -1857,7 +1880,7 @@ const actions = {
     if (busy || S.mode !== 'play' || !game.over) return;
     if (!canPayBooster('scoop', SCOOP_COST)) return ui.toast(t('noCoins'));
     if (!game.undoMove()) return ui.toast(t('noUndo')); // nothing is charged unless the move was really taken back
-    S.undid = true; // the undone move's cats and carrier are not credited to the daily tasks twice
+    S.undid = true; // analytics only: quest credit goes by cat / carrier id (S.credCats)
     if (save.data.boosters.scoop <= 0) {
       save.data.coins -= SCOOP_COST;
       save.data.boosters.scoop = 1;
@@ -1898,8 +1921,9 @@ const actions = {
   hint: guarded(async () => {
     const ok = () => S.mode === 'play' && !S.show && game.state && !game.over && !isFailed(game.state) && game.state.aliveCount > 0 && game.hintId == null;
     if (!ok()) return;
-    const id = solverHint(game.state); // nothing is paid for a hint that cannot point at a cat
-    if (id == null) return ui.toast(t('noHint'));
+    // R26 P0 (qa/codex-r26-review.md 6A): nothing is paid for a hint without a proven winning line from here
+    const { id, status } = sureHint(game.state);
+    if (id == null) return noSureHint(status);
     if (hintFree()) {
       save.data.cafe.hintN = hintsUsed() + 1;
       save.data.cafe.hintDay = todayKey();
@@ -1924,7 +1948,8 @@ const actions = {
     const ok = () => S.mode === 'play' && !S.show && game.state && !game.over && !isFailed(game.state) && game.state.aliveCount > 0 && game.hintId == null;
     if (!(await ads.rewarded('hint'))) return ui.toast(t('adNone'));
     ads.grant('hint');
-    if (ok()) game.setHint();
+    const sure = ok() ? sureHint(game.state).id : null; // R26 P0: the watched hint is a proven winning tap, else it waits in stock
+    if (sure != null) game.hintId = sure;
     else { save.data.boosters.hint++; save.commit(); ui.setHud(hudInfo()); ui.toast(t('hintSaved')); } // the board moved on while the ad ran: the hint waits in stock
     track('hint_ad');
   }),
@@ -2096,7 +2121,7 @@ async function boot() {
   sui.init({ game, audio, toast: (s) => ui.toast(s, '', notice.PRI.flav) });
   clip = makeShareClip();
   game.on.fail = onFail;
-  game.on.depart = ({ chain }) => { if (game.demo) return; audio.depart(chain - 1); haptics.success(); if (!game.demo && !S.undid) quest('carrier'); };
+  game.on.depart = ({ chain, carrier }) => { if (game.demo) return; audio.depart(chain - 1); haptics.success(); if (live.credit(S.credCars, [carrier]).length) quest('carrier'); };
   // a bench chain (2+ parked cats hop in from one tap): the share clip keeps the best one of the level
   game.on.chain = ({ n }) => { if (game.demo) return; S.chainBest = Math.max(S.chainBest || 0, n); track('chain', { n, lv: S.n }); if (!S.show) funnel('first_chain'); };
   game.on.hop = ({ k }) => { if (game.demo) return; audio.chain(k - 1); haptics.light(); };

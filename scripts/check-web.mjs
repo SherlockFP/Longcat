@@ -43,6 +43,16 @@ must(/class="madeby"[^>]*>Made by Sher</.test(read('src/ui/ui.js')), 'Settings: 
   must(st.n === 2 && !save.soon, 'commitSoon writes once after the burst');
 }
 
+// R26 P0 (qa/codex-r26-review.md item 3): the first Build invitation is never spent behind an adoption row (it leads
+// the win card over it), and Build lands in the café room, not on the level map (full flow: a fresh-save playwright run)
+{
+  const mainSrc = read('src/main.js');
+  const uiSrc = read('src/ui/ui.js');
+  must(/winbuild\(\{ id \}\) \{[^]*?startHome\(\);[^]*?hub\.roomMode\(\);[^]*?ui\.cafe\(/.test(mainSrc), 'R26: the win card Build opens the café room (hub.roomMode after startHome)');
+  must(/const go = !!info\.buildMain && !!info\.canBuild/.test(uiSrc) && !/const go = !info\.adopt/.test(uiSrc), 'R26: an adoption no longer hides the first Build invitation');
+  must(/main = \(barMain \? cafeBar\(true\) : ''\) \|\| info\.adopt/.test(uiSrc) && /main = \(barMain \? cafeBar\(false\) : ''\) \|\| info\.adopt/.test(uiSrc), 'R26: the invitation bar leads the card over the adoption row');
+}
+
 if (bad.length) {
   console.error('check-web FAILED:\n  ' + bad.join('\n  '));
   process.exit(1);

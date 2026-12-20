@@ -599,7 +599,7 @@ export const ui = {
     // the café bar: with a thread it is that resident (portrait, the exact remaining action, the stars toward them),
     // else the next build; a build the stars already cover makes it a button (Build! on it), and Next never moves
     // R24: the bar shows only on the first affordable build: it names that build and the primary button below opens it
-    const go = !info.adopt && !!info.buildMain && !!info.canBuild && !!cn && !info.friend;
+    const go = !!info.buildMain && !!info.canBuild && !!cn && !info.friend; // R26 P0: the one-time invitation leads even over an adoption (main.js spends it)
     const cafeBar = (slim) => {
       if (!go) return '';
       const icon = AREAS.flatMap((a) => a.tasks).some((x) => x.id === cn.buildId) ? r7c('decor_' + cn.buildId) : cimg(cn.buildSprite);
@@ -637,7 +637,7 @@ export const ui = {
     const compact = !info.show && !info.again && info.stars < 2 && !(nr && nr.left <= 0); // a chain loops as a thumbnail in it
     if (compact) {
       // R19 declutter: no achievement chips when the moment already names the feat, no QR card button (share keeps the link)
-      const main = info.adopt || (barMain ? cafeBar(true) : '');
+      const main = (barMain ? cafeBar(true) : '') || info.adopt;
       const csheet = !!info.chain && !info.friend; // R24: ONE share start: the replay thumbnail and the share button open the same dare sheet (the link first, the clip an option inside)
       const cShare = csheet ? shareBtn.replace(cardBtn(), '').replace('data-act="share"', 'data-act="daresheet"') : shareBtn.replace(cardBtn(), '');
       const head = info.chain ? `<div class="cliphd"><div class="chainclip mini"><canvas width="180" height="320" aria-hidden="true"></canvas>${CLIP_BTN(info.rec, 'daresheet')}</div><i class="clipcap" aria-hidden="true"></i></div>` : info.res ? r7c('res7_' + info.res + '_idle', 'cpeek') : r7c('cat_head_' + info.peek + '_happy', 'cpeek');
@@ -662,7 +662,7 @@ export const ui = {
     }
     // the big card: Next (or the friend's reply) is the last row, at the same height as on the compact card; Home and
     // Share sit above it
-    const main = info.adopt || (barMain ? cafeBar(false) : '');
+    const main = (barMain ? cafeBar(false) : '') || info.adopt;
     const primary = info.friend ? (info.friend.res === 'miss' ? `<button class="btn" data-act="retry">${t('retry')}</button>` : `<button class="btn pink dback" data-act="share">${SHARE_SVG}<span>${t(info.friend.res === 'tie' ? 'dareTieBtn' : 'dareBack')}</span></button>`) : info.again ? `<button class="btn" data-act="retry">${t('runAgain')}</button>` : go ? buildBtn : `<button class="btn" data-act="next">${info.show ? t('show') : t('next')}</button>`;
     root.insertAdjacentHTML('beforeend', `
 <div class="backdrop winb wbig" id="modal"><div class="card teal win ${onCard ? 'withclip' : (info.ach || []).length || info.pay ? 'tight' : ''}">
@@ -724,8 +724,8 @@ export const ui = {
     const back = info.freeBack ? opt('takeback', 'mint', img('v2/ui_undo.webp', 'oi'), t('takeBack'), t('free'), 'freeback') : '';
     const scoop = scoopOk ? opt('offerscoop', 'mint', img('v2/ui_scoop.webp', 'oi'), t('scoop'), info.scoop > 0 ? t('scoopUse', { n: info.scoop }) : `${img('ui_coin.webp', 'mini')}${info.scoopCost}`) : '';
     // only what can be paid looks like a button: a seat the purse cannot cover is a quiet "Get coins" link instead
-    const seat = info.canSeat ? opt('coinseat', 'gold', img('v2/ui_coin.webp', 'oi'), t('extraSeat'), `${img('ui_coin.webp', 'mini')}${info.seatCost}`) : '';
-    const short = !info.canSeat && info.store ? `<button class="link getc" data-act="shop">${t('seatShort', { n: info.seatCost, h: info.coins })} · <b>${t('getCoins')}</b></button>` : '';
+    const seat = info.canSeat ? opt('coinseat', 'gold', img('v2/ui_coin.webp', 'oi'), info.seatN > 1 ? t('extraSeats', { n: info.seatN }) : t('extraSeat'), `${img('ui_coin.webp', 'mini')}${info.seatCost}`) : '';
+    const short = !info.canSeat && info.seatN && info.store ? `<button class="link getc" data-act="shop">${t('seatShort', { n: info.seatCost, h: info.coins })} · <b>${t('getCoins')}</b></button>` : '';
     const ad = info.ad ? opt('adheart', 'green', adSvg, t('adSeatShort'), t('watchAd')) : '';
     const tag = info.stuckAt ? `<div class="stucktag" style="left:${info.stuckAt.x}px;top:${info.stuckAt.y}px">${t('stuckWhy')}</div>` : '';
     const takeBack = back && !info.practice ? `<button class="btn green sm tb" data-act="takeback">${img('v2/ui_undo.webp', 'mini')}<b>${info.backLabel || t('takeBack')}</b><small>${t('free')}</small></button>` : '';

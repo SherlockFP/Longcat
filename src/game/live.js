@@ -167,6 +167,26 @@ export function streakChest(streak) {
   return r;
 }
 
+// one missed day a week is covered by a shield: the streak survives a two-day gap once per week (d.daily.shieldW)
+export const shieldFree = (daily, today) => daily.shieldW !== weekOf(+today);
+export function streakOn(daily, today) {
+  if (!daily.last) return 0;
+  const gap = +today - +daily.last;
+  return gap <= 1 || (gap === 2 && shieldFree(daily, today)) ? daily.streak : 0;
+}
+// a Daily clear on `today`: the streak is read BEFORE the missed day spends the shield (R26 P0: spending it first reset
+// the streak to 1 and lost day 7's boosters, qa/codex-r26-review.md item 7). Returns the new streak.
+export function streakClear(daily, today) {
+  const s = streakOn(daily, today) + 1;
+  if (daily.streak && +today - +daily.last === 2 && shieldFree(daily, today)) daily.shieldW = weekOf(+today);
+  daily.streak = s;
+  return s;
+}
+
+// R26 P0: quest credit per attempt by cat / carrier id: the ids of `ids` not credited yet (an undone move's cats count
+// once when they leave again, new moves still count)
+export const credit = (seen, ids) => ids.filter((id) => !seen.has(id) && seen.add(id));
+
 // ---- seasons: 4 weeks each, rotating through data/live.js SEASONS (the street's featured set, the visitors' nooks) ----
 export const seasonOf = (week) => Math.floor(week / 4);
 export const seasonDef = (s) => SEASONS[((s % SEASONS.length) + SEASONS.length) % SEASONS.length];
