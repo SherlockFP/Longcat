@@ -27,6 +27,11 @@ addStrings({
     twinTitle: 'Twins',
     twinBody: 'Twins hold paws. Tap either one and both run, each out its own way, so both ways must be clear.',
     twinTip: 'They take two seats together if their carrier is not here yet.',
+    // R26 paint puddles (L601, the daily puzzle)
+    tutPaint: 'A cat that runs through a paint puddle comes out in the puddle’s colour!',
+    paintTitle: 'Paint puddle',
+    paintBody: 'A cat that runs through a puddle of paint comes out in the puddle’s colour, and goes to that colour’s carrier.',
+    paintTip: 'Follow each lane before you tap. Count the colours: a carrier always takes three.',
     gotIt: 'Got it!',
     // packs
     packChip: '{name} {a}/{b}',
@@ -69,6 +74,10 @@ addStrings({
     twinTitle: 'İkizler',
     twinBody: 'İkizler el ele tutuşur. Birine dokun, ikisi de kendi yolundan koşar; iki yol da açık olmalı.',
     twinTip: 'Taşıyıcıları gelmediyse birlikte iki minder kaplarlar.',
+    tutPaint: 'Boya birikintisinden geçen kedi, birikintinin rengine boyanır!',
+    paintTitle: 'Boya birikintisi',
+    paintBody: 'Boya birikintisinden koşarak geçen kedi birikintinin rengine boyanır ve o rengin taşıyıcısına gider.',
+    paintTip: 'Dokunmadan önce her yolu takip et. Renkleri say: bir taşıyıcı hep üç kedi alır.',
     gotIt: 'Anladım!',
     packChip: '{name} {a}/{b}',
     packN: '{n}. Paket',

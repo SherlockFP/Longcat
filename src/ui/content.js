@@ -12,7 +12,7 @@ import { preload } from '../game/content.js';
 import './content.css';
 
 // teaching levels' one-line hint (main.js TUT_KEY)
-export const TUT = { 61: 'tutSpring', 81: 'tutSwivel', 101: 'tutLock', 121: 'tutGate', 141: 'tutTwin' }; // R13 lessons (schedule 3)
+export const TUT = { 61: 'tutSpring', 81: 'tutSwivel', 101: 'tutLock', 121: 'tutGate', 141: 'tutTwin', 601: 'tutPaint' }; // R13 lessons (schedule 3), R26 paint puddles
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const loc = (o) => (o && typeof o === 'object' ? o[lang()] || o.en || '' : o || '');
@@ -57,7 +57,7 @@ export function init(o) {
   game.on.mech = (e) => {
     if (prev) prev(e);
     if (game.demo || !o.audio) return;
-    if (e.type === 'spring' || e.type === 'unlock') o.audio.pop();
+    if (e.type === 'spring' || e.type === 'unlock' || e.type === 'paint') o.audio.pop();
     else if (e.type === 'spin' || e.type === 'gate') o.audio.tick();
   };
   if (import.meta.env && import.meta.env.DEV) {
@@ -97,6 +97,10 @@ export function levelStart(n, special, board) {
       c.seen[m] = 1;
       queue.push({ k: 'mech', m });
     }
+  }
+  if (!c.seen.paint && board.paint) { // R26: the first painted board (L601 or a daily puzzle)
+    c.seen.paint = 1;
+    queue.push({ k: 'mech', m: 'paint' });
   }
   save.commit();
   next();
@@ -178,7 +182,19 @@ const TWIN_SVG = `<svg viewBox="0 0 220 96" class="cpill" aria-hidden="true">
   <path d="M110 40l-7-11h14zM110 40l-7 11h14z" fill="#ffe14d" stroke="#1d2b53" stroke-width="2" stroke-linejoin="round"/>
   <path d="M85 8V2M135 8V2" stroke="#2f9e44" stroke-width="4" stroke-linecap="round"/><path d="M79 6l6-6 6 6M129 6l6-6 6 6" fill="none" stroke="#2f9e44" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
-const CARD_SVG = { spring: SPRING_SVG, swivel: SWIVEL_SVG, lock: LOCK_SVG, gate: GATE_SVG, twin: TWIN_SVG };
+// R26: a pink cat runs through a blue puddle and comes out blue
+const PAINT_SVG = `<svg viewBox="0 0 220 96" class="cpill" aria-hidden="true">
+  <rect x="4" y="4" width="212" height="88" rx="10" fill="#fff0d3" stroke="#e8d5b0" stroke-width="2"/>
+  <rect x="12" y="34" width="58" height="30" rx="15" fill="#ff7fb0" stroke="#1d2b53" stroke-width="3"/><circle cx="62" cy="49" r="14" fill="#ff7fb0" stroke="#1d2b53" stroke-width="3"/>
+  <circle cx="57" cy="45" r="2.4" fill="#1d2b53"/><circle cx="67" cy="45" r="2.4" fill="#1d2b53"/>
+  <path d="M86 49h14" stroke="#1d2b53" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 6" opacity=".5"/>
+  <path d="M110 34c10-6 22-4 26 4s8 6 6 15-12 12-22 10-20-4-20-14 2-11 10-15z" fill="#1d8ef5" stroke="#0f4f8a" stroke-width="2.5"/><circle cx="104" cy="70" r="4" fill="#1d8ef5" stroke="#0f4f8a" stroke-width="2"/><circle cx="146" cy="32" r="3" fill="#1d8ef5" stroke="#0f4f8a" stroke-width="2"/>
+  <ellipse cx="114" cy="40" rx="6" ry="3" fill="#fff" opacity=".6" transform="rotate(-25 114 40)"/>
+  <rect x="152" y="34" width="44" height="30" rx="15" fill="#1d8ef5" stroke="#1d2b53" stroke-width="3"/><circle cx="196" cy="49" r="14" fill="#1d8ef5" stroke="#1d2b53" stroke-width="3"/>
+  <circle cx="191" cy="45" r="2.4" fill="#1d2b53"/><circle cx="201" cy="45" r="2.4" fill="#1d2b53"/>
+  <path d="M146 80h52" stroke="#e8590c" stroke-width="4" stroke-linecap="round" stroke-dasharray="7 7"/><path d="M192 73 200 80 192 87" fill="none" stroke="#e8590c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+const CARD_SVG = { spring: SPRING_SVG, swivel: SWIVEL_SVG, lock: LOCK_SVG, gate: GATE_SVG, twin: TWIN_SVG, paint: PAINT_SVG };
 
 function mechCard(m) {
   modal('mech', `<div class="cpbadge">${esc(t('mechNew'))}</div>

@@ -16,6 +16,7 @@ import { compile, Sim, decisions, mechChanges, searchWin } from './search.js';
 import { packPlan, pickMech, mechCandidates, mechUsed, springTune, thinPlan } from './content-mech.js';
 import { remix3, place3, placeGates, mark3 } from './mech3.js'; // R13 (schedule 3): padlocks L101, colour gates L121, twins L141
 import { shapeParams, shapeFinish, shapeKeeps, shapeOff, altRetry } from './shape.js'; // shape lane: shaped boards, folded flaps, wide / tall boxes past L50
+import { paintPlan, addPaint } from './paint.js'; // R26 paint puddles from L601 (past the pinned deals: earlier boards stay byte for byte)
 
 const SIZES = [[5, 6], [6, 7], [6, 8], [7, 9], [7, 10], [8, 10], [8, 11]];
 const SIZE_FROM = [1, 4, 5, 12, 20, 34, 50]; // 6x8 from L5 so four colours of chunky cats fit
@@ -1093,5 +1094,8 @@ export function generate(n, sv = SCHED) {
     flavour: P.flavour === 'yarn' && !board.objs.some((o) => o.kind === 'yarn') ? null : P.flavour, // a yarn alley whose balls never mattered shipped plain
   });
   if (sv === 1) return board; // schedule 1: exactly the board an old dare link was made on (no shape, no flaps, no shape meta)
-  return shapeFinish(board, P, { decide: decisions, solveLine: foldLine }); // shape lane: board.shape, folded flaps (meta follows their decisions)
+  const out = shapeFinish(board, P, { decide: decisions, solveLine: foldLine }); // shape lane: board.shape, folded flaps (meta follows their decisions)
+  const paint = addPaint(out, paintPlan(n), n, VAR); // R26: puddles only recolour what the board shows, so the line and its measures stand
+  if (paint) out.meta.paint = paint;
+  return out;
 }

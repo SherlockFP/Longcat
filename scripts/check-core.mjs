@@ -13,6 +13,8 @@ import { CURATED, R13, R14, boardOf, BOARD_REV, linkRev } from '../src/core/cura
 import { searchWin, maxChain } from '../src/core/search.js';
 import { isLocked } from '../src/core/rules.js';
 import { measure } from './probe-difficulty.mjs';
+import { PAINT_FROM, paintPlan, addPaint, paintErrors, fooled } from '../src/core/paint.js';
+import { readFileSync } from 'node:fs';
 
 // Independent check that every mechanic piece MATTERS on the winning line, on the real rules state: a dog or yarn is,
 // at some step while it is there, the only thing in an unfrozen cat's lane; a frozen cat's lane is clear while the
@@ -1059,6 +1061,49 @@ if (BOARD_REV >= 9) {
   }
   for (const n of [20, 40, 60, 80, 100]) ok(M[n].seats >= 2, `R21 gate: boss L${n} needs ${M[n].seats} seats (want >= 2)`);
   console.log(`R21 gate: ${Date.now() - t0}ms; teach L8/41/55/61 safe ${[8, 41, 55, 61].map((n) => M[n].safe).join('/')}%; bosses L20/40/60/80/100 seats ${[20, 40, 60, 80, 100].map((n) => M[n].seats).join('/')}`);
+}
+// R26 paint puddles (src/core/paint.js): never before L601 (the pinned deals stay byte for byte), the lesson has its
+// puddles, every painted board is sound (each cat over a puddle is its colour, one coat per puddle), solvable with its
+// real bench, and plays exactly as its coat-free copy (the rules never read a coat). The daily puzzle gets two of its own.
+{
+  const t0 = Date.now();
+  for (let n = 1; n < PAINT_FROM; n++) ok(paintPlan(n) === 0, `paint: L${n} asks for puddles before L${PAINT_FROM}`);
+  ok(!generate(PAINT_FROM - 1).paint, `paint: L${PAINT_FROM - 1} has puddles`);
+  ok(generate(PAINT_FROM).paint?.length >= 1, `paint: the lesson L${PAINT_FROM} has no puddle`);
+  ok(readFileSync(new URL('../src/ui/content.js', import.meta.url), 'utf8').includes(`${PAINT_FROM}: 'tutPaint'`), `paint: L${PAINT_FROM} has no lesson line`);
+  const i18n = readFileSync(new URL('../src/i18n-content.js', import.meta.url), 'utf8');
+  for (const k of ['tutPaint', 'paintTitle', 'paintBody', 'paintTip']) ok(i18n.split(k + ':').length === 3, `paint: ${k} needs EN + TR`);
+  const bare = (b) => ({ ...b, paint: undefined, cats: b.cats.map((c) => { const k = { ...c }; delete k.coat; return k; }) });
+  const play = (b, order) => { const st = createState(b); return order.map((id) => JSON.stringify(tap(st, id).events)).join('|') + isWon(st); };
+  let boards = 0, puddles = 0, misread = 0;
+  const sound = (b, tag) => {
+    if (!b.paint) return;
+    boards++;
+    puddles += b.paint.length;
+    misread += fooled(b).misread;
+    ok(paintErrors(b).length === 0, `paint: ${tag}: ${paintErrors(b).join('; ')}`);
+    ok(validateBoard(b).length === 0, `paint: ${tag}: ${validateBoard(b).join('; ')}`);
+    ok(searchWin(new Sim(compile(b), b.meta.benchSize), 400000) === 1, `paint: ${tag} not solvable with its bench`);
+    if (b.meta.order) ok(play(b, b.meta.order) === play(bare(b), b.meta.order) && replay(b, b.meta.order).won, `paint: ${tag} plays unlike its coat-free copy`);
+  };
+  for (let n = PAINT_FROM; n < PAINT_FROM + 40; n++) {
+    const b = generate(n);
+    ok((b.paint?.length || 0) === (b.meta.paint || 0), `paint: L${n} meta.paint`);
+    sound(b, `L${n}`);
+  }
+  const camp = boards;
+  for (let day = 20400; day < 20430; day++) {
+    const n = 100 + ((day * 3) % 400);
+    const b = boardOf(n);
+    addPaint(b, 2, 'daily', day);
+    const again = boardOf(n);
+    addPaint(again, 2, 'daily', day);
+    ok(JSON.stringify(b) === JSON.stringify(again), `paint: daily ${day} is not deterministic`);
+    sound(b, `daily ${day} (L${n})`);
+  }
+  ok(boards - camp >= 20, `paint: only ${boards - camp}/30 daily boards got a puddle (a crowded board may have no sound cell)`);
+  ok(misread >= boards / 3, `paint: coats fool a colour-trusting player only ${misread} times on ${boards} boards`);
+  console.log(`paint: ${camp} painted boards in L${PAINT_FROM}-${PAINT_FROM + 39}, ${boards - camp}/30 daily boards, ${puddles} puddles, ${misread} misread taps by a colour-trusting player, ${Date.now() - t0}ms`);
 }
 console.log('schedule 3 board variety (non-boss): ' + VR.map(([lo, hi], i) => `L${lo}-${hi} ${vStat[i].varied}/${vStat[i].boards} (shaped ${vStat[i].shaped}, quilt ${vStat[i].folded}, other box ${vStat[i].alt})`).join('; '));
 console.log(`levels missing the full band (floor still held): ${bandMiss}; normal levels from L10 with a delayed trap: ${lateOk}/${lateN}`);
