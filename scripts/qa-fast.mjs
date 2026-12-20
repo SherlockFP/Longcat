@@ -4,7 +4,7 @@
 // Playwright build with software raster (a 15 min cap; QA_LIMIT_S overrides). Frames land in qa/fast/.
 // Usage: npm run qa:fast
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -1567,6 +1567,20 @@ try {
     await boot('?c=' + code); await qa('act("dareplay")'); await sleep(1200);
     const theirs = JSON.stringify(await qa('paint()'));
     must(mine.includes('cell') && theirs === mine, 'the dare board has the daily puddles: ' + mine + ' vs ' + theirs);
+  });
+  await step('r26-street', async () => {
+    // Cat Street 50 pieces in (6 shops with keepers): the panorama, a shop's puzzle chapter, then its board
+    const counter = JSON.stringify(Object.fromEntries(JSON.parse(readFileSync(join(ROOT, 'data/cafe.json'), 'utf8')).areas[0].tasks.map((x) => [x.id, 1])));
+    await put(60, { extra: `cafe: { stars: 3, built: ${counter}, street: 50 }` }); await boot();
+    await home(); await closeCards(); await qa('act("pzstreet")'); await sleep(900);
+    must(await ev('document.querySelectorAll("#cafe .street .sh.own").length') === 6, 'six shops stand on the street');
+    must(await ev('!!document.querySelector("#cafe .street .pztag")'), 'a shop carries its Puzzles tag');
+    await shot('r26-street');
+    await qa('act("puzzles", { id: "thaw1" })'); await sleep(700);
+    must(await inView('[data-act=pzplay][data-id=thaw1]'), 'Solve it fits on screen');
+    await shot('r26-street-puzzles');
+    await qa('act("pzplay", { id: "thaw1" })'); await waitFor('window.__qa.state().screen === "play"', 20000); await sleep(900);
+    await shot('r26-street-puzzle-board');
   });
   const secs = ((Date.now() - T0) / 1000).toFixed(1);
   console.log(`\nqa-fast: ${secs}s, ${fails.length} failure(s), ${errs.length} console error(s)`);
