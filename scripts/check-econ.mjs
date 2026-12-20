@@ -41,7 +41,7 @@ const PACE = (() => {
     if (n + 1 < 4) continue; // the café opens once level 4 is reached
     built[n] = 0;
     for (;;) {
-      const ct = tasks[i] || null;
+      const ct = tasks[i] ? { ...tasks[i], toResident: !!tasks[i + 1] && tasks[i + 1].ai === tasks[i].ai && !!tasks[i + 1].resident } : null;
       if (i >= n0 && ST.streetFirst(d, ct, i - n0)) { if (!ST.streetBuild(d)) break; streetAt.push(n); }
       else if (ct && d.cafe.stars >= ct.cost) { d.cafe.stars -= ct.cost; cafeAt[i++] = n; }
       else break;
@@ -638,7 +638,9 @@ const PACE = (() => {
   // R26: Cat Street opens with the Counter: its first piece follows the Counter's last task within a win, and the Bakery
   // (8 pieces at 1 star, data/street.js taskCost) opens for business within 10 levels of it (was: the street only after
   // the whole house, L57, and the Bakery after L72)
-  ok(areaEnd[0] <= 9 && streetAt[0] - areaEnd[0] <= 1, `the street opens at the Counter milestone (Counter after L${areaEnd[0]}, first street piece after L${streetAt[0]})`);
+  // <= 4: when the Counter is done the Window's next task leads straight to Luna (resident-first), so Luna moves in before
+  // the first street piece (the hub bar's "Luna after N wins" promise holds)
+  ok(areaEnd[0] <= 9 && streetAt[0] - areaEnd[0] <= 4, `the street opens at the Counter milestone (Counter after L${areaEnd[0]}, first street piece after L${streetAt[0]})`);
   const bakery = streetAt[ST.HOUSE_TASKS - 1];
   ok(bakery - areaEnd[0] <= 10, `the first Bakery opens within 10 levels of the Counter (after L${bakery})`);
   // the opening L1-15: a build after almost every win (the café opens after L3's win), never two empty wins in a row
@@ -647,6 +649,7 @@ const PACE = (() => {
   const empty = open.filter((n) => !built[n]);
   ok(empty.length <= 3 && empty.every((n) => built[n + 1]), `L3-15: a build after almost every win (none after L${empty.join(', L')})`);
   ok(!ST.streetFirst({ cafe: { street: 0 } }, { cost: 2, resident: { id: 'x' } }, 9), 'R26: a café task that brings a resident wins over a cheaper street piece');
+  ok(!ST.streetFirst({ cafe: { street: 0 } }, { cost: 1, toResident: true }, 0), 'R26: a café task on the way to its room\'s resident wins over a street piece at the same price');
   ok(arrive.luna <= 13, `Luna is not delayed by the street (after L${arrive.luna})`);
   // every build, café or street, at most 3 levels after the one before (was: café decor alone) until the house is done
   const all = [...builtAt, ...streetAt.filter((n) => n <= Math.max(...builtAt))].sort((a, b) => a - b);
@@ -655,7 +658,8 @@ const PACE = (() => {
   // and 16 stars beside 18-star shops); the whole house (rooftop party, renovation) by ~L100 (was L57), with 2+ shops (residents first)
   areaEnd.forEach((end, ai) => {
     const len = end - (ai ? areaEnd[ai - 1] : 0);
-    ok(ai === 0 ? len <= 13 : len >= 14 && len <= 30, `area ${C.areas[ai].id} takes ${len} levels (want ${ai ? '14-30' : '<= 13'})`);
+    ok(ai === 0 ? len <= 13 : len >= 12 && len <= 30, // 12: the patio closes a little sooner once residents lead the street
+       `area ${C.areas[ai].id} takes ${len} levels (want ${ai ? '12-30' : '<= 13'})`);
   });
   const shops = ST.unitOf(streetAt.filter((n) => n <= areaEnd.at(-1)).length);
   ok(areaEnd.at(-1) <= 110 && shops >= 2, `the whole house by L110 (after L${areaEnd.at(-1)}), with ${shops} shops on the street`);

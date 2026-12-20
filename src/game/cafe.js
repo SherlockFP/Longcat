@@ -46,7 +46,10 @@ export function nextStep() {
   const ct = ALL_TASKS.find((t) => !isBuilt(t.id)) || null;
   if (!streetOpen()) return ct && { street: false, task: ct };
   const past = ALL_TASKS.filter((t) => t.area > 0 && isBuilt(t.id)).length;
-  return streetFirst(save.data, ct, past) ? { street: true, task: streetNext(save.data) } : { street: false, task: ct };
+  // the resident is the task right after this one (the hub bar is counting down to it)
+  const nx = ct && ALL_TASKS.filter((t) => !isBuilt(t.id))[1];
+  const toResident = !!nx && nx.area === ct.area && !!nx.resident;
+  return streetFirst(save.data, ct && { ...ct, toResident }, past) ? { street: true, task: streetNext(save.data) } : { street: false, task: ct };
 }
 export function hostParty() {
   if (!partyOpen() || stars() < PARTY_COST) return false;

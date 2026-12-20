@@ -64,8 +64,9 @@ export const houseLeft = (d) => { const h = curHouse(d); return h.tasks.slice(at
 // R26: Cat Street opens with the Counter (cafe.streetOpen) and the stars then go to the café and the street side by side.
 // The one next step the hub suggests: the cheaper piece; on a tie the track that is behind (street pieces vs café tasks
 // built past the Counter, `cafePast`), the street first. No café task left (cafeTask null): the street. A café task that
-// brings a resident is never passed over (the R11 thread and the win card's Build name it).
-export const streetFirst = (d, cafeTask, cafePast) => { if (cafeTask && cafeTask.resident) return false; const c = nextTask(d).cost; return !cafeTask || c < (cafeTask.cost || 1) || (c === (cafeTask.cost || 1) && built(d) <= cafePast); };
+// brings a resident, or leads to one (toResident: its room's resident is still to come), is never passed over: the R11
+// thread, the hub bar ("Luna moves in after N wins") and the win card's Build all name that resident.
+export const streetFirst = (d, cafeTask, cafePast) => { if (cafeTask && (cafeTask.resident || cafeTask.toResident)) return false; const c = nextTask(d).cost; return !cafeTask || c < (cafeTask.cost || 1) || (c === (cafeTask.cost || 1) && built(d) <= cafePast); };
 // shopkeepers living on the street (one per shop kind, laps add no new keeper)
 export const keepers = (d) => ALL_SHOPS.filter((s, i) => (i < SHOPS.length ? housesDone(d) > i : housesDone(d) > K_NEW + i - SHOPS.length)).map((s) => s.id);
 // kitten apprentices on the street (one per shop, from the first repeat lap)
