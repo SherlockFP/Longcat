@@ -128,12 +128,14 @@ const todayKey = () => String(dayNum());
 let dailyMemo = null;
 function dailyLevel() {
   const day = dayNum();
-  const lv = save.data.level;
+  const dd = save.data.daily; // R26: the level band is fixed for the day, so the Daily never changes mid-day
+  if (!dd.band.startsWith(day + ':')) { dd.band = `${day}:${save.data.level}`; save.commitSoon(); }
+  const lv = Number(dd.band.slice(dd.band.indexOf(':') + 1)) || 1;
   const key = `${day}:${lv >= 120 ? 'x' : lv - (lv % 5)}`; // R26: per day and level band (econ.dailyCands)
   if (dailyMemo && dailyMemo.key === key) return dailyMemo.n;
   let best = 0, bs = -1;
   for (const n of econ.dailyCands(day, lv)) {
-    const m = generate(n).meta;
+    const m = boardOf(n, BOARD_REV).meta; // the board startLevel plays (lesson and re-dealt boards differ from generate(n))
     const s = 3 * (m.chains || 0) + 4 * (m.chain3 || 0) + 2 * (m.late || 0) + (m.traps || 0) + (m.band ? 2 : 0);
     if (s > bs) { bs = s; best = n; }
   }
@@ -932,7 +934,9 @@ function onWin(stars) {
   const nextTask = !S.daily && d.level >= CAFE_FROM ? cafe.ALL_TASKS.find((x) => !cafe.isBuilt(x.id)) : null;
   const th = !S.daily ? threadInfo() : null;
   // R24: Build shows only when the very build the card names is affordable now (not just "some" build), and it opens that build
-  const bTask = th ? cafe.ALL_TASKS.find((x) => x.id === th.id) || nextTask : nextTask;
+  // R26: without a thread the card names the hub's one next step (cafe.nextStep), a Cat Street piece when that is it
+  const ns = nextTask && !th ? cafe.nextStep() : null;
+  const bTask = th ? cafe.ALL_TASKS.find((x) => x.id === th.id) || nextTask : ns && ns.street ? { ...ns.task, id: 'street' } : nextTask;
   const canBuild = !!bTask && cafe.canAfford(bTask);
   // R16 (sol-r15 fix 1): the first ~30 minutes stay on one track: Next plus one café line on the win card, and the first
   // affordable build leads one win card only (after that the café line stays a quiet Build button)
@@ -944,7 +948,7 @@ function onWin(stars) {
   const title = score.paws === 3 ? 'winTitle' : score.paws === 2 ? 'winTitle2' : 'winTitle1';
   const res = cafe.RESIDENTS.filter((r) => cafe.isBuilt(r.task.id)).at(-1); // the newest resident peeks over the card
   const nr = nextTask && cafe.nextResident();
-  const cafeNext = nextTask && { buildId: bTask.id, buildSprite: bTask.sprite, buildName: cafe.loc(bTask.name), buildCost: bTask.cost || 1, sprite: nextTask.sprite, cost: nextTask.cost || 1, name: cafe.loc(nextTask.name), stars: cafe.stars(), res: nr && { id: nr.id, name: nr.name, left: Math.max(0, cafe.starsToResident(nr) - cafe.stars()) }, thread: th };
+  const cafeNext = nextTask && { buildId: bTask.id, buildSprite: bTask.sprite, buildHouse: bTask.house && bTask.house.id, buildName: cafe.loc(bTask.name), buildCost: bTask.cost || 1, sprite: nextTask.sprite, cost: nextTask.cost || 1, name: cafe.loc(nextTask.name), stars: cafe.stars(), res: nr && { id: nr.id, name: nr.name, left: Math.max(0, cafe.starsToResident(nr) - cafe.stars()) }, thread: th };
   threadStep('win', th);
   // what the player pulled off, from their own moves only: the best bench chain, a clear without parking
   const ach = [];
@@ -1384,6 +1388,7 @@ const actions = {
   winbuild({ id }) { // R24: the win card's Build opens the café on the area of the build it names
     const task = cafe.ALL_TASKS.find((x) => x.id === id);
     startHome();
+    if (id === 'street' && S.mode === 'cafe') { hub.roomMode(); ui.setCafeView('street'); ui.cafe(cafeInfo()); return; } // a Cat Street piece: the street
     if (task && S.mode === 'cafe') { hub.roomMode(); S.area = task.area; ui.cafe(cafeInfo()); } // R26 P0: the café room, not the level map
   },
   starter() { if (!starterOpen()) return; ui.starter(); track('starter_open', { from: S.mode }); },

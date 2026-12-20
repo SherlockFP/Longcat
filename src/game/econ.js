@@ -138,7 +138,8 @@ export const THEMES = EVENT_THEMES;
 export const weekOf = (day) => Math.floor((day + 3) / 7); // weeks start Monday
 // R26: the Daily's three candidate levels for a day (main.js dailyLevel keeps the best). Below L120 they come from the
 // player's own band (the level rounded down to 5): within [max(5, L-25), max(12, L-1)] for every level of the band, so
-// only mechanics already met and friends at a similar level share the board. From L120 on: the L100-499 pool.
+// friends at a similar level share the board. From L13 on that is a board the player has beaten (a replay); below L13 it
+// can be a level up to L12, ahead of the player. From L120 on: the L100-499 pool.
 export function dailyCands(day, level) {
   if (level >= 120) return [0, 1, 2].map((i) => 100 + ((day * 3 + i) % 400));
   const b = level - (level % 5);

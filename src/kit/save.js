@@ -13,7 +13,7 @@ const defaults = () => ({
   cafeLife: { names: {}, since: {}, fav: {}, rx: {}, acc: {} }, // R19 café life (src/ui/cafe-life.js): resident rename, move-in day, favourite-spot toast shown, pet rotation
   perf: { gpu: false }, // renderer preference, opt-in through the beta switch
   settings: { sound: true, music: true, haptics: true, lang: guessLang(), notify: false, big: false, chatter: true }, // music: older saves get it on through the defaults merge
-  daily: { last: '', streak: 0, doneDay: '', shieldW: -1 }, // shieldW: the week whose one free missed day is spent
+  daily: { last: '', streak: 0, doneDay: '', shieldW: -1, band: '' }, // shieldW: the week whose one free missed day is spent; band: 'day:level', the level the day's Daily was picked for
   ads: { wins: 0, lastInterstitial: 0, removeAds: false, lastReward: 0, dc: { day: -1, n: 0 } }, // lastReward: the last rewarded ad watched (no interstitial right after it); dc: double-coins ads used today
   counters: {},
   boosters: { hint: 3, scoop: 2, undo: 3 },
@@ -137,6 +137,7 @@ function validate(d) {
   d.daily.doneDay = String(d.daily.doneDay ?? '');
   d.daily.streak = num(d.daily.streak, 0, 0);
   d.daily.shieldW = num(d.daily.shieldW, -1, -1);
+  d.daily.band = String(d.daily.band ?? '');
   d.ads.wins = num(d.ads.wins, 0, 0);
   d.ads.lastInterstitial = num(d.ads.lastInterstitial, 0, 0);
   d.ads.removeAds = !!d.ads.removeAds;

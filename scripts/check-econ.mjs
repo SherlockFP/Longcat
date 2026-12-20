@@ -642,20 +642,23 @@ const PACE = (() => {
   const bakery = streetAt[ST.HOUSE_TASKS - 1];
   ok(bakery - areaEnd[0] <= 10, `the first Bakery opens within 10 levels of the Counter (after L${bakery})`);
   // the opening L1-15: a build after almost every win (the café opens after L3's win), never two empty wins in a row
+  // (3 empty wins: a 2-star resident piece is saved for, never passed over for a street piece; review w2r-prog #2)
   const open = Object.keys(built).map(Number).filter((n) => n <= 15);
   const empty = open.filter((n) => !built[n]);
-  ok(empty.length <= 2 && empty.every((n) => built[n + 1]), `L3-15: a build after almost every win (none after L${empty.join(', L')})`);
+  ok(empty.length <= 3 && empty.every((n) => built[n + 1]), `L3-15: a build after almost every win (none after L${empty.join(', L')})`);
+  ok(!ST.streetFirst({ cafe: { street: 0 } }, { cost: 2, resident: { id: 'x' } }, 9), 'R26: a café task that brings a resident wins over a cheaper street piece');
+  ok(arrive.luna <= 13, `Luna is not delayed by the street (after L${arrive.luna})`);
   // every build, café or street, at most 3 levels after the one before (was: café decor alone) until the house is done
   const all = [...builtAt, ...streetAt.filter((n) => n <= Math.max(...builtAt))].sort((a, b) => a - b);
   for (let k = 1; k < all.length; k++) ok(all[k] - all[k - 1] <= 3, `no build takes more than 3 levels (after L${all[k - 1]}: ${all[k] - all[k - 1]})`);
   // with the stars shared with the street a room past the Counter takes longer: 10-15 levels became 14-30 (rooms of 11
-  // and 16 stars beside 18-star shops); the whole house (rooftop party, renovation) by ~L100 (was L57), with 3+ shops
+  // and 16 stars beside 18-star shops); the whole house (rooftop party, renovation) by ~L100 (was L57), with 2+ shops (residents first)
   areaEnd.forEach((end, ai) => {
     const len = end - (ai ? areaEnd[ai - 1] : 0);
     ok(ai === 0 ? len <= 13 : len >= 14 && len <= 30, `area ${C.areas[ai].id} takes ${len} levels (want ${ai ? '14-30' : '<= 13'})`);
   });
   const shops = ST.unitOf(streetAt.filter((n) => n <= areaEnd.at(-1)).length);
-  ok(areaEnd.at(-1) <= 110 && shops >= 3, `the whole house by L110 (after L${areaEnd.at(-1)}), with ${shops} shops on the street`);
+  ok(areaEnd.at(-1) <= 110 && shops >= 2, `the whole house by L110 (after L${areaEnd.at(-1)}), with ${shops} shops on the street`);
   console.log('  café pacing: residents after ' + Object.entries(arrive).map(([r, n]) => `L${n} ${r}`).join(', ') + '; areas done after L' + areaEnd.join(', L') + `; street from L${streetAt[0]}, Bakery after L${bakery}, ${shops} shops by the rooftop`);
 }
 

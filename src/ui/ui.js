@@ -634,7 +634,7 @@ export const ui = {
     const go = !!info.buildMain && !!info.canBuild && !!cn && !info.friend; // R26 P0: the one-time invitation leads even over an adoption (main.js spends it)
     const cafeBar = (slim) => {
       if (!go) return '';
-      const icon = AREAS.flatMap((a) => a.tasks).some((x) => x.id === cn.buildId) ? r7c('decor_' + cn.buildId) : cimg(cn.buildSprite);
+      const icon = cn.buildHouse ? r7c('street_' + cn.buildHouse) : AREAS.flatMap((a) => a.tasks).some((x) => x.id === cn.buildId) ? r7c('decor_' + cn.buildId) : cimg(cn.buildSprite);
       const need = cn.buildCost, have = Math.min(cn.stars, need);
       return `<div class="cafebar${slim ? ' slim' : ''} go"><span class="ticon">${icon}</span><div class="cbtxt"><small>${t('cafeNext', { name: cn.buildName })}</small><div class="bar"><i style="width:100%"></i><em>${img('ui_star.webp')}${have}/${need}</em></div></div></div>`;
     };
@@ -844,7 +844,7 @@ export const ui = {
           if (x.id !== nextId) return '';
           // the next build: a glowing ghost of the piece on its real spot, with its star cost
           // (a piece hung high, like the pendant lamps, keeps its tag just under it, clear of the top HUD and Claim)
-          return `<button class="d7 tbd ${p[1] < 0.4 ? 'hi' : ''} ${canAfford(x) ? 'ok' : ''} ${L && L.spot && L.spot.k === 'build' ? 'spot' : ''}" data-act="build" data-id="${x.id}" style="${st};z-index:60" aria-label="${loc(x.name)}">${r7c('decor_' + x.id)}<i class="tbd-tag">${r7('hud_star')}<b>${x.cost || 1}</b></i></button>`;
+          return `<button class="d7 tbd ${p[1] < 0.4 ? 'hi' : ''} ${canAfford(x) ? 'ok' : ''} ${L && L.spot && L.spot.k === 'build' && !St.first ? 'spot' : ''}" data-act="build" data-id="${x.id}" style="${st};z-index:60" aria-label="${loc(x.name)}">${r7c('decor_' + x.id)}<i class="tbd-tag">${r7('hud_star')}<b>${x.cost || 1}</b></i></button>`;
         }
         const fresh = info.justBuilt === x.id;
         return `<div class="d7 ${fresh ? 'fresh' : ''}" style="${st}">${r7c('decor_' + x.id)}${fresh ? '<i class="puff p1"></i><i class="puff p2"></i><i class="puff p3"></i><i class="spk s1"></i><i class="spk s2"></i><i class="spk s3"></i>' : ''}</div>`;
