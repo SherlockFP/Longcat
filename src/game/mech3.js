@@ -2,6 +2,8 @@
 // ribbon. Plain vector fills and strokes only (no shadows, filters or gradients: they are drawn into the baked still
 // board, perf.js). Visual state trails the rules state like the other pieces: game.mv.locked[id], game.mv.obj[k].
 import { COLOR_PAL, NAVY } from './breeds.js';
+import { exitRay } from '../core/rules.js';
+import { sample, drawPatBadge, shade } from './render.js';
 
 const GOLD = '#ffc93c';
 const BOW = '#ffe14d';
@@ -181,4 +183,79 @@ export function openGate(game, e) {
   const [x, y] = game.center(e.cell[0], e.cell[1]);
   game.sparks(x, y, (COLOR_PAL[e.color] || COLOR_PAL[0]).base, 9);
   if (game.on.mech) game.on.mech(e);
+}
+
+// ---- R26 paint puddles (src/core/paint.js) ----
+// the colour a cat shows on the board: its coat while it is still home
+export const coatOf = (game, cat) => (cat.coat != null && game.state && game.state.alive[cat.id] ? cat.coat : cat.color);
+
+// path distance where a painted cat's head reaches its puddle (game.js startRun), -1 when it runs through none
+export function paintAt(game, cat, headS) {
+  const P = game.board.paint;
+  if (cat.coat == null || !P) return -1;
+  const k = exitRay(cat, game.board.w, game.board.h).findIndex(([x, y]) => P.some((p) => p.cell[0] === x && p.cell[1] === y));
+  return k < 0 ? -1 : headS + (k + 1) * game.cell;
+}
+
+// a running cat's colour: the coat until its head reaches the puddle, then a splash and its true colour
+export function runColor(game, cat, m, s) {
+  if (m.paintS < 0) return cat.color;
+  if (s < m.paintS) return cat.coat;
+  if (!m.splashed) {
+    m.splashed = true;
+    const p = sample(m.path, m.paintS);
+    game.sparks(p.x, p.y, COLOR_PAL[cat.color].base, 10);
+    if (game.on.mech) game.on.mech({ type: 'paint', id: cat.id });
+  }
+  return cat.color;
+}
+
+// a splash of paint on the floor: a wobbly blob with drips, a glossy highlight and its colour's fur pattern in the middle
+// (colour is never the only cue). Shape from the cell, so the baked still board draws it the same every time.
+export function drawPaint(game, ctx) {
+  const P = game.board && game.board.paint;
+  if (!P) return;
+  const c = game.cell;
+  for (const p of P) {
+    const pal = COLOR_PAL[p.color] || COLOR_PAL[0];
+    const [cx, cy] = game.center(p.cell[0], p.cell[1]);
+    const seed = p.cell[0] * 7 + p.cell[1] * 13;
+    const r = c * 0.42;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (let i = 0; i <= 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const k = r * (1 + 0.13 * Math.sin(a * 3 + seed) + 0.07 * Math.cos(a * 5 + seed * 0.7));
+      const x = cx + Math.cos(a) * k * 1.12, y = cy + Math.sin(a) * k * 0.92;
+      if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = pal.base;
+    ctx.strokeStyle = shade(pal.base, -0.35);
+    ctx.lineWidth = Math.max(1.5, c * 0.05);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = pal.base;
+    for (let i = 0; i < 3; i++) { // drips
+      const a = seed + i * 2.1;
+      const d = r * (1.35 + 0.12 * i);
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.85, c * (0.07 - 0.012 * i), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = pal.light; // a lighter pool inside: wet paint, not a sticker
+    ctx.beginPath();
+    ctx.ellipse(cx - r * 0.12, cy - r * 0.1, r * 0.62, r * 0.48, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.7;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.ellipse(cx - r * 0.45, cy - r * 0.42, r * 0.26, r * 0.12, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    drawPatBadge(ctx, pal, cx + r * 0.18, cy + r * 0.16, r * 0.3);
+    ctx.restore();
+  }
 }

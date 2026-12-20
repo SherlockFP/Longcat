@@ -877,7 +877,7 @@ export class Game {
       const tg = this.targetOf(id, events);
       if (tg.kind === 'stuck') tg.pos = this.stuckPos(stuckK++);
       const path = this.buildPath(cells, own.dir, ray ? own.ray : -1, tg.pos, r.won && !this.calm && !this.demo && tg.kind === 'carrier' ? 1.1 * c : 0); // R20: the last cat's leap tops out higher
-      members.push({ id, path, headBase: path.marks[cat.cells.length - 1], len: path.len, tg, edgeS: ray ? path.marks[cells.length - 1] + (own.ray + 0.5) * c : -1, puffed: false, arrived: false, arrAt: 0 });
+      members.push({ id, path, headBase: path.marks[cat.cells.length - 1], len: path.len, tg, edgeS: ray ? path.marks[cells.length - 1] + (own.ray + 0.5) * c : -1, puffed: false, arrived: false, arrAt: 0, paintS: ray ? m3.paintAt(this, cat, path.marks[cells.length - 1]) : -1 });
     }
     const Dmax = Math.max(...members.map((m) => m.len));
     const speed = 1500 * (this.W / 375);
@@ -1391,6 +1391,7 @@ export class Game {
     const animIds = new Set();
     for (const a of this.anims) if (a.type === 'bonk') animIds.add(a.id);
     if (!L || L.board) { const ctx = L ? L.board : this.ctx; // R11 juice: a split frame redraws the still board only when it changed
+    m3.drawPaint(this, ctx); // R26: paint puddles on the floor, under everything
     this.drawObjs(ctx);
     for (const a of this.anims) if (a.type === 'roll') this.drawRoll(ctx, a); // a knocked yarn ball rolls under the cats, never over them
     for (const id of this.order) {
@@ -2275,9 +2276,9 @@ export class Game {
     ctx.restore();
   }
 
-  catStyle(cat) {
+  catStyle(cat, col = m3.coatOf(this, cat)) {
     const c = this.cell;
-    const pal = this.mv.hidden[cat.id] ? MYSTERY_PAL : COLOR_PAL[cat.color];
+    const pal = this.mv.hidden[cat.id] ? MYSTERY_PAL : COLOR_PAL[col];
     if (cat.kittenOf != null) {
       // a kitten is a smaller copy of its parent, same collar
       return { pal, w: c * 0.46, head: c * 0.68, collar: null }; // the pair reads by the heart leash (drawTether); R17: smaller
@@ -2309,7 +2310,8 @@ export class Game {
 
   // body + head over a path window
   paintCat(ctx, cat, path, a, b, o = {}) {
-    const st = this.catStyle(cat);
+    const col = o.col ?? m3.coatOf(this, cat); // R26: the coat a painted cat wears on the board
+    const st = this.catStyle(cat, col);
     st.pal = skinPal(st.pal);
     const c = this.cell;
     if (!(o.still && this.pf && this.pf.body(ctx, cat, path, a, b, st, o))) drawBody(ctx, path, a, b, {
@@ -2346,9 +2348,9 @@ export class Game {
       }
     }
     // face stays upright (small lean only) and sits a bit forward so the exit side reads
-    drawHead(ctx, this.mv.hidden[cat.id] ? -1 : cat.color, hx, hy, lean, hs, o.alpha ?? 1, face);
+    drawHead(ctx, this.mv.hidden[cat.id] ? -1 : col, hx, hy, lean, hs, o.alpha ?? 1, face);
     if (!this.mv.hidden[cat.id]) shopHat(ctx, hx, hy, lean, hs, o.alpha ?? 1); // the shop cat outfit
-    if (hs > c * 0.5 && !head7(cat.color)) drawPaws(ctx, hx, hy, ux, uy, hs, o.alpha ?? 1);
+    if (hs > c * 0.5 && !head7(col)) drawPaws(ctx, hx, hy, ux, uy, hs, o.alpha ?? 1);
     if (o.chevron) drawChevron(ctx, p1.x + ux * (hs * 0.5 + c * 0.12), p1.y + uy * (hs * 0.5 + c * 0.12), ang, c * 0.17, 0.95);
   }
 
@@ -2574,13 +2576,15 @@ export class Game {
       const len = m.len;
       const arrived = this.clock >= m.arrAt;
       const fold = arrived ? easeOut(clamp((this.clock - m.arrAt) / FOLD, 0, 1)) : 0;
-      const pal = skinPal(COLOR_PAL[cats[m.id].color]);
+      const bb0 = arrived ? len : clamp(m.headBase + d * (1 + a.sig), 0, len);
+      const col = m3.runColor(this, cats[m.id], m, bb0); // R26: a painted cat shows its coat until its head reaches the puddle
+      const pal = skinPal(COLOR_PAL[col]);
       if (fold >= 1) { // folded in: only the tail is left, and it snaps in with a white-tip flick
         if (!this.calm) this.drawFlick(ctx, m, pal, (this.clock - m.arrAt - FOLD) / FLICK);
         continue;
       }
       const a0 = clamp(d, 0, len);
-      const bb = arrived ? len : clamp(m.headBase + d * (1 + a.sig), 0, len);
+      const bb = bb0;
       const aa = a0 + (bb - a0) * fold;
       if (aa >= len - 1.5) continue;
       // volume kept: a stretched body thins out, an accordioned one bunches up
@@ -2602,7 +2606,7 @@ export class Game {
         ctx.restore();
       }
       const fade = m.tg.kind === 'off' ? clamp(1 - (bb / len - 0.55) / 0.4, 0, 1) : 1;
-      const hs0 = this.catStyle(cats[m.id]).head;
+      const hs0 = this.catStyle(cats[m.id], col).head;
       // front paws lead: they shoot out ahead of the head on the spring, gallop (alternating) along the board, reach
       // fully across the gap and plant on landing; the hind legs kick back on take-off and tuck in as the rear catches up
       const air = q > 0.02;
@@ -2657,6 +2661,7 @@ export class Game {
         ctx.restore();
       }
       this.paintCat(ctx, cats[m.id], m.path, aa, Math.max(aa + 0.5, bb), {
+        col,
         wScale: squash * thin * bunch * (1 - 0.35 * fold),
         alpha: fade,
         headScale: (1 + 0.3 * h) * (1 - 0.55 * fold) * (t < ANT ? 0.88 : 1), // R19: the head ducks lower in the crouch

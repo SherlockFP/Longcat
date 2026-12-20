@@ -1,6 +1,7 @@
 import './ui/ui.css';
 import { generate, levelKind } from './core/generate.js';
 import { boardOf, BOARD_REV, linkRev } from './core/curated.js';
+import { addPaint } from './core/paint.js';
 import { COLORS, DIRS, makeCat, makeBoard } from './core/board.js';
 import { freeCats, hint as solverHint, solveFrom } from './core/solver.js';
 import { compile, Sim, searchWin, maxChain } from './core/search.js';
@@ -649,6 +650,7 @@ function startLevel(n, daily = false, show = false) {
   const memory = show?.kind === 'memory' && show.memory;
   const board = memory ? memoryBoard(memory) : boardOf(n, show?.kind === 'friend' ? show.rev : S.qaRev || BOARD_REV);
   if (show && show.kind === 'friend') board.meta.benchSize = show.b; // the sender's seats: the exact board they played
+  if (daily) addPaint(board, 2, 'daily', dayNum()); // R26: the daily puzzle gets two paint puddles of its own (core/paint.js): the same lines win, the board reads anew
   const tries = (S.tries[triesKey()] = (S.tries[triesKey()] || 0) + 1);
   S.continued = false;
   S.lifeLost = false;
@@ -2343,6 +2345,7 @@ async function boot() {
       // first cat of a mechanic on the current board ('mystery' | 'frozen'), or null
       mechCat: (k) => game.board.cats.find((c) => c.mech === k)?.id ?? null,
       objs: () => game.board.objs.map((o) => o.kind),
+      paint: () => ({ paint: game.board.paint || [], coats: game.board.cats.filter((c) => c.coat != null).map((c) => ({ id: c.id, color: c.color, coat: c.coat, alive: !!game.state.alive[c.id] })) }), // R26
       mechState() {
         const st = game.state;
         const cats = game.board.cats;
