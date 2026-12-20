@@ -10,7 +10,7 @@ import net from 'node:net';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WIN = process.platform === 'win32';
 // Linux: the newest Playwright chrome-headless-shell (PLAYWRIGHT_BROWSERS_PATH, default /opt/pw-browsers); CHROME_PATH overrides
-const pwShell = () => { const d = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers'; const v = readdirSync(d).filter((n) => /^chromium_headless_shell-\d+$/.test(n)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).pop(); // -1200 beats -999 return join(d, v, 'chrome-headless-shell-linux64/chrome-headless-shell'); };
+const pwShell = () => { const d = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers'; const v = readdirSync(d).filter((n) => /^chromium_headless_shell-\d+$/.test(n)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).pop(); /* -1200 beats -999 */ return join(d, v, 'chrome-headless-shell-linux64/chrome-headless-shell'); };
 const CHROME = process.env.CHROME_PATH || (WIN ? 'C:/Users/Admin/AppData/Local/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-win64/chrome-headless-shell.exe' : pwShell());
 const OUT = join(ROOT, 'qa');
 const PORT = +(process.env.PORT || 5193);
