@@ -1251,7 +1251,7 @@ function onFriendWin() {
 // lit up); a search out of budget says so.
 function noSureHint(status) {
   if (status === 'lost' && canUndo(game.state)) {
-    document.getElementById('b-undo')?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 520, iterations: 3 });
+    document.getElementById('b-undo')?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 520, iterations: 5 });
     return ui.toast(t('hintLost'), 'funtoast');
   }
   ui.toast(t(status === 'unknown' ? 'hintUnsure' : status === 'lost' ? 'hintLostNoUndo' : 'noHint'), 'funtoast');
