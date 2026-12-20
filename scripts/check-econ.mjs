@@ -702,6 +702,8 @@ const PACE = (() => {
       fewest = Math.min(fewest, k);
       ok(k >= 10, `L${lv}: ${k} distinct Daily boards in 30 days (>= 10)`);
     }
+    // beginners: few taught boards, but every one of them takes its turn (a small pool rotates; it once froze on 2)
+    if (lv < 15) { const pool = new Set([...Array(60)].map((_, i) => pick(20000 + i, lv))); ok(new Set(seq).size >= Math.min(4, pool.size), `L${lv}: ${new Set(seq).size} distinct beginner Daily boards in 30 days (pool ${pool.size})`); }
   }
   // a band below a piece's lesson never sees it, and the table holds the first level that shows each piece
   const first = {};

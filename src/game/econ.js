@@ -154,7 +154,7 @@ export function dailyCands(day, level, ok = () => true) {
   for (let n = Math.max(5, b - 21); n <= Math.max(12, b - 1); n++) if (ok(n)) all.push(n);
   const half = all.filter((n) => n % 2 === day % 2);
   const pool = half.length ? half : all;
-  if (pool.length <= 3) return pool;
+  if (pool.length <= 3) return [pool[Math.floor(day / 2) % pool.length]]; // a small pool (beginners) rotates, not best-of-all every day
   const k = Math.floor(day / 2), laps = Math.ceil(pool.length / 3), lap = Math.floor(k / laps), g = k % laps;
   const perm = pool.map((n) => [hashSeed('daily', lap, n), n]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
   return [0, 1, 2].map((i) => perm[(3 * g + i) % perm.length]);
