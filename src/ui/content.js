@@ -78,6 +78,7 @@ export function init(o) {
 // mark = false (a Shopkeeper's puzzle): a new piece's card still shows, but the campaign keeps its own New! card for it
 export function levelStart(n, special, board, mark = true) {
   const p = special ? null : packOf(n);
+  if (p) preload(); // R26: a board in a pack room needs its room now, not after every colour's art (preload runs once)
   if (game) {
     game.lv = special ? save.data.level : n;
     game.theme = p ? p.pack.theme : null;

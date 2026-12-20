@@ -128,7 +128,7 @@ function decodeV2(code, baseBench) {
   }
   const rd = int(ex.rd, 1, 99);
   if (rd && rd > 1) out.rd = rd;
-  const dy = out.k === 'd' ? int(ex.dy, 0, 1e6) : null;
+  const dy = out.k === 'd' && typeof ex.dy === 'number' ? int(ex.dy, 0, 1e6) : null; // int(null) would be day 0
   if (dy != null) out.dy = dy;
   return out;
 }

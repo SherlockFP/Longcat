@@ -199,6 +199,7 @@ function rugAt(ctx, x, y, size, look) {
   }
   if (look.tile) { ctx.fillStyle = look.tile; ctx.fillRect(x + pad, y + pad, 2 * cell - 1, 2 * cell - 1); }
 }
+let prevWait = false; // a redraw is already queued on allArt
 function drawPreviews() {
   const root = document.querySelector('#sheet .shop4');
   if (!root) return;
@@ -251,7 +252,7 @@ function render() {
   const pg = panel.querySelector('.s4pg');
   if (keep) pg.scrollTop = keep;
   drawPreviews();
-  if (!artDone) allArt.then(drawPreviews); // opened on a slow first visit: the previews redraw once the carrier / head art lands
+  if (!artDone && !prevWait) { prevWait = true; allArt.then(() => { prevWait = false; drawPreviews(); }); } // a slow first visit: ONE redraw once the carrier / head art lands
   clearInterval(timer);
   timer = setInterval(tick, 1000);
 }

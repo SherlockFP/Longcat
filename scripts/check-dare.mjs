@@ -228,6 +228,7 @@ must(cleanName('  a\u0000b  ') === 'ab', 'control chars');
 must(decode(encode({ n: 31, b: 5, k: 'd', m: 'seats', g: 2, dy: 20442 }), base)?.dy === 20442, 'daily dare day round trip');
 must(!('dy' in decode(encode({ n: 31, b: 5, k: 'l', m: 'seats', g: 2, dy: 20442 }), base)), 'no day on a level dare');
 must(!('dy' in decode('3d31-5-s2.' + raw({ dy: 'x' }), base)) && decode('3d31-5-s2.' + raw({ dy: 1e12 }), base).dy === 1e6, 'hostile day dropped or clamped');
+must(!('dy' in decode('3d31-5-s2.' + raw({ dy: null }), base)), 'a null day is no day (not day 0)');
 for (const [n, g] of [['Ana', "Ana'nın"], ['Ali', "Ali'nin"], ['Murat', "Murat'ın"], ['Gül', "Gül'ün"], ['Oğuz', "Oğuz'un"], ['Elif', "Elif'in"]]) must(trGenitive(n) === g, 'tr genitive ' + n + ' ' + trGenitive(n));
 
 // R11: the QR on the clip's end card. Two matrices must equal a reference encoder's (node-qrcode 1.5.4, byte mode,
