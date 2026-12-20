@@ -6,7 +6,7 @@ import * as m3 from './mech3.js'; // R13: padlock / key badges, colour gates, tw
 import { hint as solverHint } from '../core/solver.js';
 import { DIRS } from '../core/board.js';
 import { LOOKS } from '../../data/shop.js';
-import { IMG } from './assets.js';
+import { IMG, artFor } from './assets.js';
 import * as content from './content.js'; // spring cats, swivel beds, pack themes (content lane)
 import * as shp from './shape.js'; // shape lane: shaped rug, quilted flaps over folded sections
 import * as fun from './r11-fun.js'; // R11 fun lane: park ghosts + carrier line, the winnable rewind's teaching mark
@@ -91,6 +91,7 @@ export class Game {
     const loop = (now) => {
       const gate = this.pf ? this.pf.gate(now) : 0; // 1: skip this frame (dt carries over), 2: covered board, no draw
       if (gate === 1) { requestAnimationFrame(loop); return; }
+      if (gate === 3) { this.pf.sleep(() => requestAnimationFrame(loop)); return; } // r26 perf: covered demo board, no frames
       const rush = this.state && !this.demo && !this.calm && this.state.aliveCount === 0 && !this.over ? 1.8 : 1; // nothing left to tap: the carriers wrap up faster
       const dt = Math.min(0.05, (now - this.last) / 1000) * this.timeScale * rush * (this.chainSlow() ? 0.6 : 1); // a bench chain plays in slow motion
       this.last = now;
@@ -120,9 +121,11 @@ export class Game {
       this.layout();
       return;
     }
-    this.dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP); // r10 perf: DPR 3 phones fill 2.25x the pixels for no visible gain
     this.W = document.body.clientWidth || window.innerWidth; // wide screens: the centred phone column (index.html)
     this.H = window.innerHeight;
+    // r10 perf: DPR 3 phones fill 2.25x the pixels for no visible gain. r26: and at most ~3 M device px per layer (every
+    // phone at DPR 2 is under 1.7 M): a big tablet column (iPad Pro, 768x1366) draws at DPR 1.5, not 4.2 M px a frame
+    this.dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP, Math.max(1, Math.floor(4 * Math.sqrt(3e6 / (this.W * this.H))) / 4));
     const cs = getComputedStyle(this.probe);
     this.safeT = parseFloat(cs.paddingTop) || 0;
     this.safeB = parseFloat(cs.paddingBottom) || 0;
@@ -451,7 +454,7 @@ export class Game {
   onPointer(e) {
     if (this.press && !this.demo && this.state && !this.over) { const q = this.press; this.press = null; this.tapCat(q.id); } // R20: a second finger lands before the first lifts: the first cat is sent now, not lost
     this.press = null;
-    if (this.demo || !this.state || this.clock < this.inputAt) return;
+    if (this.demo || !this.state || this.clock < this.inputAt || !artFor(this.board)) return; // r26: no taps on a board still waiting for its art
     if (document.querySelector('#modal, .fake-ad')) return;
     const r = this.canvas.getBoundingClientRect();
     const px = e.clientX - r.left, py = e.clientY - r.top;

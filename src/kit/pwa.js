@@ -44,6 +44,12 @@ export function initPwa() {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').then((r) => r.update()).catch(() => {});
     });
+    // R26 perf: the worker precaches only the app shell; hand it what this page loaded before it took over (again when the
+    // page is hidden: art still in flight at the first hand-off), so the game opens offline
+    const warm = () => navigator.serviceWorker.ready
+      .then((r) => r.active && r.active.postMessage({ warm: performance.getEntriesByType('resource').map((x) => x.name) })).catch(() => {});
+    window.addEventListener('load', warm);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) warm(); });
   }
   // phones: fullscreen on the first tap (browsers allow it only from a gesture; iPhone Safari has no API, it no-ops)
   if (matchMedia('(pointer: coarse)').matches) {

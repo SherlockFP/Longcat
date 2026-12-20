@@ -15,7 +15,7 @@
 //   crisp. Software raster pays per drawn pixel on the main thread, so a frame now re-rasters only what moves
 // Renderer: '?r=pixi' or the Settings toggle (save.data.perf.gpu) draws the underlay and the still cats with PixiJS
 // (WebGPU first, WebGL fallback, src/game/pixi-layer.js); Canvas2D stays the default and the fallback.
-import { IMG } from './assets.js';
+import { IMG, artFor } from './assets.js';
 import { save } from '../kit/save.js';
 import { drawBody, sample, bodyShape } from './render.js';
 import { buildFar, buildNear, carrierShadow } from './render-depth.js';
@@ -79,7 +79,7 @@ function opaqueCover() {
     const bg = cs.backgroundColor;
     if (/^rgb\(/.test(bg)) return true;
     const im = cs.backgroundImage;
-    return /linear-gradient/.test(im) && !/rgba|transparent|hsla/.test(im);
+    return /(linear|radial)-gradient/.test(im) && !/rgba|transparent|hsla/.test(im); // R26: Residents' .cafe-bg is radial
   };
   for (const el of ui.children) {
     if (check(el)) return true;
@@ -95,6 +95,7 @@ class Perf {
     this.lastRun = 0;
     this.coverDirty = true;
     this.covered = false;
+    this.artWait = false;
     this.coverAt = 0;
     this.sig = '';
     this.cam = [1, 0, 0, 1, 0, 0];
@@ -152,7 +153,7 @@ class Perf {
     this.domSet = {};
     this.pulseAt = null;
     try {
-      new MutationObserver(() => { this.coverDirty = true; }).observe(document.getElementById('ui'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+      new MutationObserver(() => { this.coverDirty = true; this.wake(); }).observe(document.getElementById('ui'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
     } catch { /* no #ui: never covered */ }
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { game.last = performance.now(); this.coverDirty = true; } });
     this.drift();
@@ -195,7 +196,24 @@ class Perf {
     }
   }
 
-  // loop gate: 0 = update + draw, 1 = skip the frame (dt accumulates), 2 = update only
+  // R26: a demo board under an opaque screen asks for no frames at all. An idle rAF loop still made the browser run a
+  // main frame 60 times a second, and each one restyled every CSS-animated element of the hub (~60 style recalcs/s).
+  // A #ui change or a 500 ms poll wakes the loop, whose gate then checks the cover again
+  sleep(resume) {
+    this.resume = resume;
+    this.sleepT = setTimeout(() => this.wake(), 500);
+  }
+
+  wake() {
+    const r = this.resume;
+    if (!r) return;
+    this.resume = null;
+    clearTimeout(this.sleepT);
+    this.coverDirty = true;
+    r();
+  }
+
+  // loop gate: 0 = update + draw, 1 = skip the frame (dt accumulates), 2 = update only, 3 = covered demo: sleep
   gate(now) {
     const g = this.g;
     // R11 fix round 1 (juice): what a frame that rastered the whole still board costs here, from the rAF interval that
@@ -213,9 +231,14 @@ class Perf {
       stats.covered = this.covered;
       // R16: under an opaque screen (the café hub) the board canvases leave the compositor: phones blended them every
       // frame though nothing showed. Toggled here, in rAF before paint, so the frame that uncovers shows them again
-      if (was !== this.covered) document.documentElement.classList.toggle('pf-cov', this.covered);
+      if (was !== this.covered) document.documentElement.classList.toggle('pf-cov', this.covered || this.artWait);
     }
-    if (this.covered) { stats.skipped++; return g.demo || !g.board ? 1 : 2; }
+    if (this.covered) { stats.skipped++; return g.demo || !g.board ? 3 : 2; }
+    // R26: a colour's art is still on the way (assets.js, a very slow first visit): the board layers stay hidden (no stale
+    // last board, no stand-in art) and game.js takes no taps until it lands
+    const wait = !artFor(g.board);
+    if (wait !== this.artWait) { this.artWait = wait; document.documentElement.classList.toggle('pf-cov', wait); }
+    if (wait) { stats.skipped++; return 1; }
     const busy = this.busy();
     const min = busy ? 1000 / 61 : g.calm ? 1000 / 12 : 1000 / 31;
     if (now - this.lastRun < min - 2.5) { stats.skipped++; return 1; }

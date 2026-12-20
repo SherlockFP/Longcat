@@ -2132,7 +2132,10 @@ async function boot() {
   const meter = loader.querySelector('progress');
   loader.querySelector('strong').textContent = t('title');
   meter.setAttribute('aria-label', save.data.settings.lang === 'tr' ? 'Yükleniyor' : 'Loading');
-  await loadAssets(fraction => { meter.value = fraction; });
+  // R26 perf: a player who opens on a board (L1-3) waits only for its colours' art, one who opens on the café hub for none;
+  // the rest follows in the background (a board whose art is still on the way waits for it: assets.js artFor)
+  const first = save.data.level < CAFE_FROM ? [...new Set(boardOf(save.data.level).cats.map((c) => c.color))] : [];
+  await loadAssets(fraction => { meter.value = fraction; }, first);
   await portalUp;
   portal.loading(false);
   bigText(save.data.settings.big); // R13 a11y: Settings > Bigger text
