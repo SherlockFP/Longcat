@@ -316,7 +316,7 @@ ${shops.length > 1 ? `<div class="pdots albdots">${dots}</div>` : ''}`);
 function decorateStreet() {
   const S = save.data.orders && save.data.orders.shops;
   if (!S) return;
-  for (const sh of document.querySelectorAll('.street .sh.sl, .street .sh.sc.up, .street .sh.sc.mix')) {
+  for (const sh of document.querySelectorAll('.street .sh.own')) {
     if (sh.querySelector('.ordstep')) continue;
     const im = sh.querySelector('img[src*="street_"]');
     const m = im && /street_(\w+)\.webp/.exec(im.getAttribute('src') || '');

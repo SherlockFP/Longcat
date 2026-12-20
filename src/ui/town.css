@@ -1,0 +1,59 @@
+/* TOWN: Cat Street as one swipeable panorama (ui.js streetHtml). --st: the top of the shops, just under the right rail
+   (ui.js streetAfter measures it); --g: the pavement under the shops' feet (the goals strip sits on it). The shops are
+   sized from the room's height, so 375x667 and 390x844 both fill it. */
+.vstreet .room { background: #78b3ea; } /* the top of street_bg's sky, above the backdrop on tall screens */
+.vstreet .frail .fl:not(.hs) { display: none; } /* the floors live in the house view; here they would stand on the shops */
+/* the right rail lies down in one row at the top and the title goes under it, so the shops get the room's height */
+.vstreet .rrail { flex-direction: row; align-items: flex-start; }
+#cafe.vstreet .fname { top: calc(112px + var(--safe-t)); }
+.vstreet .room .hbg { position: absolute; left: -10%; width: 120%; height: auto; bottom: calc(var(--g, 34px) + 8px - 58.5cqw); } /* its pavement on the row's, lamps cropped */
+.street { --g: 34px; --w: min(52cqw, calc((100cqh - var(--st, 236px) - var(--g)) / 1.56)); position: absolute; inset: 0; z-index: 1; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x; -webkit-overflow-scrolling: touch; }
+.room.goaled .street { --g: 76px; }
+.street::-webkit-scrollbar { display: none; }
+.srow { position: relative; display: flex; align-items: flex-end; gap: calc(var(--w) * .12); box-sizing: border-box; height: 100%; width: max-content; min-width: 100%; padding: 0 calc(50cqw - var(--w) * .5) var(--g) 14px; }
+/* the pavement: street_bg's sidewalk and cobbles at the backdrop's scale, repeated along the row */
+.srow::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--g) + 8px); background: var(--gbg) repeat-x 0 -121.5cqw / 120cqw auto; }
+.street button.sh { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.street .sh { width: var(--w); scroll-snap-align: center; }
+.street .sh.home { width: calc(var(--w) * 1.25); }
+.street .sh.home .shimg { width: 100%; }
+.street .sh.home .hroof { width: 96%; margin-bottom: -3%; filter: none; }
+.street .sh > span { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 3px; max-width: calc(var(--w) + 14px); overflow: hidden; text-overflow: ellipsis; font: 700 10.5px/1.35 var(--font); color: #fff; background: rgba(78,44,20,.78); border-radius: 999px; padding: 0 7px; white-space: nowrap; z-index: 7; }
+.street .sh.sc > span { background: #2a6e4a; }
+.street .sh .hcost { z-index: 7; font-size: calc(var(--w) * .1 + 2px); }
+.street .sh .apnext { z-index: 7; }
+.street .sh .keeper { right: -14%; bottom: -4px; width: 50%; }
+.street .sh .appr { left: auto; right: -6%; bottom: -4px; width: 36%; }
+.street .sh .apnext .appr { width: 40px; }
+.street .sh .sguest { bottom: -4px; }
+.street .sh .crane { right: -30%; }
+.street .sh .ordstep { bottom: 2px; left: 8%; }
+/* lamp posts between every two shops (lit after dark) */
+.street .lamp { position: relative; flex: none; width: calc(var(--w) * .5); margin: 0 calc(var(--w) * -.22); z-index: 2; pointer-events: none; }
+.street .lamp img { display: block; width: 100%; height: auto; filter: drop-shadow(-3px 4px 3px rgba(40,20,5,.3)); }
+.street .lamp .lg { position: absolute; left: 50%; top: 18%; width: 90%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(255,236,170,.95), rgba(255,190,90,.45) 45%, rgba(255,170,60,0)); z-index: 6; }
+/* the keeper's line on a tap */
+.street .sh .gbub { bottom: 74%; max-width: calc(var(--w) * 1.5); z-index: 8; }
+.street .sh .gbub b { color: #b0561a; }
+.street .sh.talk .gbub { animation: bub 2.6s ease-out both; }
+.street .sh.talk .keeper, .street .sh.talk .appr { animation: shopHop .5s cubic-bezier(.2,1.6,.4,1); }
+@keyframes shopHop { 40% { transform: translateY(-14%); } }
+/* cats strolling the pavement: one transform animation each, paused off screen */
+.street .stroll { position: absolute; bottom: calc(var(--g) - 14px); width: calc(var(--w) * .3); --d: calc(var(--w) * 2.6); z-index: 4; pointer-events: none; animation: stroll var(--t, 20s) linear var(--dl, 0s) infinite; }
+.street .stroll img { display: block; width: 100%; height: auto; filter: drop-shadow(-2px 3px 2px rgba(40,20,5,.3)); animation: strollHop .32s ease-in-out infinite alternate; }
+@keyframes stroll { 0% { transform: translateX(0); } 45% { transform: translateX(var(--d)); } 50% { transform: translateX(var(--d)) scaleX(-1); } 95% { transform: translateX(0) scaleX(-1); } 100% { transform: translateX(0); } }
+@keyframes strollHop { to { transform: translateY(-7%) rotate(2deg); } }
+.tabhid .street .stroll, .tabhid .street .stroll img, .tabhid .street .sh .keeper, .tabhid .street .crane { animation-play-state: paused; }
+/* the sky by local time: one tint over the whole row (glows, labels and bubbles sit above it) */
+.srow::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.street.tod-morning .srow::after { background: linear-gradient(rgba(255,190,150,.26), rgba(255,220,180,.04) 70%); }
+.street.tod-dusk .srow::after { background: linear-gradient(rgba(255,130,50,.3), rgba(255,150,80,.1) 55%, rgba(110,50,120,.22)); }
+.street.tod-night .srow::after { background: linear-gradient(rgba(8,14,58,.66), rgba(18,22,66,.5)); }
+.street .wl { position: absolute; width: 24%; height: 15%; transform: translate(-50%, -50%); border-radius: 45%; background: radial-gradient(closest-side, rgba(255,222,130,.95), rgba(255,176,70,.6) 60%, rgba(255,160,50,0)); z-index: 6; pointer-events: none; }
+.street.tod-dusk .wl { opacity: .55; }
+.street.tod-dusk .lamp .lg { opacity: .6; }
+.tstars { position: absolute; left: 0; right: 0; top: 0; height: 45%; pointer-events: none; background-image: radial-gradient(1.6px 1.6px at 12% 22%, #fff, transparent), radial-gradient(1.3px 1.3px at 31% 9%, #fff, transparent), radial-gradient(1.8px 1.8px at 47% 30%, #fff, transparent), radial-gradient(1.3px 1.3px at 63% 14%, #fff, transparent), radial-gradient(1.6px 1.6px at 78% 34%, #fff, transparent), radial-gradient(1.3px 1.3px at 90% 12%, #fff, transparent), radial-gradient(1.2px 1.2px at 22% 44%, #fff, transparent), radial-gradient(1.4px 1.4px at 70% 50%, #fff, transparent); }
+@media (prefers-reduced-motion: reduce) {
+  .street .stroll, .street .stroll img, .street .sh.talk .keeper, .street .sh.talk .appr { animation: none !important; }
+  .street .sh.talk .gbub { animation: none !important; opacity: 1; transform: translateX(-50%) scale(1); }
+}
