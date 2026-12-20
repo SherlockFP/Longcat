@@ -1,0 +1,36 @@
+/* Shopkeeper's Puzzles: the café album page (memories.css .mpaper / .mphoto / .mtile) on a warm street-brick ground */
+#puzzles {
+  position: absolute; inset: 0; z-index: 3; pointer-events: auto; --ink-m: #b0532a;
+  display: grid; grid-template-rows: 46px minmax(0, 1fr) auto auto auto;
+  gap: clamp(5px, 1.2dvh, 13px); padding: calc(10px + var(--safe-t)) 16px calc(13px + var(--safe-b));
+  background: radial-gradient(ellipse at top, #c27a4a, transparent 75%),
+    radial-gradient(#ffffff0c 1px, transparent 1.6px) 2px 3px/6px 6px, #6b3423;
+  color: #fff5dc; text-align: center;
+}
+#puzzles header { display: flex; align-items: center; justify-content: space-between; gap: 5px }
+#puzzles header h2 { font-size: clamp(20px, 6.2vw, 31px); margin: 0; line-height: 1; text-shadow: 0 3px #4a2016 }
+#puzzles header b { padding: 5px 9px; font-size: 15px; border-radius: 25px; background: #4a2016 }
+#puzzles header .round { font: 800 36px/.9 var(--body); padding-bottom: 5px; background: #fff5dc; color: #714329 }
+#puzzles .mphoto.solo .prop { height: 86%; width: 60%; left: 2%; bottom: 4% }
+#puzzles .mphoto.solo .a0 { left: 52%; width: 44%; height: 70% }
+#puzzles .mnum { font-size: 14px; padding: 4px 9px }
+#puzzles .pzrule { font: 700 14px/1.15 var(--font); color: #7a4a1c; background: #fff0cf; border-radius: 12px; padding: 4px 9px }
+#puzzles nav { display: grid; grid-template-rows: repeat(3, 1fr); grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px 6px }
+#puzzles .mtile { height: clamp(34px, 5.4dvh, 48px); overflow: hidden; background: #fff1d2; box-shadow: 0 3px #b29165 }
+#puzzles .mtile.mlock { background: #8a4a35; box-shadow: 0 3px #4a2016 }
+#puzzles .mtile.mlock .pzk { filter: brightness(0) opacity(.35) }
+#puzzles .mtile.printed { background: #fff }
+#puzzles .pzk { position: absolute; left: -4px; bottom: -6px; height: 115%; width: auto; object-fit: contain }
+#puzzles .mtile b { position: absolute; right: 5px; top: 2px; font: 700 15px/1 var(--font); color: var(--ink-m) }
+@media (max-height: 650px) {
+  #puzzles { gap: 6px; padding-inline: 12px }
+  #puzzles .pzrule { font-size: 12px }
+}
+/* the Residents entry, and the built shop on Cat Street (ui.js streetHtml) wearing a small "Puzzles" tag */
+#resi .pzopen { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 2px 9px 2px 3px; min-height: 30px;
+  border-radius: 20px; background: #b0532a; color: #fff5dc; font: 700 13px/1 var(--font); vertical-align: middle; box-shadow: 0 2px #6b3423 }
+#resi .pzopen img { width: 24px; height: 24px; object-fit: contain }
+/* the shopkeeper's puzzle tag: a pill just above the shop's name (clear of the floor rail), its own tap target */
+.street .sh .pztag { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); z-index: 8; white-space: nowrap; border: 0; cursor: pointer;
+  padding: 4px 10px; min-height: 26px; border-radius: 14px; background: #b0532a; color: #fff5dc; font: 700 12px/1 var(--font); box-shadow: 0 2px #6b3423 }
+.street .sh .pztag::after { content: ""; position: absolute; inset: -9px -4px }

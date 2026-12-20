@@ -13,6 +13,8 @@ import { house as streetHouse, SHOPS } from '../game/street.js';
 import { gpuRow } from './perf.js';
 import { hubAfter } from './hub.js'; // hub lane: level map, resident layout, wide-screen panels, keys
 import { memoryPage } from './memories.js';
+import { puzzlePage } from './puzzles.js';
+import { CHAPTERS as PZ_SHOPS, PUZZLES, puzzlesSolved } from '../game/puzzles.js';
 import { nameOf } from './cafe-life.js';
 import { coinCount, coinLand } from './r11-juice.js'; // R11 juice: more coins by payout, a tick + burst on arrival
 import { cardBtn } from './r11-vir.js'; // R11 vir: Share QR card beside Dare a friend
@@ -363,7 +365,9 @@ function streetHtml(St, fresh, noArea) {
     const who = h.lap === 1 ? h.apprentice : h.keeper;
     const said = who ? `<i class="gbub"><b>${who.name}</b> ${loc(who.line)}</i>` : '';
     if (nb) row.push(gap(nb - 1, true));
-    row.push(`<button class="sh ${cls} ${first ? 'own' : ''} ${wip && fresh ? 'fresh' : ''}" data-act="shoptalk" aria-label="${escHtml(loc(h.name))}">${body}${r7c((h.lap === 1 ? 'appr_' : 'keeper_') + h.id, h.lap === 1 ? 'appr' : 'keeper')}${wip ? tag + puffs : ''}<span>${name}</span>${said}</button>`);
+    // the shopkeeper's puzzle chapter opens from a tag on the shop's first house (its own button inside the talk tile)
+    const pz = first && PZ_SHOPS.includes(h.id) ? `<button class="pztag" data-act="puzzles" data-shop="${h.id}" aria-label="${t('pzTitle')}">${t('pzBadge')}</button>` : '';
+    row.push(`<div class="sh ${cls} ${first ? 'own' : ''} ${wip && fresh ? 'fresh' : ''}" data-act="shoptalk" role="button" tabindex="0" aria-label="${escHtml(loc(h.name))}">${body}${r7c((h.lap === 1 ? 'appr_' : 'keeper_') + h.id, h.lap === 1 ? 'appr' : 'keeper')}${wip ? tag + puffs : ''}<span>${name}</span>${pz}${said}</div>`);
     nb++;
   }
   if (nb) row.push(gap(nb - 1, false));
@@ -538,6 +542,12 @@ export const ui = {
   </div>
 </div>`);
     hubAfter('home', info);
+  },
+
+  puzzles(info) {
+    cur = { screen: 'puzzles', info };
+    mount(puzzlePage(info));
+    root.querySelector('#puzzles .mtile[aria-pressed=true]')?.focus({ preventScroll: true });
   },
 
   memories(info) {
@@ -1071,7 +1081,7 @@ export const ui = {
 <div id="resi" class="screen on">
   <div class="cafe-bg"></div>
   <div class="hud-top"><button class="round" data-act="cafeback" aria-label="${t('back')}"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" fill="none" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2 class="title yellow sm">${t('residents')}</h2><button class="albbtn" data-act="album">${r7c('album_book')}<b>${t('album')}</b><small>${cardsOwned(save.data)}/${WEEKS.length}</small></button></div>
-  <div class="resi-sub">${t('resSub', { a: owned, b: RESIDENTS.length })}</div>
+  <div class="resi-sub">${t('resSub', { a: owned, b: RESIDENTS.length })}<button class="pzopen" data-act="puzzles">${r7('icon_shop')}${t('pzShort')} ${puzzlesSolved(save.data)}/${PUZZLES.length}</button></div>
   <div class="rgrid">${RESIDENTS.slice(resPage * 4, resPage * 4 + 4).map(card).join('')}</div>
   <div class="rpager">${arrow(-1)}<span class="pdots">${pdots}</span>${arrow(1)}</div>
   ${accPill(save.data)}

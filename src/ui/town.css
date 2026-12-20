@@ -21,7 +21,7 @@ html:not(.hubwide) .vstreet .room.goaled { --g: 76px; } /* wide screens move the
 .srow { position: relative; display: flex; align-items: flex-end; gap: calc(var(--w) * .06); box-sizing: border-box; height: 100%; width: max-content; min-width: 100%; padding: 0 calc(50cqw - var(--w) * .5) var(--g) 14px; }
 /* the road: the tileable sidewalk slab (the shops stand on its middle), the curb and cobbles, along the whole row */
 .srow::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--rh) + 2px); background: var(--road) 0 0 / auto calc(var(--w) * .75) repeat-x; box-shadow: inset 0 6px 6px -4px rgba(60,30,10,.25); }
-.street button.sh { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.street button.sh, .street div.sh[role=button] { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .street .sh { width: var(--w); scroll-snap-align: center; }
 .street .sh.home { width: calc(var(--w) * 1.25); }
 .street .sh.home .shimg { width: 100%; }

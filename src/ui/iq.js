@@ -58,7 +58,7 @@ export function init(ctx) {
     iq.noteFree(save.data, e.ids.length);
     if (inRun()) { startC(run.bc); if (isWon(game.state)) stopC(run.bc); } else if (clk) { startC(clk); if (isWon(game.state)) { stopC(clk); clk.done = true; } }
   };
-  const prac = () => ['practice', 'memory', 'replay'].includes(C.S.show?.kind);
+  const prac = () => ['practice', 'memory', 'replay', 'puzzle'].includes(C.S.show?.kind);
   const win = game.on.win;
   game.on.win = (stars) => {
     if (game.demo || prac()) return win(stars);
