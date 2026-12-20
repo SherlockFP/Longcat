@@ -456,7 +456,7 @@ function playFloor(q) {
   ${res ? `<div class="peek respeek">${r7c('res7_' + res.resident.id + '_idle')}</div>` : ''}
   <h2 class="title yellow sm">${next ? t('newFloor', { name }) : t('houseDoneTitle')}</h2>
   ${res ? `<p class="nfsub">${t('nextResidentIs', { name: res.resident.name })}</p>` : ''}
-  ${next ? '' : `<p class="nfsub">${t('streetOpensSub')}</p>`}
+  ${next ? (q.from === 0 ? `<p class="nfsub">${t('streetOpenNow')}</p>` : '') : `<p class="nfsub">${t('streetOpensSub')}</p>`}
   <button class="btn" data-act="${next ? 'cafearea' : 'floordone'}" data-d="1" data-view="${next ? 'room' : 'street'}">${next ? t('letsGo') : t('toStreet')}</button>
   <button class="btn pink sm hshare" data-act="sharehouse" data-k="floor" data-to="${q.to}">${SHARE_SVG}<span>${t('shareHouse')}</span></button>
 </div>`;
@@ -909,7 +909,7 @@ export const ui = {
       const on = !house && i === ai ? 'on' : '';
       return `<button class="fl ${st} ${on}" data-act="cafearea" data-d="${i - ai}" data-view="room" ${open(i) ? '' : 'disabled'} aria-label="${loc(a.name)}">${st === 'locked' ? r7('icon_lock') : `<b>${i === 0 ? 'G' : i}</b>`}${st === 'done' ? `<i class="ck">${checkSvg0}</i>` : ''}</button>`;
     }).reverse().join('');
-    const railHtml = `<div class="frail"><button class="fl hs ${house ? 'on' : ''}" data-act="${area ? 'cafeview' : 'cafearea'}" data-d="${area ? 0 : -1}" data-view="${house ? 'room' : 'house'}" aria-label="${t(house ? 'roomView' : 'houseView')}">${r7('icon_home')}</button>${rail}</div>`;
+    const railHtml = `<div class="frail"><button class="fl hs ${house ? 'on' : ''}" data-act="${area ? 'cafeview' : 'cafearea'}" data-d="${area ? 0 : -1}" data-view="${view === 'street' ? 'house' : house ? 'room' : 'house'}" aria-label="${t(house && view !== 'street' ? 'roomView' : 'houseView')}">${r7('icon_home')}</button>${rail}</div>`;
     const spk = L && L.spot && L.spot.k === 'claim' ? L.spot.what : '';
     const sptag = (k) => (spk === k ? `<em class="sptag">${t('spotClaim')}</em>` : '');
     const jarOnCounter = !house && area && area.id === 'counter' && isBuilt('counter_counter');
@@ -920,9 +920,11 @@ export const ui = {
     const pt = info.party;
     let card;
     const R = info.reno;
-    if (view === 'street' && St.open) {
+    // R26: Cat Street opens with the Counter; in a room or the house the card is the hub's one next step, a street piece
+    // when that is it (one tap builds it on the street, or goes to look while stars are short)
+    if (St.open && (view === 'street' || (area && St.first))) {
       const h = St.next.house;
-      card = `<button class="trow ${St.ok ? 'ok' : 'dim'} ${L && L.spot && L.spot.k === 'build' ? 'spot' : ''}" data-act="streetbuild">
+      card = `<button class="trow ${St.ok ? 'ok' : 'dim'} ${L && L.spot && L.spot.k === 'build' ? 'spot' : ''}" data-act="${St.ok || view === 'street' ? 'streetbuild' : 'cafeview'}" data-view="street">
   <span class="ticon">${r7c('street_' + h.id)}</span>
   <span class="tname"><b>${loc(St.next.name)}</b><small>${t('streetPiece', { house: h.kind === 'up' ? t('streetUpName', { house: loc(h.name) }) : h.kind === 'mix' ? loc(h.theme.name) + ' · ' + loc(h.name) : loc(h.name), n: St.at + 1, m: h.tasks.length })}</small><i class="segs">${h.tasks.map((_, i) => `<i class="${i < St.at ? 'on' : ''}"></i>`).join('')}</i></span>
   <span class="cost">${r7('hud_star')}<b>${St.next.cost}</b></span>

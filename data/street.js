@@ -50,8 +50,9 @@ export const SHOPS = [
     own: [{ en: 'Gramophone', tr: 'Gramofon' }, { en: 'Little piano', tr: 'Küçük piyano' }, { en: 'Music stand', tr: 'Nota sehpası' }],
   },
 ];
-// stars per task: 2 (3 for the last two pieces), +1 from the 4th house on (a house is ~5 days of play then)
-export const taskCost = (house, i) => 2 + (i >= HOUSE_TASKS - 2 ? 1 : 0) + Math.min(1, Math.floor(house / 3));
+// stars per task: 2 (3 for the last two pieces), +1 from the 4th house on (a house is ~5 days of play then).
+// R26: the first Bakery is 1 star a piece (8 in all): the street opens with the Counter (~L8) and Crumb moves in ~L16
+export const taskCost = (house, i) => (house === 0 ? 1 : 2 + (i >= HOUSE_TASKS - 2 ? 1 : 0) + Math.min(1, Math.floor(house / 3)));
 export const HOUSE_REWARD = { coins: 200, scoop: 1, hint: 1 };
 
 // Renovation: a finished cat-house room can be restyled with a theme set (garland + rug), one per season.

@@ -8,7 +8,7 @@ addStrings({
     // r10 retention: hub spotlight, request bubbles, Cat Street, renovation, arrivals
     helpEarn: 'Help {name} earn a {o}!', reqTreat: '{name} has a treat for you!', tipsReady: 'Tips!', spotClaim: 'Claim!',
     o_hat: 'beanie', o_scarf: 'scarf', o_crown: 'crown',
-    streetTitle: 'Cat Street', streetLocked: 'Opens after the rooftop', streetShops: 'Shops open: {n}', streetPiece: '{house} · {n}/{m}', streetNext: 'Next: {house}',
+    streetTitle: 'Cat Street', streetLocked: 'Opens when the Counter is done', streetShops: 'Shops open: {n}', streetPiece: '{house} · {n}/{m}', streetNext: 'Next: {house}',
     keeperArrive: '{place} is open!', keeperMoved: '{name} moved in to run it.', apprMoved: "{keeper}'s apprentice {name} moved in!", apprNext: 'An apprentice moves in', yay: 'Yay!',
     renoTitle: '{set}', renoFeatured: "Restyle · this season's set", renoSub: 'Restyle the {room}', renoSwitch: 'Switch style', renoSwitchSub: 'Free · {n} sets owned', renoDone: 'New look: {set}!',
     nextUp: 'Next: {room}', unlocksX: '{name} moves in',
@@ -47,7 +47,7 @@ addStrings({
     tipJar: 'Bahşiş kavanozu', jarFull: 'Doldu!',
     helpEarn: '{name} {o} istiyor!', reqTreat: '{name} sana ikram hazırladı!', tipsReady: 'Bahşiş!', spotClaim: 'Al!',
     o_hat: 'bere', o_scarf: 'atkı', o_crown: 'taç',
-    streetTitle: 'Kedi Sokağı', streetLocked: 'Çatı katından sonra açılır', streetShops: 'Açık dükkan: {n}', streetPiece: '{house} · {n}/{m}', streetNext: 'Sırada: {house}',
+    streetTitle: 'Kedi Sokağı', streetLocked: 'Tezgah bitince açılır', streetShops: 'Açık dükkan: {n}', streetPiece: '{house} · {n}/{m}', streetNext: 'Sırada: {house}',
     keeperArrive: '{place} açıldı!', keeperMoved: 'Dükkanı {name} işletecek.', apprMoved: '{keeper} yanına çırak aldı: {name} taşındı!', apprNext: 'Bir çırak taşınacak', yay: 'Yaşasın!',
     renoTitle: '{set}', renoFeatured: 'Yeni stil · bu sezonun seti', renoSub: '{room} için yeni stil', renoSwitch: 'Stili değiştir', renoSwitchSub: 'Ücretsiz · {n} set var', renoDone: 'Yeni görünüm: {set}!',
     nextUp: 'Sırada: {room}', unlocksX: '{name} taşınır',

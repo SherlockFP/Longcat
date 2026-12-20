@@ -2,6 +2,7 @@
 import RAW from '../../data/cafe.json';
 import { save } from '../kit/save.js';
 import { lang } from '../i18n.js';
+import { streetFirst, nextTask as streetNext } from './street.js';
 
 export const AREAS = (RAW.areas || []).filter((a) => a && Array.isArray(a.tasks));
 export const TEASER = RAW.teaser || null;
@@ -29,7 +30,6 @@ export const currentArea = () => {
   return i < 0 ? AREAS.length : i; // AREAS.length = the "coming soon" teaser
 };
 export const canAfford = (t) => stars() >= (t.cost || 1);
-export const anyAffordable = () => ALL_TASKS.some((t) => !isBuilt(t.id) && canAfford(t)) || (partyOpen() && stars() >= PARTY_COST);
 
 // After the last area: Captain's rooftop parties, a project that never runs out. Each one costs PARTY_COST stars and
 // pays PARTY_REWARD; the party count shows on the rooftop and on the task row.
@@ -37,6 +37,17 @@ export const PARTY_COST = 3;
 export const PARTY_REWARD = { coins: 80, scoop: 1 };
 export const partyOpen = () => ALL_TASKS.length > 0 && ALL_TASKS.every((t) => isBuilt(t.id));
 export const parties = () => cafe().party || 0;
+// R26: Cat Street opens once the first room (the Counter) is done; the rooftop party and renovation still wait for the
+// whole house (partyOpen)
+export const streetOpen = () => areaDone(0);
+// the one next build the hub suggests: { street: false, task } (the next café task) or { street: true, task } (the next
+// street piece, street.nextTask); null before anything is left to build
+export function nextStep() {
+  const ct = ALL_TASKS.find((t) => !isBuilt(t.id)) || null;
+  if (!streetOpen()) return ct && { street: false, task: ct };
+  const past = ALL_TASKS.filter((t) => t.area > 0 && isBuilt(t.id)).length;
+  return streetFirst(save.data, ct, past) ? { street: true, task: streetNext(save.data) } : { street: false, task: ct };
+}
 export function hostParty() {
   if (!partyOpen() || stars() < PARTY_COST) return false;
   const c = cafe();

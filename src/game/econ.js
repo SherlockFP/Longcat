@@ -136,6 +136,15 @@ export function loginClaim(d, day) {
 // ---- weekly Cat Show: the week clock and its theme (the boards, medals and stamps live in live.js) ----
 export const THEMES = EVENT_THEMES;
 export const weekOf = (day) => Math.floor((day + 3) / 7); // weeks start Monday
+// R26: the Daily's three candidate levels for a day (main.js dailyLevel keeps the best). Below L120 they come from the
+// player's own band (the level rounded down to 5): within [max(5, L-25), max(12, L-1)] for every level of the band, so
+// only mechanics already met and friends at a similar level share the board. From L120 on: the L100-499 pool.
+export function dailyCands(day, level) {
+  if (level >= 120) return [0, 1, 2].map((i) => 100 + ((day * 3 + i) % 400));
+  const b = level - (level % 5);
+  const lo = Math.max(5, b - 21), span = Math.max(12, b - 1) - lo + 1;
+  return [0, 1, 2].map((i) => lo + ((day * 7 + Math.floor((i * span) / 3)) % span));
+}
 export const themeOf = (week) => EVENT_THEMES[((week % EVENT_THEMES.length) + EVENT_THEMES.length) % EVENT_THEMES.length];
 export function showRoll(d, day) {
   const w = weekOf(day);
