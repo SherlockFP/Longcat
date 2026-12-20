@@ -1,8 +1,16 @@
-/* R24: win card with Build as the one primary button: Next is a quiet link under it */
-#modal .card.win .nextrow .btn[data-act=winbuild], #modal .card.win > .btn[data-act=winbuild] { min-height: 54px; }
-.card.win .wnext { display: block; margin: 0 auto; padding: 2px 14px; min-height: 28px; font-size: 14px; color: #fff; opacity: .9; text-shadow: 0 1px 0 rgba(0,40,40,.5); }
-.card.win.compact .wnext { margin-top: 0; }
-/* R24: Build keeps its own width (a long label never squeezes it to a ball) and the once-only share bubble steps aside, so it never covers the primary button */
-#modal .card.win .r7row > .btn[data-act=winbuild] { flex: 0 0 auto; min-width: 128px; white-space: nowrap; }
-.card.win:has([data-act=winbuild]) .sharebtn .nudge { display: none; }
-.card.win:has([data-act=winbuild]) .r7row:has(.nudge) { margin-top: 0; }
+/* Keep the campaign action stationary and tappable from the first frame. */
+#modal .card.win.compact.campaign { animation: none; gap: 8px; }
+#modal .card.win.campaign .cwtop { grid-template-columns: 56px minmax(0, 1fr) 44px; gap: 6px; }
+#modal .card.win.campaign .cwtop .round { width: 44px; height: 44px; }
+#modal .card.win.campaign .cwt { align-items: center; gap: 7px; }
+#modal .card.win.campaign .title { font-size: clamp(21px, 6.6vw, 28px); text-align: center; white-space: normal; }
+#modal .card.win.campaign .rrow { flex-wrap: nowrap; align-items: center; gap: 6px; }
+#modal .card.win.campaign .rrow .reward { font-size: 16px; gap: 4px; padding: 1px 9px 1px 4px; }
+#modal .card.win.campaign .rrow .reward img { width: 22px; height: 22px; }
+#modal .card.win.compact.campaign .nextrow > .btn[data-act] { flex: 1 0 100%; min-height: 58px; font-size: clamp(22px, 7vw, 28px); touch-action: manipulation; }
+#modal .card.win.campaign .wnext { margin: 0 auto; padding: 4px 12px; min-height: 44px; font-size: 17px; }
+#modal .card.win.campaign .build-small {
+  font: 700 16px var(--font); white-space: nowrap; padding: 0 12px; min-height: 44px;
+  color: var(--ink); background: #fff3cf; border: 2px solid var(--oak-d); border-radius: 24px;
+}
+.toast.hubnotice { pointer-events: none; width: max-content; font-size: 15px; }

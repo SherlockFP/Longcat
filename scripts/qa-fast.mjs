@@ -296,8 +296,14 @@ try {
   await step('f14-l5-chest', async () => {
     await put(5); await boot(); await qa('level(5)'); await sleep(500); await qa('slow(5)'); await qa('winNow()');
     await winCard(); await qa('slow(1)');
-    must(await inView('#modal .bxchest'), 'the L5 milestone chest on the win card');
-    await ev('document.querySelector("#modal .bxchest").click()');
+    // Milestone chests wait on the hub map, even if the player immediately continues.
+    must(await ev('!document.querySelector("#modal .bxchest, #chestfx")'), 'no milestone interruption on L5');
+    await ev('document.querySelector("#modal [data-act=next]").click()');
+    await sleep(1000);
+    must(await ev('window.__qa.state().level === 6 && !document.querySelector("#modal, #chestfx, .toast")'), 'the next board stays clear');
+    await home();
+    must(await inView('#cafe .bmopen'), 'the L5 milestone chest waits on the map');
+    await ev('document.querySelector("#cafe .bmopen").click()');
     await waitFor('!!document.getElementById("chestfx")', 4000);
     for (let k = 0; k < 6; k++) { await ev('document.getElementById("chestfx")?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))'); await sleep(120); }
     await waitFor('!document.querySelector("#chestfx .cxgo").hidden', 12000); await sleep(500);
@@ -479,15 +485,18 @@ try {
     await put(1, { shape: true }); await ev('localStorage.setItem("lco_save", localStorage.getItem("lco_save").replace(\'"coins":400\', \'"coins":50\'))'); await boot();
     await qa('level(1)'); await sleep(500); await qa('slow(5)'); await qa('winNow()');
     await winCard(); await qa('slow(1)');
-    await waitFor('!!document.getElementById("chestfx")', 4000);
-    must(/gift/i.test(await ev('document.querySelector("#chestfx .cxhead").textContent')), 'the first win opens a gift');
-    await waitFor('!document.querySelector("#chestfx .cxgo").hidden', 12000); await sleep(500);
+    // The first gift pays immediately and its announcement waits for the hub.
+    must(await ev('window.__bask.st().g === 1 && JSON.parse(localStorage.lco_save).coins >= 120 && !document.querySelector("#chestfx")'), 'first gift paid without an overlay');
+    await home();
+    must(await ev('/gift/i.test(document.querySelector(".hubnotice")?.textContent)'), 'the first gift is announced on the hub');
     await shot('f22-gift-l1');
     await put(6, { extra: `bask: { s: [], k: 0, g: 5, w: 1 }` }); await boot(); // L6 drops a rare basket (basket.js roll)
     await qa('level(6)'); await sleep(500); await qa('slow(5)'); await qa('winNow()');
     await winCard(); await qa('slow(1)');
-    must(await inView('#modal .bknote') && /Rare basket/.test(await ev('document.querySelector("#modal .bknote").textContent')), 'the win card says a rare basket dropped');
-    must(await ev(`(() => { const a = document.querySelector('#modal .bknote').getBoundingClientRect(); return [...document.querySelectorAll('#modal .bxchest')].every((e) => { const b = e.getBoundingClientRect(); return !(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom); }); })()`), 'the note clears the chest');
+    // Basket drops now appear on the hub rail instead of competing with the Next button.
+    must(await ev('!document.querySelector("#modal .bknote, #modal .bxchest, #chestfx")'), 'no basket or chest interrupting the win');
+    await home();
+    must(await inView('#cafe .bkrail .t-rare') && await ev('/Rare basket/.test(document.querySelector(".hubnotice")?.textContent)'), 'rare basket and notice on the map');
     await shot('f22-win-drop');
   });
   await step('f23-a11y', async () => {
@@ -588,7 +597,8 @@ try {
 
   // ---- R16 fix lane (sol-r15-1): one track on the early win card, L9 taught on the bench, one message per lesson, a
   // calm map (QA_ONLY=r16-fix) ----
-  const nextInfo = () => ev(`(() => { const b = document.querySelector('#modal .card.win [data-act=winbuild]') || document.querySelector('#modal .card.win [data-act=next]'); if (!b) return null; const r = b.getBoundingClientRect();
+  // Only the invitation has a primary Build button. Later builds sit beside the reward totals.
+  const nextInfo = () => ev(`(() => { const b = document.querySelector('#modal .card.win .nextrow > .btn'); if (!b) return null; const r = b.getBoundingClientRect();
     const side = [...document.querySelectorAll('#modal .card.win .r7row > *')].filter((e) => e !== b).map((e) => e.getBoundingClientRect().height);
     return { h: Math.round(r.height), w: Math.round(r.width), cw: document.querySelector('#modal .card.win').clientWidth, side: Math.round(Math.max(0, ...side)), compact: !!document.querySelector('#modal .card.win.compact') }; })()`);
   for (const lg of ['en', 'tr']) {
@@ -598,17 +608,22 @@ try {
       await winCard(); await qa('slow(1)'); await sleep(400);
       must(await ev('!!document.querySelector("#modal .mainrew .cafebar.go") && !!document.querySelector("#modal [data-act=winbuild][data-id]")'), 'the first affordable build leads the card and Build names it');
       must(await ev('JSON.parse(localStorage.getItem("lco_save")).meta.buildNudge === 1'), 'the build nudge is spent once shown');
-      must(await ev('!document.querySelector("#modal .purr") && document.querySelectorAll("#modal .rttm").length === 1 && !!document.querySelector("#modal .rttm.one")'), 'early: one café line, no streak, one plain come-back-tomorrow line (R17)');
+      // The invitation keeps just its café line, with no retention or streak promotions.
+      must(await ev('!document.querySelector("#modal .purr, #modal .rttm")'), 'no streak or tomorrow line');
       const nx = await nextInfo();
       must(nx && nx.h >= 54 && nx.h <= 64 && nx.h > nx.side && (!nx.compact || nx.w >= nx.cw * 0.8 || nx.w >= 120), 'Build / Next is the one big action (R24: Build shares the row, never a ball): ' + JSON.stringify(nx));
-      must(await ev('[...document.querySelectorAll("#modal .sharebtn")].every((e) => e.scrollWidth <= e.clientWidth + 1)'), 'the share label fits its button');
-      if (await ev('!!document.querySelector("#modal .sharebtn")')) must(new RegExp(lg === 'en' ? 'Dare a friend' : 'Arkadaşına meydan oku').test(await ev('document.querySelector("#modal .sharebtn").textContent')), 'the share action reads Dare a friend');
-      must(await inView('#modal [data-act=next]') && await inView('#modal .card.win .r7row'), 'Next and the share row fit');
+      // Campaign sharing uses only the thumbnail, leaving the full translated Next label room.
+      must(await inView('#modal .clipshare') && await ev('!document.querySelector("#modal .sharebtn, #modal .nudge")'), 'share icon only');
+      must(await inView('#modal [data-act=next]') && await inView('#modal .card.win .r7row'), 'Next and the invitation fit');
       await shot('r16-fix-win-' + lg);
       // the next clear: the build waits as the quiet café line, never the lead again
       await qa('level(7)'); await sleep(600); await closeCards(); await qa('slow(5)'); await qa('winNow()');
       await winCard(); await qa('slow(1)'); await sleep(400);
-      must(await ev('!document.querySelector("#modal .cafebar") && !document.querySelector("#modal [data-act=winbuild]") && !!document.querySelector("#modal [data-act=next]")'), 'R24 second win: no build line, Next is the one primary button');
+      // The second affordable win keeps Build as a smaller shortcut and promotes Next.
+      const label = lg === 'en' ? 'Next level' : 'Sonraki seviye';
+      must(await ev(`(() => { const next = document.querySelector('#modal .btn[data-act=next]'), build = document.querySelector('#modal .build-small[data-act=winbuild]');
+        return !document.querySelector('#modal .cafebar') && next?.textContent === '${label}' && next.scrollWidth <= next.clientWidth + 1 && next.offsetHeight >= 54 && build?.offsetHeight < next.offsetHeight;
+      })()`), 'localized Next is primary and Build stays reachable');
       await shot('r16-fix-win2-' + lg);
     });
   }
@@ -723,7 +738,7 @@ try {
   }
   for (const lg of ['en']) {
     await step('r17-score-bigwin-' + lg, async () => {
-      // L25 is a hard level (2 stars: the big card); the forced share moment makes it a standout win
+      // Even hard levels with a share moment use the compact card and a single thumbnail action.
       await put(60, { lg, extra: 'meta: { sessions: 4, shareNudge: 1, bestChain: 8 }' }); await boot(); await qa('level(25)'); await sleep(600); await closeCards();
       await qa('moment("sweep")'); await qa('slow(5)'); await qa('winNow()');
       await winCard(); await qa('slow(1)'); await sleep(500);
@@ -732,16 +747,16 @@ try {
         const chip = document.querySelector('#modal .iqchip'), stars = [...document.querySelectorAll('#modal .stars .star')];
         return { big: !!c && !c.classList.contains('compact'), dare: out('[data-act=daresheet]'), others: out('[data-act=share], [data-act=sharecard], [data-act=shareclip]'), hidden: !!document.querySelector('#modal .dsheet[hidden]'),
           chip: !!chip, clash: stars.some((s) => ov(R(s), R(chip))) }; })()`);
-      must(w.big, 'a hard standout win uses the big card');
-      must(w.dare === 1 && w.others === 0 && w.hidden, 'one Dare a friend button; link, replay and QR card wait in its sheet: ' + JSON.stringify(w));
+      must(!w.big && !w.chip && await inView('#modal .chainclip .clipshare'), 'compact hard win, no time medal and one thumbnail');
+      must(w.dare === 1 && w.others === 0 && w.hidden, 'one share icon with link, replay and QR card in its sheet: ' + JSON.stringify(w));
       must(!w.clash, 'no star over the gold-time pill' + (w.chip ? '' : ' (no pill this run)'));
       must(await ev('document.querySelectorAll("#modal .stars .star").length === 3 && !document.querySelector("#modal .stars .iqchip")'), 'R19: three fixed star slots, the pill is not inside the row');
       const nx = await nextInfo();
       must(nx && nx.h >= 54 && nx.h > nx.side, 'Next stays the one big action: ' + JSON.stringify(nx));
-      must(await inView('#modal [data-act=next]') && await inView('#modal .card.win [data-act=daresheet]'), 'Next and Dare a friend fit');
+      must(await inView('#modal [data-act=next]') && await inView('#modal .card.win [data-act=daresheet]'), 'Next and the share icon fit');
       await shot('r17-score-bigwin-' + lg);
       await ev('document.querySelector("#modal .card.win [data-act=daresheet]").click()'); await sleep(300);
-      must(await ev('!document.querySelector("#modal .dsheet").hidden'), 'Dare a friend opens its sheet');
+      must(await ev('!document.querySelector("#modal .dsheet").hidden'), 'the share icon opens its sheet');
       must(await inView('#modal .dsheet [data-act=share]') && await inView('#modal .dsheet [data-act=sharecard]'), 'the sheet holds the link and the QR card');
       await shot('r17-score-bigwin-sheet-' + lg);
       await ev('document.querySelector("#modal .dsheet .sscard").click()'); await sleep(150);
@@ -793,8 +808,13 @@ try {
   await step('r17-money-double', async () => {
     await put(14); await boot(); await qa('level(14)'); await sleep(900); await closeCards();
     await qa('winNow()'); await winCard();
+    // Only boss wins can double coins. Keep the grant and placement checks on the first mini boss.
+    const ordinary = await money();
+    must(!ordinary.dc && !ordinary.dcBtn, 'no Double coins on an ordinary first clear');
+    await put(10, { extra: 'meta: { sessions: 4, buildNudge: 1 }' }); await boot(); await qa('level(10)');
+    await sleep(900); await qa('winNow()'); await winCard();
     const m = await money();
-    must(m.dc > 0 && m.dcBtn, 'a first clear offers Double coins');
+    must(m.dc > 0 && m.dcBtn, 'a first boss clear offers Double coins');
     must(await inView('#modal .dcbtn') && await inView('#modal [data-act=next]'), 'Double coins and Next both on screen');
     must(await ev('document.querySelector("#modal [data-act=next]").getBoundingClientRect().top < document.querySelector("#modal .dcbtn").getBoundingClientRect().top'), 'Double coins sits under Next');
     await shot('r17-money-double');
@@ -842,7 +862,8 @@ try {
         must(w.stars === 3 && w.off === 0 && !w.chipIn, 'flawless solver clear earns three paws: ' + JSON.stringify(w));
         must(await ev('JSON.parse(localStorage.lco_save).bestStars[6] === 3 && JSON.parse(localStorage.lco_save).cafe.stars === 1'), 'three paws, one café star');
         must(w.bars <= 1 && w.nres === 0, 'one progress line: ' + JSON.stringify(w));
-        // while the coins fly: the HUD number is always whole digits, and no visible coin sits over the card's text
+        // Campaign totals settle immediately. Keep checking the HUD and text for stray animated coins.
+        must(await ev('!document.querySelector(".flycoin") && +document.querySelector("#coins").textContent === JSON.parse(localStorage.lco_save).coins'), 'final balance without count-up');
         let bad = '';
         for (let i = 0; i < 28 && !bad; i++) {
           bad = await ev(`(() => { const c = document.getElementById('coins'); if (c && !/^\\d+$/.test(c.textContent)) return 'hud ' + c.textContent;
@@ -1060,9 +1081,9 @@ try {
   });
 
   // ---- R20 board: signature finale, bench clarity (window.__qa.g is the live game, set by Game.load) ----
-  // play level 3 to its last cat, then step the clock by hand to the moment the finale starts (it lasts only 1.1 s)
+  // Campaign wins now show immediately, so check the unchanged skippable finale on a map replay of L3.
   const toFinale = async () => {
-    await put(3); await boot(); await qa('level(3)'); await sleep(900); await closeCards();
+    await put(4); await boot(); await qa('act("replay", { lv: 3 })'); await sleep(900); await closeCards();
     await qa('winNow(450)'); // a human pace: the last carrier leaves with nothing else pending
     const r = await ev(`new Promise((ok) => { const g = window.__qa.g, t0 = Date.now(); const iv = setInterval(() => { if (g.finale || Date.now() - t0 > 30000) { clearInterval(iv); ok(); } }, 3); }).then(() => { const g = window.__qa.g; g.timeScale = 0; for (let i = 0; i < 900 && !g.finale; i++) { g.clock += 1 / 60; g.update(1 / 60); } g.draw();
       const w = g.pending.find((p) => p.win); return { on: !!g.finale, fin: g.vis.leaving.some((c) => c.fin), delay: w && g.finale ? w.at - g.finale.t0 : -1 }; })`);
@@ -1187,15 +1208,30 @@ try {
     await ev('document.querySelector("#modal [data-act=home]").click()'); await sleep(700);
     must((await qa('state()')).mode === 'cafe' && (await qa('lives()')) === 0, 'Back goes home; the next level still needs a life');
   });
+  // Next must respond as soon as the card mounts, including when gifts or a milestone are due.
+  await step('fast-next', async () => {
+    await put(5, { extra: 'meta: { sessions: 4, buildNudge: 1 }, bask: { g: 4, w: 1 }' }); await boot();
+    await qa('level(5)'); await qa('slow(5)'); await qa('winNow()');
+    await waitFor('!!document.querySelector("#modal .btn[data-act=next]")', 30000);
+    must(await ev('!window.__qa.g.finale && !window.__qa.g.pending.some(p => p.win)'), 'ordinary wins have no finale timer');
+    must(await uncovered('#modal .btn[data-act=next]'), 'first tap reaches Next');
+    await ev('document.querySelector("#modal .btn[data-act=next]").click()');
+    await qa('slow(1)');
+    must(await ev('window.__qa.state().screen === "play" && window.__qa.state().level === 6'), 'one tap starts level six');
+    await sleep(1300);
+    must(await ev('!document.querySelector("#modal, #sheet, #cmodal, #smodal, #chestfx, .toast, .flycoin, .ordintro")'), 'no late win or bonus UI');
+  });
   await step('r20-ui-toast-hud', async () => {
     await put(6, { extra: 'bask: { s: [], k: 0, g: 5, w: 1 }' }); await boot(); // L6 drops a rare basket (basket.js roll)
     await qa('level(6)'); await sleep(500); await qa('slow(5)'); await qa('winNow()');
     await winCard(); await qa('slow(1)');
-    const m = await ev(`(() => { const n = document.querySelector('#modal .bknote'); if (!n) return null; const a = n.getBoundingClientRect(), c = document.querySelector('#modal .card.win').getBoundingClientRect();
+    // The compact payout replaces the basket note and must still clear the HUD.
+    must(await ev('!document.querySelector("#modal .bknote, #modal .iqchip, #modal .dcbtn, #chestfx")'), 'no automatic reward overlays');
+    const m = await ev(`(() => { const n = document.querySelector('#modal .rrow'); if (!n) return null; const a = n.getBoundingClientRect(), c = document.querySelector('#modal .card.win').getBoundingClientRect();
       const ov = (b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
       const hud = [...document.querySelectorAll('#hud .pill, #hud .round, #hud .lvl-pill')].filter((e) => e.getClientRects().length && ov(e.getBoundingClientRect())).length;
       return { inCard: a.top >= c.top && a.bottom <= c.bottom && a.left >= c.left && a.right <= c.right, hud }; })()`);
-    must(m && m.inCard && m.hud === 0, 'the basket note is inside the win card, clear of the HUD pills: ' + JSON.stringify(m));
+    must(m && m.inCard && m.hud === 0, 'the compact payout is inside the win card, clear of the HUD pills: ' + JSON.stringify(m));
     await shot('r20-ui-toast-hud');
   });
 

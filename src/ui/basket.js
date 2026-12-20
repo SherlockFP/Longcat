@@ -1,8 +1,7 @@
 // Timed baskets view (rules: src/game/basket.js, strings: src/i18n-basket.js): the 3 basket slots on the map's left
 // rail (a tap starts a sleeping basket, opens the speed-up sheet of a waking one, opens an awake one with the boss lane's
-// chest opening), the speed-up sheet (coins, a rewarded ad, Fast paws in the shop), the win card note (a basket dropped /
-// slots full / the first basket) and the start + welcome gifts (the chest opening, its coin shower into the counter).
-// Hooks (from src/ui/boss.js): init(ctx), onWin(n) on a first campaign clear, winCard(card, r), rail(m) per map render.
+// chest opening), the speed-up sheet and hub notices for drops and already-paid gifts.
+import { defer } from './notice.js';
 import { t } from '../i18n.js';
 import '../i18n-basket.js';
 import { assetUrl } from '../game/breeds.js';
@@ -52,16 +51,13 @@ export function onWin(n) {
   const gift = K.startGift(d, n);
   if (drop || gift) save.commit();
   if (drop) track('basket_drop', { n, r: drop });
-  return { drop, gift };
-}
-// the win card: one line about the baskets, then the start gift opens over it (L5's chest: boss.js opens its queue)
-export function winCard(card, r) {
-  if (!r) return;
-  const line = r.drop === 'full' ? t('bkFull') : r.drop ? t('bkDrop', { tier: name(r.drop) }) : r.gift && r.gift.basket ? t('bkFirst') : '';
-  const ti = card.querySelector('.title'); // R20: the note sits in the card under the title (it floated above the card, over the HUD pills)
-  const note = `<p class="bknote${r.drop === 'full' ? ' full' : ''}" role="status">${img(CAT[r.drop] || CAT.common)}<b>${line}</b></p>`;
-  if (line) ti ? ti.insertAdjacentHTML('afterend', note) : card.insertAdjacentHTML('beforeend', note);
-  if (r.gift && r.gift.e) setTimeout(() => { if (!chestBusy()) { audio.ui('sparkle'); showChest(r.gift, save.data.coins - r.gift.loot.coins, sync); } }, 700); // main's onWin paid the level since
+  if (drop) defer('basket', () => drop === 'full' ? t('bkFull') : t('bkDrop', { tier: name(drop) }));
+  if (gift?.basket) defer('basket', () => t('bkFirst'));
+  if (gift?.loot) defer('gift' + n, () => {
+    const { coins, items, cos } = gift.loot;
+    const what = coins ? t('giftCoins', { n: coins }) : cos ? t('chNewLook') : '+' + items.hint + ' ' + t('hint');
+    return t('bkGift') + ' ' + what;
+  });
 }
 const sync = () => { if (ctx.sync) ctx.sync(); if (ctx.hubRedraw && document.querySelector('#cafe .hubmap')) ctx.hubRedraw(); };
 
@@ -81,7 +77,12 @@ export function rail(m) {
   const empty = Array.from({ length: K.SLOTS - s.length }, () => `<i class="bkslot empty" aria-hidden="true">${img(CAT.common)}</i>`).join('');
   m.insertAdjacentHTML('beforeend', `<div class="bkrail"${s.length ? ` role="group" aria-label="${t('bkRail')}"` : ''} data-sig="${sig(tn)}">${s.map((x, i) => slotHtml(x, i, tn)).join('')}${empty}</div>`);
   const w = K.welcome(d);
-  if (w) { save.commit(); track('gift_welcome'); setTimeout(() => { if (!chestBusy()) { audio.ui('sparkle'); showChest(w, d.coins - w.loot.coins, sync); } }, 600); }
+  if (w) {
+    save.commit();
+    track('gift_welcome');
+    defer('welcome', () => t('bkWelcome') + ' ' + t('giftCoins', { n: w.loot.coins }) + ' · +1 ' + t('undo') + ' · +1 ' + t('hint'));
+    ctx.sync?.();
+  }
 }
 
 function tick() {

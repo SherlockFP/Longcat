@@ -77,6 +77,18 @@ ${k === 'shape' ? HEART_SVG : FOLD_SVG}
   root.appendChild(el);
 }
 
+// On Next, use the existing tutorial lane so the board is playable immediately.
+export function inlineTip(board) {
+  clearTimeout(timer);
+  const s = seen();
+  const k = board.folds?.length && !s.fold ? 'fold' : board.shape && !s.shape ? 'shape' : null;
+  if (!k) return '';
+  mark(k);
+  if (k === 'shape') return t('shapeTip');
+  const n = board.folds[0].need;
+  return n === 1 ? t('flapToast1') : t('flapToast', { n });
+}
+
 let timer = 0;
 // the first shaped board and the first folded board each bring a card once, after any card the level opened with.
 // Returns true when this level will show one (R16: the keeper's order bubble then stays away)
@@ -90,7 +102,7 @@ export function levelStart(n, special, board) {
   const b0 = board;
   let tries = 0;
   const show = () => {
-    if (!game || game.board !== b0) return; // the player left this board
+    if (!game || game.over || game.board !== b0) return; // the player left this board
     if (document.querySelector('#modal, #cmodal, #ordcer') && tries++ < 60) { timer = setTimeout(show, 400); return; }
     mark(k);
     card(k);

@@ -4,6 +4,7 @@ import { addStrings } from './i18n.js';
 
 addStrings({
   en: {
+    giftCoins: '+{n} coins',
     bkName: 'Sleepy basket', bkGift: 'A gift for you!', bkWelcome: 'Welcome gift!',
     bkT_common: 'Sleepy basket', bkT_rare: 'Rare basket', bkT_epic: 'Epic basket', bkG_rare: 'Rare', bkG_epic: 'Epic',
     bkRail: 'Sleepy baskets', bkOpen: 'Open!', bkTapWake: 'Tap to wake the cat!', bkTap: 'Wake', bkZzz: 'Zzz',
@@ -16,6 +17,7 @@ addStrings({
     bigText: 'Bigger text',
   },
   tr: {
+    giftCoins: '+{n} jeton',
     bkName: 'Uykucu sepet', bkGift: 'Sana bir hediye!', bkWelcome: 'Hoş geldin hediyesi!',
     bkT_common: 'Uykucu sepet', bkT_rare: 'Nadir sepet', bkT_epic: 'Efsane sepet', bkG_rare: 'Nadir', bkG_epic: 'Efsane',
     bkRail: 'Uykucu sepetler', bkOpen: 'Aç!', bkTapWake: 'Kediyi uyandırmak için dokun!', bkTap: 'Uyandır', bkZzz: 'Zzz',
