@@ -123,24 +123,20 @@ const guarded = (fn) => async (...a) => {
 // ---- helpers ----
 const dayNum = () => econ.dayOf(now());
 const todayKey = () => String(dayNum());
-// the daily puzzle is curated: of three generated candidates for the day, the board whose winning line holds the most
-// decisions (bench chains, whole-carrier chains, lose-later traps, as measured by search.js decisions()) is kept
+// the day's Daily: econ.dailyPick over the player's level band, fixed for the day
 let dailyMemo = null;
-function dailyLevel() {
+function dailyBand() {
   const day = dayNum();
   const dd = save.data.daily; // R26: the level band is fixed for the day, so the Daily never changes mid-day
   if (!dd.band.startsWith(day + ':')) { dd.band = `${day}:${save.data.level}`; save.commitSoon(); }
-  const lv = Number(dd.band.slice(dd.band.indexOf(':') + 1)) || 1;
+  return Number(dd.band.slice(dd.band.indexOf(':') + 1)) || 1;
+}
+function dailyLevel() {
+  const day = dayNum();
+  const lv = dailyBand();
   const key = `${day}:${lv >= 120 ? 'x' : lv - (lv % 5)}`; // R26: per day and level band (econ.dailyCands)
-  if (dailyMemo && dailyMemo.key === key) return dailyMemo.n;
-  let best = 0, bs = -1;
-  for (const n of econ.dailyCands(day, lv)) {
-    const m = boardOf(n, BOARD_REV).meta; // the board startLevel plays (lesson and re-dealt boards differ from generate(n))
-    const s = 3 * (m.chains || 0) + 4 * (m.chain3 || 0) + 2 * (m.late || 0) + (m.traps || 0) + (m.band ? 2 : 0);
-    if (s > bs) { bs = s; best = n; }
-  }
-  dailyMemo = { key, n: best };
-  return best;
+  if (!dailyMemo || dailyMemo.key !== key) dailyMemo = { key, n: econ.dailyPick(day, lv, (n) => boardOf(n, BOARD_REV)) };
+  return dailyMemo.n;
 }
 
 // forgiving streak: one missed day a week is covered by a shield (the streak survives a two-day gap once per week)
@@ -664,7 +660,7 @@ function startLevel(n, daily = false, show = false) {
   if (show && show.kind === 'friend') board.meta.benchSize = show.b; // the sender's seats: the exact board they played
   // R26: the daily puzzle gets two paint puddles of its own (core/paint.js): the same lines win, the board reads anew. A
   // daily dare carries its day (dare.js dy), so the friend plays the painted board the sender played
-  S.paintDay = daily ? dayNum() : show?.kind === 'friend' && show.k === 'd' ? show.dy : undefined;
+  S.paintDay = daily ? (econ.dailyPaint(dayNum(), dailyBand()) ? dayNum() : undefined) : show?.kind === 'friend' && show.k === 'd' ? show.dy : undefined; // R27: occasional for a beginner
   if (S.paintDay != null) addPaint(board, 2, 'daily', S.paintDay);
   const tries = (S.tries[triesKey()] = (S.tries[triesKey()] || 0) + 1);
   S.continued = false;

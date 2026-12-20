@@ -1,6 +1,7 @@
 // Economy and long-term systems (DESIGN-V2 section 5). Pure functions over the save data `d` and a caller-supplied `now` (ms),
 // so they are testable in node. The caller passes the rollback-guarded clock (src/kit/clock.js).
 import { EVENT_THEMES } from '../../data/events.js';
+import { hashSeed } from '../core/rng.js';
 
 export const MAX_LIVES = 5;
 export const REGEN_MS = 25 * 60 * 1000;
@@ -136,16 +137,46 @@ export function loginClaim(d, day) {
 // ---- weekly Cat Show: the week clock and its theme (the boards, medals and stamps live in live.js) ----
 export const THEMES = EVENT_THEMES;
 export const weekOf = (day) => Math.floor((day + 3) / 7); // weeks start Monday
-// R26: the Daily's three candidate levels for a day (main.js dailyLevel keeps the best). Below L120 they come from the
+// R26: the Daily's three candidate levels for a day (dailyPick keeps the best). Below L120 they come from the
 // player's own band (the level rounded down to 5): within [max(5, L-25), max(12, L-1)] for every level of the band, so
 // friends at a similar level share the board. From L13 on that is a board the player has beaten (a replay); below L13 it
-// can be a level up to L12, ahead of the player. From L120 on: the L100-499 pool.
-export function dailyCands(day, level) {
+// can be a level up to L12, ahead of the player, so a board showing a piece the band has not been taught yet is left out
+// (ok). From L120 on: the L100-499 pool.
+// R27 (qa/codex-r26-rescore.md P0): the old +7-a-day step cycled 3 fixed candidates in a 21-level band, so one board won
+// every day. Now odd days take odd levels, even days even ones (the Daily is never yesterday's board, even when the
+// player's band changed overnight), and the days of one parity walk a hashed shuffle of that half three levels at a time,
+// a fresh shuffle each lap: every level of the band is a candidate within a few days, so the best-scored few cannot win
+// every day.
+export function dailyCands(day, level, ok = () => true) {
   if (level >= 120) return [0, 1, 2].map((i) => 100 + ((day * 3 + i) % 400));
   const b = level - (level % 5);
-  const lo = Math.max(5, b - 21), span = Math.max(12, b - 1) - lo + 1;
-  return [0, 1, 2].map((i) => lo + ((day * 7 + Math.floor((i * span) / 3)) % span));
+  const all = [];
+  for (let n = Math.max(5, b - 21); n <= Math.max(12, b - 1); n++) if (ok(n)) all.push(n);
+  const half = all.filter((n) => n % 2 === day % 2);
+  const pool = half.length ? half : all;
+  if (pool.length <= 3) return pool;
+  const k = Math.floor(day / 2), laps = Math.ceil(pool.length / 3), lap = Math.floor(k / laps), g = k % laps;
+  const perm = pool.map((n) => [hashSeed('daily', lap, n), n]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+  return [0, 1, 2].map((i) => perm[(3 * g + i) % perm.length]);
 }
+// the first level that shows each piece (check-econ holds this against the boards); a band below it never gets one
+export const DAILY_TAUGHT = { fold: 7, dog: 8, yarn: 12 };
+const taught = (bd, b) => (!(bd.folds || []).length || DAILY_TAUGHT.fold < b) && (bd.objs || []).every((o) => (DAILY_TAUGHT[o.kind] ?? 0) < b);
+// the daily puzzle is curated: of the day's candidates, the board whose winning line holds the most decisions (bench
+// chains, whole-carrier chains, lose-later traps, as measured by search.js decisions()) is kept. boardAt(n) = the board
+// startLevel plays (lesson and re-dealt boards differ from generate(n))
+export function dailyPick(day, level, boardAt) {
+  const b = level - (level % 5);
+  let best = 0, bs = -1;
+  for (const n of dailyCands(day, level, b < 13 ? (n) => taught(boardAt(n), b) : undefined)) { // from L13 every candidate is below the band
+    const m = boardAt(n).meta;
+    const s = 3 * (m.chains || 0) + 4 * (m.chain3 || 0) + 2 * (m.late || 0) + (m.traps || 0) + (m.band ? 2 : 0);
+    if (s > bs) { bs = s; best = n; }
+  }
+  return best;
+}
+// R27: paint on the Daily (main.js startLevel) reads as a trick to a beginner: never below L10, one day in three below L40
+export const dailyPaint = (day, level) => level >= 40 || (level >= 10 && day % 3 === 0);
 export const themeOf = (week) => EVENT_THEMES[((week % EVENT_THEMES.length) + EVENT_THEMES.length) % EVENT_THEMES.length];
 export function showRoll(d, day) {
   const w = weekOf(day);

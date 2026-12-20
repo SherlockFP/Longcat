@@ -675,7 +675,36 @@ const PACE = (() => {
     ok(JSON.stringify(c) === JSON.stringify(E.dailyCands(day, lv - (lv % 5))), `L${lv}: one band (of 5 levels) shares the day's board`);
   }
   eq(E.dailyCands(20000, 120), [100 + (60000 % 400), 101 + (60000 % 400), 102 + (60000 % 400)], 'from L120 the pool stays L100-499');
-  ok(E.dailyCands(20000, 30).join() !== E.dailyCands(20001, 30).join(), 'a new day, a new Daily');
+  // R27 (qa/codex-r26-rescore.md P0): the picked board itself moves. The old +7-a-day candidates rotated 3 fixed levels of a
+  // 21-level band, so one board won every day from L30 to L119.
+  const { boardOf, BOARD_REV } = await import('../src/core/curated.js');
+  const memo = new Map();
+  const at = (n) => memo.get(n) || memo.set(n, boardOf(n, BOARD_REV)).get(n);
+  const pick = (day, lv) => E.dailyPick(day, lv, at);
+  let fewest = 99;
+  for (let lv = 4; lv < 125; lv += 5) {
+    const seq = [];
+    for (let day = 20000; day < 20030; day++) seq.push(pick(day, lv));
+    eq(seq.filter((n, i) => i && n === seq[i - 1]).length, 0, `L${lv}: never the same Daily two days running`);
+    ok(seq.every((n, i) => n === pick(20000 + i, lv - (lv % 5) + 4)), `L${lv}: every level of the band gets the same board (the save's per-day band)`);
+    if (lv >= 30 && lv < 120) {
+      const k = new Set(seq).size;
+      fewest = Math.min(fewest, k);
+      ok(k >= 10, `L${lv}: ${k} distinct Daily boards in 30 days (>= 10)`);
+    }
+  }
+  // a band below a piece's lesson never sees it, and the table holds the first level that shows each piece
+  const first = {};
+  for (let n = 1; n <= 30; n++) for (const f of [...(at(n).folds || []).length ? ['fold'] : [], ...(at(n).objs || []).map((o) => o.kind)]) first[f] ??= n;
+  eq(first, E.DAILY_TAUGHT, 'econ.DAILY_TAUGHT: the first board with each piece');
+  for (let lv = 1; lv < 30; lv++) for (let day = 20000; day < 20030; day++) {
+    const bd = at(pick(day, lv)), b = lv - (lv % 5);
+    ok(!((bd.folds || []).length && first.fold >= b) && (bd.objs || []).every((o) => first[o.kind] < b), `L${lv} day ${day}: the Daily shows only pieces already taught`);
+  }
+  // paint: never below L10, at most one day in three below L40, every day from L40
+  const painted = (lv) => Array.from({ length: 30 }, (_, i) => E.dailyPaint(20000 + i, lv)).filter(Boolean).length;
+  eq([painted(4), painted(9), painted(10) <= 10, painted(39) <= 10, painted(40)], [0, 0, true, true, 30], 'Daily paint: none < L10, <= 1 day in 3 < L40');
+  console.log(`  Daily: >= ${fewest} distinct boards in 30 days for every band L30-119, no repeat on consecutive days`);
 }
 
 // ---------------- adoption orders (src/game/orders.js, data/orders.js) ----------------
