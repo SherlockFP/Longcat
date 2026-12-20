@@ -94,6 +94,26 @@ must(/class="madeby"[^>]*>Made by Sher</.test(read('src/ui/ui.js')), 'Settings: 
   must(/const go = !!info\.buildMain && !!info\.canBuild/.test(uiSrc) && !/const go = !info\.adopt/.test(uiSrc), 'R26: an adoption no longer hides the first Build invitation');
   must(/main = \(barMain \? cafeBar\(true\) : ''\) \|\| info\.adopt/.test(uiSrc) && /main = \(barMain \? cafeBar\(false\) : ''\) \|\| info\.adopt/.test(uiSrc), 'R26: the invitation bar leads the card over the adoption row');
 }
+// R26 town v2 (ui.js streetHtml + town.css): the Cat Street panorama's art, props and alignment
+{
+  const ui = read('src/ui/ui.js');
+  const css = read('src/ui/town.css');
+  const sh = ui.slice(ui.indexOf('function streetHtml('), ui.indexOf('// after the street mounts'));
+  const used = new Set([...ui.matchAll(/town\('([a-z_]+)'/g)].map((m) => m[1]));
+  for (const n of ['sky_day', 'sky_dusk', 'sky_night', 'road', 'walk_gray', 'walk_orange']) used.add(n);
+  const PROPS = (ui.match(/const PROPS = \[([^\]]+)\]/) || ['', ''])[1].match(/[a-z]+/g) || [];
+  for (const n of [...used, ...PROPS]) must(existsSync(join(ROOT, 'public/assets/town/town_' + n + '.webp')), `town art town_${n}.webp is missing`);
+  must(!/loading="?lazy/.test(sh), 'street: no lazy images (they blinked on every re-render)');
+  must(/data-act="\$\{noArea \? 'cafearea' : 'cafeview'\}" data-d="-1"/.test(sh), 'street: the cat house tile opens the house when every floor is built');
+  must(/if \(h\.kind === 'mix'\) break;/.test(sh), 'street: the house loop stops at the remix units');
+  const src = ui.match(/const propAt = [^\n]+/)[0];
+  const propAt = new Function('PROPS', src + '\nreturn propAt;')(PROPS);
+  const ps = Array.from({ length: 15 }, (_, i) => propAt(i));
+  must(ps.every((p, i) => PROPS.includes(p) && p !== ps[i - 1]) && new Set(ps).size === PROPS.length && ps.join() === Array.from({ length: 15 }, (_, i) => propAt(i)).join(), 'street props: deterministic, every kind used, no two alike side by side');
+  // the sky (outside the scroller) and the road (inside it) read --g/--w/--rh from the room, so their edges meet
+  must(/\.vstreet \.room \{ --g: [^}]*--w: [^}]*--rh: /.test(css) && !/\.street \{[^}]*--g:/.test(css) && /\.tsky \{[^}]*bottom: var\(--rh\)/.test(css) && /\.srow::before \{[^}]*height: calc\(var\(--rh\)/.test(css), 'town.css: sky and road share --rh on the room');
+  must(/html:not\(\.hubwide\) \.vstreet \.room\.goaled \{ --g: 76px; \}/.test(css), 'town.css: no goals-strip reserve on wide screens (the strip is in the side panels)');
+}
 
 if (bad.length) {
   console.error('check-web FAILED:\n  ' + bad.join('\n  '));
