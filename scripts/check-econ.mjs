@@ -28,6 +28,11 @@ const T0 = at(2026, 0, 7, 12); // a Wednesday in January
 // piece p; built[n]: builds made right after the win of level n.
 const { readFileSync } = await import('node:fs');
 const { levelKind } = await import('../src/core/generate.js');
+const { kindStars } = await import('../src/core/rules.js');
+const { boardOf: boardAt, BOARD_REV: REV } = await import('../src/core/curated.js');
+// R27 (qa/codex-r26-rescore.md P1 4): a win pays the played board's stars (rules.stars), not levelKind(n)'s: L10 is a curated boss
+const starMemo = new Map();
+const starsOf = (n) => starMemo.get(n) ?? starMemo.set(n, kindStars(boardAt(n, REV).meta.kind)).get(n);
 const CAFE = JSON.parse(readFileSync(new URL('../data/cafe.json', import.meta.url), 'utf8'));
 const PACE = (() => {
   const tasks = CAFE.areas.flatMap((a, ai) => a.tasks.map((t) => ({ ...t, ai })));
@@ -36,8 +41,7 @@ const PACE = (() => {
   const cafeAt = [], streetAt = [], built = {};
   let i = 0;
   for (let n = 1; n < 400 && i < tasks.length; n++) {
-    const k = levelKind(n);
-    d.cafe.stars += k === 'boss' ? 3 : k === 'hard' ? 2 : 1;
+    d.cafe.stars += starsOf(n);
     if (n + 1 < 4) continue; // the café opens once level 4 is reached
     built[n] = 0;
     for (;;) {
@@ -336,7 +340,7 @@ const PACE = (() => {
       // play this visit's half of the day's levels
       for (let k = 0; k < levels / 2; k++) {
         d.level++;
-        { const k = levelKind(d.level - 1); stars += k === 'boss' ? 3 : k === 'hard' ? 2 : 1; }
+        stars += starsOf(d.level - 1);
         L.reqEvent(d, 'win');
         L.reqEvent(d, 'carrier', 4);
         R.jobsEvent(d, day, res, 'win'); R.jobsEvent(d, day, res, 'carrier', 4); R.jobsEvent(d, day, res, 'cat', 15);
@@ -663,6 +667,12 @@ const PACE = (() => {
   });
   const shops = ST.unitOf(streetAt.filter((n) => n <= areaEnd.at(-1)).length);
   ok(areaEnd.at(-1) <= 110 && shops >= 2, `the whole house by L110 (after L${areaEnd.at(-1)}), with ${shops} shops on the street`);
+  // R27 baseline (qa/codex-r26-rescore.md P1 4): with the played boards' stars (L10 is a curated boss: 3 stars, not 1) the
+  // milestones come two levels sooner than the R26 levelKind sim said: Luna L11 -> L10, first street piece L12 -> L10,
+  // Bakery L18 -> L16, the Sunny Window L24 -> L22, the rooftop (whole house) L91 -> L89. Pinned so a content or price
+  // change that moves them is a decision, not a drift
+  eq([arrive.luna, streetAt[0], bakery, areaEnd[1], areaEnd.at(-1)], [10, 10, 16, 22, 89], 'café pacing milestones: Luna, first street piece, Bakery, Window, rooftop');
+  ok(arrive.luna <= streetAt[0], 'Luna moves in no later than the first street piece');
   console.log('  café pacing: residents after ' + Object.entries(arrive).map(([r, n]) => `L${n} ${r}`).join(', ') + '; areas done after L' + areaEnd.join(', L') + `; street from L${streetAt[0]}, Bakery after L${bakery}, ${shops} shops by the rooftop`);
 }
 
@@ -712,7 +722,11 @@ const PACE = (() => {
 // the shop's set (SET_SIZE), a full set pays SET_REWARDS; Urgent (hard) / VIP (boss) orders add a first-clear bonus
 {
   const OR = await import('../src/game/orders.js');
-  const { levelKind } = await import('../src/core/generate.js');
+  const { kindStars } = await import('../src/core/rules.js');
+const { boardOf: boardAt, BOARD_REV: REV } = await import('../src/core/curated.js');
+// R27 (qa/codex-r26-rescore.md P1 4): a win pays the played board's stars (rules.stars), not levelKind(n)'s: L10 is a curated boss
+const starMemo = new Map();
+const starsOf = (n) => starMemo.get(n) ?? starMemo.set(n, kindStars(boardAt(n, REV).meta.kind)).get(n);
   eq(OR.orderOf(37), OR.orderOf(37), 'an order is deterministic');
   eq([OR.shopOf(1), OR.shopOf(10), OR.shopOf(11), OR.shopOf(91)], ['bakery', 'bakery', 'library', 'bakery'], 'a chapter of 10 levels per shop, in street order, then a new round');
   ok(OR.SHOP_ORDER.every((s) => OR.CUSTOMERS[s] && OR.keeperOf(s) && OR.CUSTOMERS[s].why.length && OR.CUSTOMERS[s].to.tr && OR.CUSTOMERS[s].at.tr), 'every shop has a keeper and EN/TR order words');
@@ -755,7 +769,11 @@ const PACE = (() => {
 // ---------------- R10 shop: packs, deal of the day, ad gifts, Extra Cushion, cosmetics, 120-day coin sinks ----------------
 {
   const SH = await import('../src/game/shop.js');
-  const { levelKind } = await import('../src/core/generate.js');
+  const { kindStars } = await import('../src/core/rules.js');
+const { boardOf: boardAt, BOARD_REV: REV } = await import('../src/core/curated.js');
+// R27 (qa/codex-r26-rescore.md P1 4): a win pays the played board's stars (rules.stars), not levelKind(n)'s: L10 is a curated boss
+const starMemo = new Map();
+const starsOf = (n) => starMemo.get(n) ?? starMemo.set(n, kindStars(boardAt(n, REV).meta.kind)).get(n);
   const day0 = E.dayOf(T0);
   // booster packs: the big pack is cheaper per piece than the small one, both cheaper than paying in a level, never a giveaway
   for (const k of SH.BOOSTERS) {
@@ -979,7 +997,11 @@ const PACE = (() => {
 {
   const BS = await import('../src/game/boss.js');
   const SH = await import('../src/game/shop.js');
-  const { levelKind } = await import('../src/core/generate.js');
+  const { kindStars } = await import('../src/core/rules.js');
+const { boardOf: boardAt, BOARD_REV: REV } = await import('../src/core/curated.js');
+// R27 (qa/codex-r26-rescore.md P1 4): a win pays the played board's stars (rules.stars), not levelKind(n)'s: L10 is a curated boss
+const starMemo = new Map();
+const starsOf = (n) => starMemo.get(n) ?? starMemo.set(n, kindStars(boardAt(n, REV).meta.kind)).get(n);
   // Intro cues describe the board actually played, including bonus cushions.
   {
     const { boardOf } = await import('../src/core/curated.js');
@@ -1085,7 +1107,11 @@ const PACE = (() => {
   const K = await import('../src/game/basket.js');
   const BS = await import('../src/game/boss.js');
   const SH = await import('../src/game/shop.js');
-  const { levelKind } = await import('../src/core/generate.js');
+  const { kindStars } = await import('../src/core/rules.js');
+const { boardOf: boardAt, BOARD_REV: REV } = await import('../src/core/curated.js');
+// R27 (qa/codex-r26-rescore.md P1 4): a win pays the played board's stars (rules.stars), not levelKind(n)'s: L10 is a curated boss
+const starMemo = new Map();
+const starsOf = (n) => starMemo.get(n) ?? starMemo.set(n, kindStars(boardAt(n, REV).meta.kind)).get(n);
   const MIN = 60000;
   {
     const d = fresh();
@@ -1197,7 +1223,11 @@ const PACE = (() => {
   const A = await import('../src/game/acc.js');
   const K = await import('../src/game/basket.js');
   const BS = await import('../src/game/boss.js');
-  const { levelKind } = await import('../src/core/generate.js');
+  const { kindStars } = await import('../src/core/rules.js');
+const { boardOf: boardAt, BOARD_REV: REV } = await import('../src/core/curated.js');
+// R27 (qa/codex-r26-rescore.md P1 4): a win pays the played board's stars (rules.stars), not levelKind(n)'s: L10 is a curated boss
+const starMemo = new Map();
+const starsOf = (n) => starMemo.get(n) ?? starMemo.set(n, kindStars(boardAt(n, REV).meta.kind)).get(n);
   const AD = await import('../data/acc.js');
   ok(A.ACCS.length >= 12 && A.SETS.length >= 3 && A.ACCS.every((a) => A.SETS.some((s) => s.id === a.set)), `${A.ACCS.length} accessories in ${A.SETS.length} sets`);
   ok(new Set(A.ACCS.map((a) => a.id)).size === A.ACCS.length && A.SETS.every((s) => A.inSet(s.id).length >= 3), 'unique ids, every set has 3+ items');

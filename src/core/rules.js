@@ -143,10 +143,9 @@ export const previews = (state, n = 2) => state.carriers.slice(1, 1 + n);
 export const benchFree = (state) => state.benchSize - state.benchUsed;
 
 // Stars per level type: normal 1, hard 2, boss 3 (a schedule-1 'super' board from an old dare link: 3). Zero until won.
+export const kindStars = (k) => (k === 'boss' || k === 'super' ? 3 : k === 'hard' ? 2 : 1); // a board's meta.kind -> café stars
 export function stars(state) {
-  if (!isWon(state)) return 0;
-  const k = state.board.meta && state.board.meta.kind;
-  return k === 'boss' || k === 'super' ? 3 : k === 'hard' ? 2 : 1;
+  return isWon(state) ? kindStars(state.board.meta && state.board.meta.kind) : 0;
 }
 
 // Take a cat off the grid; trailing kittens follow. Pushes ids (parent first) to `freed`.

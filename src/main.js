@@ -5,7 +5,7 @@ import { addPaint } from './core/paint.js';
 import { COLORS, DIRS, makeCat, makeBoard } from './core/board.js';
 import { freeCats, hint as solverHint, sureHint, solveFrom, seatsToSave } from './core/solver.js';
 import { compile, Sim, searchWin, maxChain } from './core/search.js';
-import { findBlocker, isFailed, canUndo, dogLeft, isHidden, tap as rulesTap, createState, undo as rulesUndo, isLocked } from './core/rules.js';
+import { findBlocker, isFailed, canUndo, dogLeft, isHidden, tap as rulesTap, createState, undo as rulesUndo, isLocked, kindStars } from './core/rules.js';
 import { loadAssets } from './game/assets.js';
 import { Game } from './game/game.js';
 import { ui } from './ui/ui.js';
@@ -303,6 +303,10 @@ function rushLevel(w) {
   while (levelKind(n) !== 'normal') n++;
   return n;
 }
+// R27 (qa/codex-r26-rescore.md P1 4): the stars a win pays come from the board played (rules.stars), whose kind can differ
+// from levelKind(n) (a curated L10 boss)
+const starsAt = new Map();
+const levelStars = (n) => starsAt.get(n) ?? starsAt.set(n, kindStars(boardOf(n, BOARD_REV).meta.kind)).get(n);
 const resOwned = () => cafe.RESIDENTS.filter((r) => cafe.isBuilt(r.task.id)).map((r) => r.id);
 // R11 fix 2: the early resident thread (until three residents live in, up to L24): one named cat whose next payoff rides from the
 // map (the featured goal) to the win card (the café bar) to the room (the build card), with the exact remaining action:
@@ -314,7 +318,7 @@ function threadInfo() {
   const need = cafe.starsToResident(nr);
   const have = Math.min(need, cafe.stars());
   let wins = 0;
-  for (let n = d.level, got = have; got < need && wins < 50; n++, wins++) got += { boss: 3, hard: 2 }[levelKind(n)] || 1;
+  for (let n = d.level, got = have; got < need && wins < 50; n++, wins++) got += levelStars(n);
   const next = cafe.pending(nr.task.area)[0];
   return { who: nr.id, name: nr.name, have, need, wins, task: cafe.loc((next || nr.task).name), id: (next || nr.task).id };
 }
