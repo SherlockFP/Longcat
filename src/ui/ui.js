@@ -18,6 +18,7 @@ import { coinCount, coinLand } from './r11-juice.js'; // R11 juice: more coins b
 import { cardBtn } from './r11-vir.js'; // R11 vir: Share QR card beside Dare a friend
 import * as N from './notice.js'; // R20: one on-board message at a time
 import './r20-ui.css';
+import './town.css'; // TOWN: the Cat Street panorama
 import '../i18n-r20.js';
 import { accNav, pillHtml as accPill, collectionHtml as accPage, claimSet as accClaim } from './acc-ui.js'; // R23 accessories: the Collection page of the Residents tab
 
@@ -285,12 +286,17 @@ function nextTag(i) {
   return `<i class="hnext">${r ? r7c('res7_' + r.resident.id + '_idle', 'hnres') : ''}<span><b>${t('nextUp', { room: loc(a.name) })}</b>${r ? `<small>${t('unlocksX', { name: r.resident.name })}</small>` : ''}</span></i>`;
 }
 
-// Cat Street: the shop houses past the rooftop. The finished unit before (or the cat house) on the left with its
-// shopkeeper, the unit under construction in the middle, the next one as a silhouette on the right. A new house is
-// built from the ground up as pieces go in (crane, stars left on it); an upgrade unit (lap 3) shows the shop with its
-// upgrades so far and the next one as a glowing ghost; a remix unit (later laps) repaints the shop, dresses it for a
-// festival and brings a guest, piece by piece. Every shop shows its current look (street.shopLook) wherever it stands.
+// Cat Street: the shop houses past the rooftop, as one swipeable panorama. The cat house first, then every house built
+// so far in order (its keeper at the door, a lap-2 house its kitten apprentice), the unit under construction (crane, stars
+// left on it), and the next new house as a silhouette at the end. An upgrade unit (lap 3) dresses the shop's first house
+// in place with its next upgrade glowing; a remix unit (later laps) repaints it, dresses it for a festival and brings a
+// guest, piece by piece. Upgrades and remixes add no house, so the row never holds more than 15 shop houses. A built shop
+// shows its current look (street.shopLook); a tap makes its keeper talk. Sky by local time; lit windows after dark.
 const UPDECO = { bunting: 'up_bunting', planter: 'up_planter', lights: 'up_lights' };
+// the upper windows of each façade (left x %, right x %, y %) for the lit windows after dark
+const WIN = { bakery: [30, 70, 29], library: [30, 70, 33], florist: [30, 70, 30], tea: [31, 67, 36], toy: [29, 68, 37], music: [31, 68, 37], fish: [39, 74, 33], post: [28, 73, 34], yarn: [29, 72, 33] };
+const STROLL = ['hazel', 'comet', 'pip'];
+const timeOfDay = (h = new Date().getHours()) => (h >= 6 && h < 10 ? 'morning' : h >= 10 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'dusk' : 'night');
 function facade(id, look, o = {}) {
   const th = look && look.theme;
   const f = th && o.paint !== false ? `style="filter:hue-rotate(${th.hue}deg) saturate(${th.sat}) drop-shadow(-4px 5px 4px rgba(40,20,5,.35))"` : '';
@@ -302,37 +308,92 @@ function facade(id, look, o = {}) {
   const deco = th && o.deco !== false ? th.deco : '';
   if (deco) ov.push(r7c(UPDECO[deco] || deco, `ovl ov-deco ov-${UPDECO[deco] ? deco : 'garland'} ${o.ghostDeco ? 'gh' : ''}`));
   const guest = look && look.guest && o.guest !== false ? r7c(look.guest.art, `sguest ${o.ghostGuest ? 'sil' : ''}`) : '';
-  return `<div class="fac"><img class="shimg ${o.cls || ''}" src="${assetUrl('r7/street_' + id + '.webp')}" alt="" draggable="false" ${f}>${ov.join('')}</div>${guest}`;
+  const w = o.lit && WIN[id];
+  const lit = w ? `<i class="wl" style="left:${w[0]}%;top:${w[2]}%"></i><i class="wl" style="left:${w[1]}%;top:${w[2]}%"></i>` : '';
+  return `<div class="fac"><img class="shimg ${o.cls || ''}" src="${assetUrl('r7/street_' + id + '.webp')}" alt="" draggable="false" ${f}>${ov.join('')}${lit}</div>${guest}`;
 }
 function streetHtml(St, fresh) {
   const k = St.open ? St.done : 0;
   const cur = streetHouse(k);
+  const nx = streetHouse(k + 1);
   const looks = St.looks || {};
-  const prev = k > 0 ? streetHouse(k - 1) : null;
-  const left = prev
-    ? `<div class="sh sl">${facade(prev.id, looks[prev.id])}${r7c('keeper_' + prev.id, 'keeper')}${prev.apprentice ? r7c('appr_' + prev.id, 'appr') : ''}<span>${loc(prev.name)}</span></div>`
-    : `<div class="sh sl home">${r7('floor_ground', 'shimg')}<span>${t('houseTitle')}</span></div>`;
+  const tod = timeOfDay();
+  const lit = tod === 'night' || tod === 'dusk';
   const tag = St.open ? `<i class="hcost">${r7('hud_star')}<b>${St.left}</b></i>` : `<i class="hcost lk">${r7('icon_lock')}</i>`;
   const puffs = fresh ? '<i class="puff p1"></i><i class="puff p2"></i><i class="puff p3"></i>' : '';
-  let mid;
-  if (cur.kind === 'up' && St.open) {
-    // the shop as it is, its upgrades so far, the next one glowing where it goes
-    const lk = looks[cur.id] || { ups: [] };
-    const nx = cur.tasks[St.at];
-    mid = `<div class="sh sc up ${fresh ? 'fresh' : ''}">${facade(cur.id, lk, { ghost: nx ? (nx.up === cur.id ? 'sign' : nx.up) : '' })}${r7c('keeper_' + cur.id, 'keeper')}${tag}<span>${t('streetUpName', { house: loc(cur.name) })}</span>${puffs}</div>`;
-  } else if (cur.kind === 'mix' && St.open) {
-    // a remix: paint (1), festival decoration (2), the guest (3), the street party (4)
-    const lk = { ...(looks[cur.id] || { ups: [] }), theme: cur.theme, guest: cur.guest };
-    mid = `<div class="sh sc mix ${fresh ? 'fresh' : ''}">${facade(cur.id, lk, { paint: St.at >= 1, ghostDeco: St.at < 2, ghostGuest: St.at < 3 })}${r7c('keeper_' + cur.id, 'keeper')}${tag}<span>${t('streetMixName', { house: loc(cur.name), theme: loc(cur.theme.name) })}</span>${puffs}</div>`;
-  } else {
-    const pct = St.open ? St.at / cur.tasks.length : 0;
-    mid = `<div class="sh sc ${fresh ? 'fresh' : ''} ${St.open ? '' : 'locked'}" style="--p:${(1 - pct) * 100}%">${r7('street_' + cur.id, 'shimg ghost')}${r7('street_' + cur.id, 'shimg built')}${St.open ? r7('crane', 'crane') : ''}${tag}<span>${loc(cur.name)}</span>${cur.apprentice && St.open ? `<i class="apnext">${r7c('appr_' + cur.id, 'appr sil')}<b>${t('apprNext')}</b></i>` : ''}${puffs}</div>`;
+  const lamp = `<i class="lamp">${r7('map_prop_lamp')}${lit ? '<i class="lg"></i>' : ''}</i>`;
+  const row = [`<button class="sh home" data-act="cafeview" data-view="house" aria-label="${t('houseTitle')}">${r7('roof_gable', 'shimg hroof')}${r7('floor_ground', 'shimg')}<span>${t('houseTitle')}</span></button>`, lamp];
+  const wipHere = St.open && cur.kind !== 'build'; // an upgrade or remix goes onto a house already standing
+  let nb = 0;
+  for (let i = 0; i < k; i++) {
+    const h = streetHouse(i);
+    if (h.kind !== 'build') continue;
+    const first = h.lap !== 1; // a lap-2 house is the shop's second one (its apprentice's); the first carries the look
+    const wip = first && wipHere && cur.id === h.id;
+    const lk = first ? looks[h.id] : null;
+    let body;
+    let cls = 'b';
+    let name = loc(h.name);
+    if (wip && cur.kind === 'up') {
+      const nt = cur.tasks[St.at];
+      body = facade(h.id, lk || { ups: [] }, { ghost: nt ? (nt.up === cur.id ? 'sign' : nt.up) : '', lit });
+      cls = 'sc up';
+      name = t('streetUpName', { house: name });
+    } else if (wip) {
+      // a remix: paint (1), festival decoration (2), the guest (3), the street party (4)
+      body = facade(h.id, { ...(lk || { ups: [] }), theme: cur.theme, guest: cur.guest }, { paint: St.at >= 1, ghostDeco: St.at < 2, ghostGuest: St.at < 3, lit });
+      cls = 'sc mix';
+      name = t('streetMixName', { house: name, theme: loc(cur.theme.name) });
+    } else body = facade(h.id, lk, { lit });
+    if (!wip && first && nx.kind !== 'build' && nx.id === h.id) name = t('streetNext', { house: name });
+    const who = h.lap === 1 ? h.apprentice : h.keeper;
+    const said = who ? `<i class="gbub"><b>${who.name}</b> ${loc(who.line)}</i>` : '';
+    row.push(`<button class="sh ${cls} ${first ? 'own' : ''} ${wip && fresh ? 'fresh' : ''}" data-act="shoptalk" aria-label="${escHtml(loc(h.name))}">${body}${r7c((h.lap === 1 ? 'appr_' : 'keeper_') + h.id, h.lap === 1 ? 'appr' : 'keeper')}${wip ? tag + puffs : ''}<span>${name}</span>${said}</button>`);
+    if (++nb % 2 === 0) row.push(lamp);
   }
-  const nx = streetHouse(k + 1);
-  const nxName = loc(nx.name);
-  const right = `<div class="sh sr">${r7('street_' + nx.id, 'shimg sil')}<span>${t('streetNext', { house: nxName })}</span></div>`;
-  return `${r7c('street_bg', 'hbg')}<div class="street">${left}${mid}${right}</div>`;
+  if (!wipHere) {
+    const pct = St.open ? St.at / cur.tasks.length : 0;
+    row.push(`<div class="sh sc site ${fresh ? 'fresh' : ''} ${St.open ? '' : 'locked'}" style="--p:${(1 - pct) * 100}%">${r7('street_' + cur.id, 'shimg ghost')}${r7('street_' + cur.id, 'shimg built')}${St.open ? r7('crane', 'crane') : ''}${tag}<span>${loc(cur.name)}</span>${cur.apprentice && St.open ? `<i class="apnext">${r7c('appr_' + cur.id, 'appr sil')}<b>${t('apprNext')}</b></i>` : ''}${puffs}</div>`);
+  }
+  if (nx.kind === 'build') row.push(`<div class="sh sr">${r7('street_' + nx.id, 'shimg sil')}<span>${t('streetNext', { house: loc(nx.name) })}</span></div>`);
+  // a few cats stroll the pavement in front of the shops (CSS transforms only)
+  const cats = STROLL.slice(0, Math.min(STROLL.length, 1 + Math.floor(nb / 3))).map((c, i) => `<i class="stroll" style="left:calc(var(--w) * ${(1.2 + i * 3.4).toFixed(1)});--t:${18 + i * 5}s;--dl:${-i * 7}s">${r7('vis7_' + c)}</i>`).join('');
+  const html = `<div class="srow" style="--gbg:url(${assetUrl('r7/street_bg.webp')})">${row.join('')}${cats}</div>`;
+  return `${r7c('street_bg', 'hbg')}${tod === 'night' ? '<i class="tstars"></i>' : ''}<div class="street tod-${tod}" aria-label="${t('streetTitle')}">${html.replaceAll('<img ', '<img loading="lazy" decoding="async" ')}</div>`;
 }
+// after the street mounts: the row starts under the right rail and the title (no HUD over a shop), and it opens on the
+// construction site (or where the player left it, unless a piece just went in)
+let streetRO = null;
+function streetAfter(keep) {
+  const sc = document.querySelector('#cafe .street');
+  if (streetRO) streetRO.disconnect();
+  if (!sc) return;
+  const room = sc.parentElement;
+  const rr = room.querySelector('.rrail');
+  const fn = room.querySelector('.fname');
+  const place = () => {
+    const low = Math.max(rr ? rr.getBoundingClientRect().bottom : 0, fn ? fn.getBoundingClientRect().bottom : 0);
+    if (low) room.style.setProperty('--st', Math.round(low - room.getBoundingClientRect().top + 8) + 'px');
+    if (sc.dataset.moved) return;
+    const site = sc.querySelector('.sh.sc') || sc.querySelector('.sh.sr');
+    if (site) sc.scrollLeft = site.offsetLeft + site.offsetWidth / 2 - sc.clientWidth / 2;
+  };
+  place();
+  if (keep != null) { sc.scrollLeft = keep; sc.dataset.moved = 1; }
+  sc.addEventListener('pointerdown', () => { sc.dataset.moved = 1; }, { once: true });
+  // the rail gains buttons after the mount (Records, the jar) and the title its font: the row follows them down
+  if (window.ResizeObserver) { streetRO = new ResizeObserver(place); for (const e of [rr, fn]) if (e) streetRO.observe(e); }
+}
+// a tapped shop: its keeper (or apprentice) says their line
+function shopTalk(el) {
+  document.querySelectorAll('.street .sh.talk').forEach((x) => x !== el && x.classList.remove('talk'));
+  el.classList.remove('talk');
+  void el.offsetWidth; // restart the animation
+  el.classList.add('talk');
+  clearTimeout(el._tt);
+  el._tt = setTimeout(() => el.classList.remove('talk'), 2600);
+}
+document.addEventListener('visibilitychange', () => document.documentElement.classList.toggle('tabhid', document.hidden));
 
 // "new floor" ceremony after a floor's last piece: zoom out to the house, the scaffold rises, the crane drops the
 // new floor in with dust and confetti, then a card. Tap skips. Reduced motion: a short cross-fade and the card.
@@ -409,6 +470,7 @@ export const ui = {
       if (a === 'accback') { accNav.on = false; ui.residents(); return; }
       if (a === 'accpage') { accNav.page = +el.dataset.p; ui.residents(); return; }
       if (a === 'accclaim') { const n = accClaim(el.dataset.s); if (n) ui.toast(t('accGot', { n })); ui.residents(); return; }
+      if (a === 'shoptalk') { shopTalk(el); return; }
       if (el.dataset.view) cafeView = el.dataset.view;
       if (a === 'cafeview') { if (cur.screen === 'cafe') ui.cafe(cur.info); return; }
       if (a === 'cafearea' && +el.dataset.d === 0) { if (cur.screen === 'cafe') ui.cafe(cur.info); return; }
@@ -879,6 +941,8 @@ export const ui = {
         card = `<button class="trow nextfloor ok" data-act="cafeview" data-view="street"><span class="ticon">${r7c('street_' + St.next.house.id)}</span><span class="tname"><b>${loc(St.next.name)}</b><small>${t('streetTitle')} · ${loc(St.next.house.name)}</small></span><span class="cost go">${r7('hud_star')}<b>${St.next.cost}</b><em>${t('goThere')}</em></span></button>`;
       } else card = `<div class="trow empty"><span class="tname"><b>${area ? t('floorDone') : t('comingSoon')}</b>${area ? segs : `<small>${t('teaserSub')}</small>`}</span></div>`;
     }
+    const was = view === 'street' && info.justBuilt !== 'street' && document.querySelector('#cafe .street[data-moved]');
+    const keepX = was ? was.scrollLeft : null; // a re-render keeps the street where the player swiped it
     const tab = (act, icon, label, extra = '', on = false, view = '') => `<button class="tab ${on ? 'on' : ''}" data-act="${act}" ${view ? `data-view="${view}"` : ''} aria-label="${label}">${r7(icon)}<span>${label}</span>${extra}</button>`;
     mount(`
 <div id="cafe" class="screen on r7hub ${house ? 'vhouse' : 'vroom'} ${view === 'street' ? 'vstreet' : ''}">
@@ -897,6 +961,7 @@ export const ui = {
 </div>`);
     if (floorQ) waitFloor();
     hubAfter('cafe', info);
+    streetAfter(view === 'street' ? keepX : null);
   },
 
   // a petted resident hops, shows a heart and says its line

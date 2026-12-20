@@ -1319,7 +1319,7 @@ try {
     const upper = ['cushion_rug', 'cushion_lamp', 'cushion_shelf', 'cushion_hammock', 'cushion_bench', 'cushion_pile', 'patio_planters', 'patio_pergola', 'patio_fountain', 'patio_lights', 'patio_lounger', 'patio_tables', 'roof_canopy', 'roof_telescope', 'roof_lemon', 'roof_tower', 'roof_beanbags', 'roof_grill'];
     await seed(`for (const k of ${JSON.stringify(upper)}) d.cafe.built[k] = 1; d.cafe.street = 7 * 8 + 7; d.cafe.stars = 9; d.level = 200; d.jar = { t: Date.now() - 600000, total: 0 }`);
     await qa('home()'); await sleep(900);
-    if (!(await ev('!!document.querySelector(".sh.sl .appr") && !!document.querySelector(".sh.sc .apnext")'))) throw new Error('street lap 2 should show the apprentice and the next one');
+    if (!(await ev('!!document.querySelector(".street .sh.b .appr") && !!document.querySelector(".sh.sc .apnext")'))) throw new Error('street lap 2 should show the apprentice and the next one');
     await shot('103j-street-apprentice');
     await ev('document.querySelector("[data-act=streetbuild]").click()'); await sleep(2900);
     if (!(await ev('!!document.querySelector("#arrival .arkit")'))) throw new Error('a lap-2 house should bring its apprentice');
@@ -1364,7 +1364,8 @@ try {
     await shot('104v-house-done');
     await ev('document.querySelector(".floorfx [data-act=floordone]").click()'); await sleep(1200);
     if (!(await ev('!!document.querySelector(".vstreet")'))) throw new Error('To Cat Street should open the street view');
-    if (!(await ev('(() => { const s = document.querySelector(".sh.sl > span").getBoundingClientRect(); return [...document.querySelectorAll(".frail > *")].every((b) => { const r = b.getBoundingClientRect(); return r.right <= s.left || r.bottom <= s.top || r.top >= s.bottom; }); })()'))) throw new Error('the floor rail covers the street house label');
+    // TOWN: the panorama's houses stand under every HUD rail button, so none ever covers a shop while it scrolls
+    if (!(await ev('(() => { const top = Math.min(...[...document.querySelectorAll(".street .sh")].map((s) => s.getBoundingClientRect().top)); return [...document.querySelectorAll(".frail > *, .rrail > *, .fname")].every((b) => { const r = b.getBoundingClientRect(); return !r.height || r.bottom <= top + 1; }); })()'))) throw new Error('a HUD button covers the street');
     await shot('104w-house-done-street');
     // R9 QA: an empty album opens on the page holding this week's postcard, not a page of "Comes in 10 weeks"
     await qa('act("album")'); await sleep(800);
@@ -1382,12 +1383,12 @@ try {
     if (!(await ev('!!document.querySelector("#arrival")'))) throw new Error('finishing the upgrades should play the keeper scene');
     await shot('104c-street-upgrades-done');
     await ev('document.querySelector("#arrival [data-act=arrivalclose]")?.click()'); await sleep(600);
-    if (!(await ev('!!document.querySelector(".sh.sl .ov-sign:not(.gh)")'))) throw new Error('the lamp should stand lit beside the Library');
+    if (!(await ev('!!document.querySelector(".street .sh.b .ov-sign:not(.gh)")'))) throw new Error('the lamp should stand lit beside the Library');
     await shot('104d-street-lamp-after');
     // the new shop kinds (lap 4) and a remix lap (lap 5+): a new façade + keeper, then a repaint, festival dressing and a guest
     await seed(all, `d.cafe.street = ${114 + 8 + 3}; d.cafe.stars = 9`, 260);
     await qa('home()'); await sleep(900);
-    if (!(await ev('!!document.querySelector(".sh.sl img[src*=street_fish]") && !!document.querySelector(".sh.sl img[src*=keeper_fish]")'))) throw new Error('the Fish Market and its keeper should stand on the street');
+    if (!(await ev('!!document.querySelector(".street .sh.b img[src*=street_fish]") && !!document.querySelector(".street .sh.b img[src*=keeper_fish]")'))) throw new Error('the Fish Market and its keeper should stand on the street');
     await shot('104e-street-new-shop');
     await seed(all, `d.cafe.street = ${138 + 4 * 10 + 2}; d.cafe.stars = 9`, 320);
     await qa('home()'); await sleep(900);
