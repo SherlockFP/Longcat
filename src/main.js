@@ -650,7 +650,10 @@ function startLevel(n, daily = false, show = false) {
   const memory = show?.kind === 'memory' && show.memory;
   const board = memory ? memoryBoard(memory) : boardOf(n, show?.kind === 'friend' ? show.rev : S.qaRev || BOARD_REV);
   if (show && show.kind === 'friend') board.meta.benchSize = show.b; // the sender's seats: the exact board they played
-  if (daily) addPaint(board, 2, 'daily', dayNum()); // R26: the daily puzzle gets two paint puddles of its own (core/paint.js): the same lines win, the board reads anew
+  // R26: the daily puzzle gets two paint puddles of its own (core/paint.js): the same lines win, the board reads anew. A
+  // daily dare carries its day (dare.js dy), so the friend plays the painted board the sender played
+  S.paintDay = daily ? dayNum() : show?.kind === 'friend' && show.k === 'd' ? show.dy : undefined;
+  if (S.paintDay != null) addPaint(board, 2, 'daily', S.paintDay);
   const tries = (S.tries[triesKey()] = (S.tries[triesKey()] || 0) + 1);
   S.continued = false;
   S.lifeLost = false;
@@ -1114,7 +1117,7 @@ function myDare() {
   else m = (S.chainBest || 0) >= 2 ? 'chain' : 'seats';
   const g = m === 'time' ? Math.max(30, Math.round((S.lastMs || 0) / 100)) : m === 'chain' ? S.chainBest : peak;
   const rev = sh && sh.kind === 'friend' ? sh.rev : linkRev(S.n); // a reply names the board revision it was played on; a new dare the oldest one that plays this board
-  return checkDare({ n: S.n, b: S.bench0 || game.board.meta.benchSize, k, m, g, rev });
+  return checkDare({ n: S.n, b: S.bench0 || game.board.meta.benchSize, k, m, g, rev, dy: S.paintDay });
 }
 // A dare goes out only if the recipient can really reach it: the sender's moves are replayed on the exact board and
 // seat count the link carries. A run that bought a seat or used a Scoop (the friend may have neither) or that does not
@@ -1205,7 +1208,7 @@ function dareLanding(d) {
 }
 function startDare(d) {
   const goal = d.m === 'chain' ? { kind: 'chain', n: d.g } : d.m === 'seats' ? { kind: 'seats', n: d.g } : null;
-  startLevel(d.n, false, { kind: 'friend', m: d.m, g: d.g, nm: d.nm, k: d.k, b: d.b, x: d.x, i: d.i, th: d.th, rd: d.rd, rev: d.rev, goal });
+  startLevel(d.n, false, { kind: 'friend', m: d.m, g: d.g, nm: d.nm, k: d.k, b: d.b, x: d.x, i: d.i, th: d.th, rd: d.rd, rev: d.rev, dy: d.dy, goal });
   S.dareMoved = false;
   track('dare_play', { m: d.m, i: d.i || '' });
 }

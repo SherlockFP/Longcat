@@ -223,28 +223,32 @@ export function drawPaint(game, ctx) {
     const r = c * 0.42;
     ctx.save();
     ctx.lineJoin = 'round';
+    ctx.fillStyle = pal.base;
+    ctx.strokeStyle = shade(pal.base, -0.35);
+    ctx.lineWidth = Math.max(1.5, c * 0.05);
+    const lim = c * 0.5 - ctx.lineWidth / 2; // everything stays on its own cell (drips spilled onto the next cat)
+    for (let i = 0; i < 3; i++) { // drips, under the blob's rim: pulled in along their ray to the cell's edge
+      const a = seed + i * 2.1;
+      const d = r * (1.35 + 0.12 * i);
+      const rad = c * (0.07 - 0.012 * i);
+      const dx = Math.cos(a) * d, dy = Math.sin(a) * d * 0.85;
+      const f = Math.min(1, (lim - rad) / Math.max(Math.abs(dx), Math.abs(dy)));
+      ctx.beginPath();
+      ctx.arc(cx + dx * f, cy + dy * f, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    const q = (v) => Math.max(-lim, Math.min(lim, v));
     ctx.beginPath();
     for (let i = 0; i <= 12; i++) {
       const a = (i / 12) * Math.PI * 2;
       const k = r * (1 + 0.13 * Math.sin(a * 3 + seed) + 0.07 * Math.cos(a * 5 + seed * 0.7));
-      const x = cx + Math.cos(a) * k * 1.12, y = cy + Math.sin(a) * k * 0.92;
+      const x = cx + q(Math.cos(a) * k * 1.12), y = cy + q(Math.sin(a) * k * 0.92);
       if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
     }
     ctx.closePath();
-    ctx.fillStyle = pal.base;
-    ctx.strokeStyle = shade(pal.base, -0.35);
-    ctx.lineWidth = Math.max(1.5, c * 0.05);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = pal.base;
-    for (let i = 0; i < 3; i++) { // drips
-      const a = seed + i * 2.1;
-      const d = r * (1.35 + 0.12 * i);
-      ctx.beginPath();
-      ctx.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.85, c * (0.07 - 0.012 * i), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
     ctx.fillStyle = pal.light; // a lighter pool inside: wet paint, not a sticker
     ctx.beginPath();
     ctx.ellipse(cx - r * 0.12, cy - r * 0.1, r * 0.62, r * 0.48, -0.2, 0, Math.PI * 2);

@@ -9,7 +9,8 @@
 //   the goal = match (the chain is already the board's best); i: share id. The core alone plays the exact board and goal
 //   (it is what the clip burns in, so a friend can type it); the extras carry the names and the reply thread:
 //   { nm: sender name, r: the share id this run answered, pg: that dare's target, th: [[name, value], ...] the latest
-//     earlier runs on this board (oldest first, at most 3), rd: round of the back-and-forth (1 = the first dare) }
+//     earlier runs on this board (oldest first, at most 3), rd: round of the back-and-forth (1 = the first dare),
+//     dy: a daily dare's day (econ.dayOf), so the friend gets the sender's paint puddles (core/paint.js) }
 // v1 (still decoded): base64url JSON { v: 1, n, b, k, m: 'chain'|'seats'|'time', g, nm?, x?, i?, r?, pg? }.
 import { PORTAL, inviteUrl } from './portal.js';
 import { BOARD_REV } from '../core/curated.js';
@@ -85,6 +86,7 @@ export function encode(d) {
   const th = (Array.isArray(d.th) ? d.th : []).slice(-THREAD).map((e) => [cleanName(e.nm), Math.round(+e.v) || 0]);
   if (th.length) ex.th = th;
   if (Number.isFinite(d.rd) && d.rd > 1) ex.rd = Math.min(99, Math.round(d.rd));
+  if (d.k === 'd' && Number.isFinite(d.dy)) ex.dy = int(d.dy, 0, 1e6);
   return shortCode(d) + (Object.keys(ex).length ? '.' + b64url(JSON.stringify(ex)) : '');
 }
 const V2 = /^([1-9]\d?)([ldsr])(\d{1,3})-(\d{1,2})-([cst])(\d{1,4})(m?)(?:-([a-z0-9]{1,8})(?:-r(\d{1,4})-([a-z0-9]{1,8})(?:-(\d{1,2}))?)?)?$/;
@@ -126,6 +128,8 @@ function decodeV2(code, baseBench) {
   }
   const rd = int(ex.rd, 1, 99);
   if (rd && rd > 1) out.rd = rd;
+  const dy = out.k === 'd' ? int(ex.dy, 0, 1e6) : null;
+  if (dy != null) out.dy = dy;
   return out;
 }
 

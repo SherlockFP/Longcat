@@ -224,6 +224,10 @@ must(judge('chain', 4, 5) === 'beat' && judge('chain', 4, 4) === 'tie' && judge(
 must(judge('seats', 2, 1) === 'beat' && judge('seats', 2, 3) === 'miss', 'judge seats');
 must(judge('time', 250, 249) === 'beat' && judge('time', 250, 260) === 'miss', 'judge time');
 must(cleanName('  a\u0000b  ') === 'ab', 'control chars');
+// R26: a daily dare carries its day (the paint puddles); other kinds and hostile values drop it
+must(decode(encode({ n: 31, b: 5, k: 'd', m: 'seats', g: 2, dy: 20442 }), base)?.dy === 20442, 'daily dare day round trip');
+must(!('dy' in decode(encode({ n: 31, b: 5, k: 'l', m: 'seats', g: 2, dy: 20442 }), base)), 'no day on a level dare');
+must(!('dy' in decode('3d31-5-s2.' + raw({ dy: 'x' }), base)) && decode('3d31-5-s2.' + raw({ dy: 1e12 }), base).dy === 1e6, 'hostile day dropped or clamped');
 for (const [n, g] of [['Ana', "Ana'nın"], ['Ali', "Ali'nin"], ['Murat', "Murat'ın"], ['Gül', "Gül'ün"], ['Oğuz', "Oğuz'un"], ['Elif', "Elif'in"]]) must(trGenitive(n) === g, 'tr genitive ' + n + ' ' + trGenitive(n));
 
 // R11: the QR on the clip's end card. Two matrices must equal a reference encoder's (node-qrcode 1.5.4, byte mode,
@@ -238,4 +242,4 @@ must(qa && qa.size <= 33, 'a dare link fits a 33-module code ' + (qa && qa.size)
 must(qrMatrix('z'.repeat(300)) === null, 'qr: too long is refused');
 
 if (bad.length) { console.error('check-dare FAILED:\n  ' + bad.join('\n  ')); process.exit(1); }
-console.log('check-dare ok');
+console.log('check-dare ok');
