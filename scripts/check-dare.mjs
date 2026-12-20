@@ -229,6 +229,21 @@ must(decode(encode({ n: 31, b: 5, k: 'd', m: 'seats', g: 2, dy: 20442 }), base)?
 must(!('dy' in decode(encode({ n: 31, b: 5, k: 'l', m: 'seats', g: 2, dy: 20442 }), base)), 'no day on a level dare');
 must(!('dy' in decode('3d31-5-s2.' + raw({ dy: 'x' }), base)) && decode('3d31-5-s2.' + raw({ dy: 1e12 }), base).dy === 1e6, 'hostile day dropped or clamped');
 must(!('dy' in decode('3d31-5-s2.' + raw({ dy: null }), base)), 'a null day is no day (not day 0)');
+// R27 (qa/codex-r26-rescore.md P1 2): the typed code and the QR carry the paint day too, so every share form plays the
+// painted board; an R26 link (day in the extras only) and an older core without a day still decode
+{
+  const dd = { n: 31, b: 5, k: 'd', m: 'seats', g: 2, dy: 20800, i: 'ab12cd', r: 'zz9k01', pg: 3, rev: 10 };
+  const sc = shortCode(dd);
+  must(sc === '10d31-5-s2pg1s-ab12cd', 'daily short code with its day ' + sc);
+  for (const code of [sc, sc.toUpperCase(), qrCode(dd), encode(dd)]) must(decode(code, base)?.dy === 20800, 'paint day in ' + code);
+  must(qrCode(dd) === sc && decode(encode(dd), base)?.r === 'zz9k01', 'a painted daily reply QR keeps the day (the link keeps the reply)');
+  must(decode(qrCode({ ...dd, dy: undefined }), base)?.r === 'zz9k01', 'an unpainted daily reply QR keeps its reply context');
+  must(decode('10d31-5-s2-ab12cd.' + raw({ dy: 20800 }), base)?.dy === 20800, 'an R26 link: the day from the extras');
+  must(!('dy' in decode('10d31-5-s2-ab12cd', base)), 'an old core: no day, no paint');
+  must(!('dy' in decode('10l31-5-s2pg1s', base)) && shortCode({ ...dd, k: 'l' }) === '10l31-5-s2-ab12cd', 'no day on a level dare');
+  must(decode('10d31-5-s2pzzzzz', base) === null, 'an overlong day is refused');
+  must(qrMatrix('https://longcat-746.pages.dev/?c=' + qrCode({ ...dd, n: 130 })).version <= 4, 'a painted daily reply QR stays at version 4');
+}
 for (const [n, g] of [['Ana', "Ana'nın"], ['Ali', "Ali'nin"], ['Murat', "Murat'ın"], ['Gül', "Gül'ün"], ['Oğuz', "Oğuz'un"], ['Elif', "Elif'in"]]) must(trGenitive(n) === g, 'tr genitive ' + n + ' ' + trGenitive(n));
 
 // R11: the QR on the clip's end card. Two matrices must equal a reference encoder's (node-qrcode 1.5.4, byte mode,

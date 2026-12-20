@@ -1,16 +1,17 @@
 // Friend challenge links: ?c=<code> names one exact board and one goal. No accounts, no backend: the link is all there
 // is, so decode() trusts nothing in it (shape, numbers, names) and clamps every field.
 // v2 (current): a short, typeable core, then optional extras after a dot:
-//   <rev><k><n>-<b>-<m><g>[m][-<i>][.<base64url JSON extras>]      e.g. 3l13-5-c3-ab12cd
+//   <rev><k><n>-<b>-<m><g>[m][p<day>][-<i>][.<base64url JSON extras>]      e.g. 3l13-5-c3-ab12cd
 //   The number before the kind is the board revision (src/core/curated.js). New links
 //   use linkRev(n); replies preserve the original revision. From rev 10 the prefix
 //   is two digits, e.g. 10l13-5-c3. Legacy v1 and rev 2 decode without a rev.
 //   k: l level | d daily | s Cat Show | r Café Rush; m: c chain | s seats | t time (tenths of a second); a trailing m on
-//   the goal = match (the chain is already the board's best); i: share id. The core alone plays the exact board and goal
+//   the goal = match (the chain is already the board's best); p<day>: a painted daily dare's day (econ.dayOf, base 36),
+//   so the friend gets the sender's paint puddles (core/paint.js); i: share id. The core alone plays the exact board and goal
 //   (it is what the clip burns in, so a friend can type it); the extras carry the names and the reply thread:
 //   { nm: sender name, r: the share id this run answered, pg: that dare's target, th: [[name, value], ...] the latest
 //     earlier runs on this board (oldest first, at most 3), rd: round of the back-and-forth (1 = the first dare),
-//     dy: a daily dare's day (econ.dayOf), so the friend gets the sender's paint puddles (core/paint.js) }
+//     dy: a daily dare's day, R26 links only (R27 moved it into the core, so the typed code and the QR carry it too) }
 // v1 (still decoded): base64url JSON { v: 1, n, b, k, m: 'chain'|'seats'|'time', g, nm?, x?, i?, r?, pg? }.
 import { PORTAL, inviteUrl } from './portal.js';
 import { BOARD_REV } from '../core/curated.js';
@@ -66,16 +67,18 @@ export function encodeV1(d) {
 // the typeable part: board, seats, goal, share id (lower case; what the clip shows)
 export function shortCode(d) {
   const rev = int(d.rev || 3, 2, BOARD_REV) ?? 3;
-  return `${rev}${KINDS.includes(d.k) ? d.k : 'l'}${d.n}-${d.b}-${MCH[d.m]}${d.g}${d.m === 'chain' && d.x ? 'm' : ''}${d.i && ID.test(d.i) ? '-' + d.i : ''}`;
+  const dy = d.k === 'd' && Number.isFinite(d.dy) ? 'p' + int(d.dy, 0, 1e6).toString(36) : '';
+  return `${rev}${KINDS.includes(d.k) ? d.k : 'l'}${d.n}-${d.b}-${MCH[d.m]}${d.g}${d.m === 'chain' && d.x ? 'm' : ''}${dy}${d.i && ID.test(d.i) ? '-' + d.i : ''}`;
 }
 // R11 fix round 2 (sol-r12-2 virality): the QR (win card picture and the clip's end card) also carries the reply
 // context, compact and still lower-case: -r<target>-<answered share id> after the share id. A scanned counter-dare then
 // lands in the sender's Friend Results like the text link does; names, the thread and the round stay in the link (on the
 // production address a chain / seats reply then stays at QR version 4, the size the 360 px read was tuned for).
-// decode() also reads an optional -<round> after it
+// decode() also reads an optional -<round> after it. R27: a painted daily reply has no room for both at version 4: the
+// QR keeps the day (the friend plays the painted board) and drops the reply context (the link still carries it)
 export function qrCode(d) {
   const core = shortCode(d);
-  if (!(d.i && ID.test(d.i) && d.r && ID.test(d.r) && Number.isFinite(d.pg))) return core;
+  if (!(d.i && ID.test(d.i) && d.r && ID.test(d.r) && Number.isFinite(d.pg)) || (d.k === 'd' && Number.isFinite(d.dy))) return core;
   return `${core}-r${Math.max(0, Math.round(d.pg))}-${d.r}`;
 }
 export function encode(d) {
@@ -86,10 +89,9 @@ export function encode(d) {
   const th = (Array.isArray(d.th) ? d.th : []).slice(-THREAD).map((e) => [cleanName(e.nm), Math.round(+e.v) || 0]);
   if (th.length) ex.th = th;
   if (Number.isFinite(d.rd) && d.rd > 1) ex.rd = Math.min(99, Math.round(d.rd));
-  if (d.k === 'd' && Number.isFinite(d.dy)) ex.dy = int(d.dy, 0, 1e6);
   return shortCode(d) + (Object.keys(ex).length ? '.' + b64url(JSON.stringify(ex)) : '');
 }
-const V2 = /^([1-9]\d?)([ldsr])(\d{1,3})-(\d{1,2})-([cst])(\d{1,4})(m?)(?:-([a-z0-9]{1,8})(?:-r(\d{1,4})-([a-z0-9]{1,8})(?:-(\d{1,2}))?)?)?$/;
+const V2 = /^([1-9]\d?)([ldsr])(\d{1,3})-(\d{1,2})-([cst])(\d{1,4})(m?)(?:p([0-9a-z]{1,4}))?(?:-([a-z0-9]{1,8})(?:-r(\d{1,4})-([a-z0-9]{1,8})(?:-(\d{1,2}))?)?)?$/;
 const goalRange = (m, b) => (m === 'chain' ? [2, 8] : m === 'seats' ? [0, b] : [30, 9000]); // time: 3 s .. 15 min, in tenths
 function decodeV2(code, baseBench) {
   const dot = code.indexOf('.');
@@ -105,12 +107,13 @@ function decodeV2(code, baseBench) {
   const g = int(mm[6], ...goalRange(m, b));
   const out = { n, b, k: mm[2], m, g, nm: '' };
   if (m === 'chain' && mm[7]) out.x = 1;
-  if (mm[8]) out.i = mm[8];
+  if (mm[8] && out.k === 'd') out.dy = int(parseInt(mm[8], 36), 0, 1e6);
+  if (mm[9]) out.i = mm[9];
   if (rev >= 3) out.rev = rev;
-  if (mm[9] != null && mm[10]) { // the QR's compact reply context (qrCode)
-    const pg = int(mm[9], ...goalRange(m, b));
-    if (pg != null) { out.r = mm[10]; out.pg = pg; }
-    const rd = int(mm[11], 1, 99);
+  if (mm[10] != null && mm[11]) { // the QR's compact reply context (qrCode)
+    const pg = int(mm[10], ...goalRange(m, b));
+    if (pg != null) { out.r = mm[11]; out.pg = pg; }
+    const rd = int(mm[12], 1, 99);
     if (rd && rd > 1) out.rd = rd;
   }
   if (dot < 0) return out;
@@ -128,7 +131,7 @@ function decodeV2(code, baseBench) {
   }
   const rd = int(ex.rd, 1, 99);
   if (rd && rd > 1) out.rd = rd;
-  const dy = out.k === 'd' && typeof ex.dy === 'number' ? int(ex.dy, 0, 1e6) : null; // int(null) would be day 0
+  const dy = out.k === 'd' && out.dy == null && typeof ex.dy === 'number' ? int(ex.dy, 0, 1e6) : null; // an R26 link's day; int(null) would be day 0
   if (dy != null) out.dy = dy;
   return out;
 }
