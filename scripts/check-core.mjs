@@ -6,7 +6,7 @@ import {
   createState, tap, scoop, undo, addSeat, canUndo, exitRay, findBlocker, canExit, isWon, isFailed, stars, front, previews,
   isFrozen, isHidden, dogLeft,
 } from '../src/core/rules.js';
-import { analyze, hint, sureHint, replay, solve, solveFrom, freeCats } from '../src/core/solver.js';
+import { analyze, hint, sureHint, replay, solve, solveFrom, freeCats, seatsToSave } from '../src/core/solver.js';
 import { edgeNeighbours, withSeats } from '../src/core/rules.js';
 import { springHop, swivelSeq, swivelOpen, packOf, packPlan } from '../src/core/content-mech.js';
 import { CURATED, R13, R14, boardOf, BOARD_REV, linkRev } from '../src/core/curated.js';
@@ -1123,12 +1123,17 @@ console.log(`gen avg ${avgMs.toFixed(2)}ms, worst ${maxMs.toFixed(1)}ms (level $
   eq(solveFrom(createState(boardOf(60)), 1).status, 'unknown', 'R26: a search out of budget is unknown, not lost');
   const two = at([2, 3, 5, 9, 7, 10, 4]);
   ok(two.failed && two.pending.length === 2, 'R26 L8 2,3,5,9,7,10,4: two cats wait for a seat');
-  const s2 = withSeats(two);
-  ok(s2 && s2.benchSize === two.benchSize + 2 && !s2.failed, 'R26 L8: the lost bench needs 2 seats, not 1');
+  const s2 = withSeats(two, 2);
+  ok(s2 && s2.benchSize === two.benchSize + 2 && !s2.failed && s2.board === two.board, 'R26 L8: 2 seats seat both cats, on the same board object (compiledFor cache)');
+  ok(withSeats(two, 1).failed && seatsToSave(two) === 2, 'R26 L8: the lost bench needs 2 seats, not 1');
   ok(two.failed && two.benchSize === 5 && two.pending.length === 2, 'R26: simulating seats leaves the live state alone');
-  eq(withSeats(two, 1), null, 'R26: one seat cannot save it: none is sold');
   const one = at([2, 3, 5, 9, 7, 10]);
-  ok(!one.failed && withSeats(one) === null, 'R26: no seat is simulated for a bench that did not overflow');
+  ok(!one.failed && withSeats(one) === null && seatsToSave(one) === 0, 'R26: no seat is simulated for a bench that did not overflow');
+  // review w2r-p0 #1: 1 seat seats every cat yet is proven lost; 2 seats win. The plan must sell 2, not refuse.
+  const late = at([9, 4, 2, 7, 3, 1]);
+  const l1 = withSeats(late, 1);
+  ok(late.failed && !l1.failed && solveFrom(l1, 2500).status === 'lost', 'R26 L8 9,4,2,7,3,1: one seat clears the overflow but is lost');
+  eq(seatsToSave(late), 2, 'R26 L8 9,4,2,7,3,1: two seats save the run, so they are offered');
 }
 if (failures) {
   console.error(`\n${failures} check(s) failed`);

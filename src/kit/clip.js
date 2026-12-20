@@ -62,7 +62,7 @@ export function clipPlayer(src) {
     if (o.op === 'tap') { g.anims = g.anims.filter((a) => !(a.type === 'bonk' && a.id === o.id)); return g.tapCat(o.id); }
     if (o.op === 'scoop') return g.scoopCat(o.id);
     if (o.op === 'undo') return g.undoMove();
-    if (o.op === 'seat') return g.heartsAdd();
+    if (o.op === 'seat') return g.heartsAdd(o.n || 1);
     return null;
   };
   const tick = (dt) => {

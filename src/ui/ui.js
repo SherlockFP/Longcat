@@ -757,7 +757,7 @@ export const ui = {
     const scoop = scoopOk ? opt('offerscoop', 'mint', img('v2/ui_scoop.webp', 'oi'), t('scoop'), info.scoop > 0 ? t('scoopUse', { n: info.scoop }) : `${img('ui_coin.webp', 'mini')}${info.scoopCost}`) : '';
     // only what can be paid looks like a button: a seat the purse cannot cover is a quiet "Get coins" link instead
     const seat = info.canSeat ? opt('coinseat', 'gold', img('v2/ui_coin.webp', 'oi'), info.seatN > 1 ? t('extraSeats', { n: info.seatN }) : t('extraSeat'), `${img('ui_coin.webp', 'mini')}${info.seatCost}`) : '';
-    const short = !info.canSeat && info.seatN && info.store ? `<button class="link getc" data-act="shop">${t('seatShort', { n: info.seatCost, h: info.coins })} · <b>${t('getCoins')}</b></button>` : '';
+    const short = !info.canSeat && info.seatN && info.store ? `<button class="link getc" data-act="shop">${info.seatN > 1 ? t('seatsShort', { k: info.seatN, n: info.seatCost, h: info.coins }) : t('seatShort', { n: info.seatCost, h: info.coins })} · <b>${t('getCoins')}</b></button>` : '';
     const ad = info.ad ? opt('adheart', 'green', adSvg, t('adSeatShort'), t('watchAd')) : '';
     const tag = info.stuckAt ? `<div class="stucktag" style="left:${info.stuckAt.x}px;top:${info.stuckAt.y}px">${t('stuckWhy')}</div>` : '';
     const takeBack = back && !info.practice ? `<button class="btn green sm tb" data-act="takeback">${img('v2/ui_undo.webp', 'mini')}<b>${info.backLabel || t('takeBack')}</b><small>${t('free')}</small></button>` : '';

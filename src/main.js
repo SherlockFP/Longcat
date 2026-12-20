@@ -3,9 +3,9 @@ import { generate, levelKind } from './core/generate.js';
 import { boardOf, BOARD_REV, linkRev } from './core/curated.js';
 import { addPaint } from './core/paint.js';
 import { COLORS, DIRS, makeCat, makeBoard } from './core/board.js';
-import { freeCats, hint as solverHint, sureHint, solveFrom } from './core/solver.js';
+import { freeCats, hint as solverHint, sureHint, solveFrom, seatsToSave } from './core/solver.js';
 import { compile, Sim, searchWin, maxChain } from './core/search.js';
-import { findBlocker, isFailed, canUndo, dogLeft, isHidden, tap as rulesTap, createState, undo as rulesUndo, isLocked, withSeats } from './core/rules.js';
+import { findBlocker, isFailed, canUndo, dogLeft, isHidden, tap as rulesTap, createState, undo as rulesUndo, isLocked } from './core/rules.js';
 import { loadAssets } from './game/assets.js';
 import { Game } from './game/game.js';
 import { ui } from './ui/ui.js';
@@ -69,6 +69,7 @@ import './ui/r11b.css'; // R11 fix round 2: win card rows, thread bar, video pro
 import './i18n-fun.js';
 import './i18n-p0.js'; // R26 P0: hint / seat trust messages
 import * as fun from './game/r11-fun.js'; // R11 fun lane: winnable Take back, park ghosts, teaching rewind, a free opening
+import { winnableBack } from './core/r11-fun.js'; // R26: the lost-hint toast offers Undo only when one undo wins
 import * as vir from './ui/r11-vir.js'; // R11 vir: QR dare card, background video
 import './i18n-r11-vir.js';
 // which UI sound a [data-act] tap makes (the action itself may add a result sound: build, claim, coin, error)
@@ -93,14 +94,12 @@ const HINT_COST = 60;
 const UNDO_COST = 90;
 const SCOOP_COST = 150;
 const seatCost = (n = 1) => econ.seatsCost(S.seatBuys || 0, n); // 120 / 200 / 300 within one level
-// R26 P0 (qa/codex-r26-review.md 6B): the seats a lost bench really needs, simulated before anything is sold: every
-// waiting cat seated and the run not proven lost after it. { n, cost } or null (no number of seats saves this run).
+// R26 P0 (qa/codex-r26-review.md 6B): the seats a lost bench really needs, simulated before anything is sold (solver.js
+// seatsToSave): every waiting cat seated and the run not proven lost after it. { n, cost } or null (no seat count saves it).
 function seatPlan() {
   const st = game.state;
-  const s = st && st.failed ? withSeats(st) : null;
-  if (!s || solveFrom(s, 2500).status === 'lost') return null;
-  const n = s.benchSize - st.benchSize;
-  return { n, cost: seatCost(n) };
+  const n = st && st.failed ? seatsToSave(st) : 0;
+  return n ? { n, cost: seatCost(n) } : null;
 }
 const EARLY = 15; // R16: the opening levels (about 30 minutes): one track on the win card, no Shop badge on the hub
 const CAFE_FROM = 4; // the café hub is home from this level; levels 1-3 go straight to play
@@ -1269,7 +1268,7 @@ function onFriendWin() {
 // R26 P0: a hint the solver cannot back is not charged. A proven loss points at the rewind instead (Undo on the bar,
 // lit up); a search out of budget says so.
 function noSureHint(status) {
-  if (status === 'lost' && canUndo(game.state)) {
+  if (status === 'lost' && canUndo(game.state) && winnableBack(game.state) === 1) { // pulse the paid Undo only where one undo is enough
     document.getElementById('b-undo')?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 520, iterations: 5 });
     return ui.toast(t('hintLost'), 'funtoast');
   }

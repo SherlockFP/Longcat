@@ -9,6 +9,7 @@ addStrings({
     hintUnsure: 'No sure winning move found (the hint was not used)',
     seatNoHelp: 'Extra seats cannot save this run: take a move back or retry',
     extraSeats: '+{n} seats',
+    seatsShort: '+{k} seats {n} (you have {h})',
   },
   tr: {
     hintLost: 'Buradan kazandıran hamle yok. Önce bir hamleyi geri al (ipucu kullanılmadı)',
@@ -16,5 +17,6 @@ addStrings({
     hintUnsure: 'Kesin kazandıran bir hamle bulunamadı (ipucu kullanılmadı)',
     seatNoHelp: 'Ek minder bu turu kurtaramaz: bir hamleyi geri al ya da yeniden dene',
     extraSeats: '+{n} minder',
+    seatsShort: '+{k} minder {n} (sende {h})',
   },
 });

@@ -389,11 +389,11 @@ export class Game {
     let r;
     for (let i = 0; i < n; i++) {
       r = addSeat(this.state);
-      events.push(...r.events);
-      this.log.push({ op: 'seat', t: this.clock });
+      events.push(...r.events); // seats past the overflow are added too (one more seat may be what wins)
       this.vis.bench.push(-1);
       this.extraSeats.push(this.vis.bench.length - 1);
     }
+    this.log.push({ op: 'seat', n, t: this.clock });
     r = { ...r, events };
     this.seatNew = { i: this.vis.bench.length - 1, t0: this.clock };
     this.failFired = false;

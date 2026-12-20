@@ -1,5 +1,5 @@
 // Solver, validator metrics and hints. Pure, no DOM.
-import { createState, exitRay, findBlocker, canExit, tap, undo, isWon } from './rules.js';
+import { createState, exitRay, findBlocker, canExit, tap, undo, isWon, withSeats, addSeat } from './rules.js';
 import { fillRatio } from './board.js';
 import { compile, Sim, searchWin } from './search.js';
 
@@ -217,6 +217,14 @@ export function sureHint(state, budget = 3000) {
   let r = solveFrom(state, budget);
   if (r.status === 'unknown') r = solveFrom(state, budget * 8); // a deeper second look before giving up
   return { id: r.order && r.order.length ? r.order[0] : null, status: r.status };
+}
+
+// R26 P0 (qa/codex-r26-review.md 6B): the fewest extra seats (1..max) after which a lost bench is seated and not proven
+// lost, or 0 when none saves it. Not just the overflow: one seat may seat every cat yet still lose where two win.
+export function seatsToSave(state, max = 3, budget = 2500) {
+  const s = withSeats(state, 1);
+  for (let k = 1; s && k <= max; k++, addSeat(s)) if (!s.failed && solveFrom(s, budget).status !== 'lost') return k;
+  return 0;
 }
 
 export function analyze(board) {
