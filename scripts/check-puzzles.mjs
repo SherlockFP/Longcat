@@ -5,6 +5,7 @@
 // --v draws each board, --only=<id> checks one.
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { PUZZLES, CHAPTERS, chapterOf, puzzleBoard, puzzleOpen, puzzleStamp, puzzlesSolved, finishPuzzle, PUZZLE_REWARD } from '../src/game/puzzles.js';
 import { SHOPS, SHOPS_NEW } from '../data/street.js';
 import { validateBoard, COLORS } from '../src/core/board.js';
@@ -135,5 +136,14 @@ function main() {
   finishPuzzle(d, p0, 99);
   assert.equal(puzzleStamp(d, p0), 2, 'a worse replay keeps gold');
   assert.equal(puzzlesSolved(d), 1);
+  // every board has its story in both languages, every twist its rule line; the street, Residents and play hooks exist
+  const ui = readFileSync(new URL('../src/ui/puzzles.js', import.meta.url), 'utf8');
+  for (const p of PUZZLES) assert.match(ui, new RegExp(`\\n  ${p.id}: \\[\\['[^']+', '[^']+', '[^']+'\\],\\n    \\['[^']+', '[^']+', '[^']+'\\]\\],`), p.id + ' story EN + TR');
+  for (const tw of new Set(PUZZLES.map((p) => p.twist))) assert.equal(ui.split(`pzRule_${tw}:`).length, 3, tw + ' rule EN + TR');
+  const uiJs = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(uiJs, /class="sh sl" \$\{PZ_SHOPS\.includes\(prev\.id\) \? `data-act="puzzles"/, 'a built shop on Cat Street opens its chapter');
+  assert.match(uiJs, /class="pzopen" data-act="puzzles"/, 'Residents opens the puzzles');
+  assert.match(main, /\['practice', 'memory', 'replay', 'puzzle'\]\.includes/, 'a puzzle is practice: no lives, no quests');
   console.log(`All ${PUZZLES.length} shop puzzles proven: real bench, fewest-seat gold, the twist on every gold clear.`);
 }

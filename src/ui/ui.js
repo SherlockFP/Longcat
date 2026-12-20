@@ -13,6 +13,8 @@ import { house as streetHouse, SHOPS } from '../game/street.js';
 import { gpuRow } from './perf.js';
 import { hubAfter } from './hub.js'; // hub lane: level map, resident layout, wide-screen panels, keys
 import { memoryPage } from './memories.js';
+import { puzzlePage } from './puzzles.js';
+import { CHAPTERS as PZ_SHOPS, PUZZLES, puzzlesSolved } from '../game/puzzles.js';
 import { nameOf } from './cafe-life.js';
 import { coinCount, coinLand } from './r11-juice.js'; // R11 juice: more coins by payout, a tick + burst on arrival
 import { cardBtn } from './r11-vir.js'; // R11 vir: Share QR card beside Dare a friend
@@ -310,7 +312,7 @@ function streetHtml(St, fresh) {
   const looks = St.looks || {};
   const prev = k > 0 ? streetHouse(k - 1) : null;
   const left = prev
-    ? `<div class="sh sl">${facade(prev.id, looks[prev.id])}${r7c('keeper_' + prev.id, 'keeper')}${prev.apprentice ? r7c('appr_' + prev.id, 'appr') : ''}<span>${loc(prev.name)}</span></div>`
+    ? `<div class="sh sl" ${PZ_SHOPS.includes(prev.id) ? `data-act="puzzles" data-shop="${prev.id}" data-badge="${t('pzBadge')}" role="button" tabindex="0" aria-label="${t('pzTitle')}"` : ''}>${facade(prev.id, looks[prev.id])}${r7c('keeper_' + prev.id, 'keeper')}${prev.apprentice ? r7c('appr_' + prev.id, 'appr') : ''}<span>${loc(prev.name)}</span></div>`
     : `<div class="sh sl home">${r7('floor_ground', 'shimg')}<span>${t('houseTitle')}</span></div>`;
   const tag = St.open ? `<i class="hcost">${r7('hud_star')}<b>${St.left}</b></i>` : `<i class="hcost lk">${r7('icon_lock')}</i>`;
   const puffs = fresh ? '<i class="puff p1"></i><i class="puff p2"></i><i class="puff p3"></i>' : '';
@@ -454,6 +456,12 @@ export const ui = {
   </div>
 </div>`);
     hubAfter('home', info);
+  },
+
+  puzzles(info) {
+    cur = { screen: 'puzzles', info };
+    mount(puzzlePage(info));
+    root.querySelector('#puzzles .mtile[aria-pressed=true]')?.focus({ preventScroll: true });
   },
 
   memories(info) {
@@ -984,7 +992,7 @@ export const ui = {
 <div id="resi" class="screen on">
   <div class="cafe-bg"></div>
   <div class="hud-top"><button class="round" data-act="cafeback" aria-label="${t('back')}"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" fill="none" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2 class="title yellow sm">${t('residents')}</h2><button class="albbtn" data-act="album">${r7c('album_book')}<b>${t('album')}</b><small>${cardsOwned(save.data)}/${WEEKS.length}</small></button></div>
-  <div class="resi-sub">${t('resSub', { a: owned, b: RESIDENTS.length })}</div>
+  <div class="resi-sub">${t('resSub', { a: owned, b: RESIDENTS.length })}<button class="pzopen" data-act="puzzles">${r7('icon_shop')}${t('pzShort')} ${puzzlesSolved(save.data)}/${PUZZLES.length}</button></div>
   <div class="rgrid">${RESIDENTS.slice(resPage * 4, resPage * 4 + 4).map(card).join('')}</div>
   <div class="rpager">${arrow(-1)}<span class="pdots">${pdots}</span>${arrow(1)}</div>
   ${accPill(save.data)}

@@ -320,7 +320,7 @@ function cleared(stars, go) {
   const bossNow = !!cur && G.board === cur.board && camp;
   dismissIntro(true);
   if (bossNow) { cur.shown = cur.total; draw(); }
-  const fin = () => { go(stars); if (S.show?.kind !== 'memory') afterWin(bk); };
+  const fin = () => { go(stars); if (!['memory', 'puzzle'].includes(S.show?.kind)) afterWin(bk); };
   if (flushing || !bossNow) return fin();
   defeat(got.some((e) => e.t === 'boss'), fin);
 }

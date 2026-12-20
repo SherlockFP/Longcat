@@ -24,6 +24,8 @@ import { playtest } from './kit/playtest.js'; // R24: opt-in local playtest log
 import * as econ from './game/econ.js';
 import * as cafe from './game/cafe.js';
 import { MEMORIES, memoryBoard, stamp, unlocked, finishMemory } from './game/memories.js';
+import { PUZZLES, puzzleBoard, puzzleOpen, puzzleStamp, finishPuzzle, chapterOf } from './game/puzzles.js';
+import { nextPuzzle, shopOf, ruleOf } from './ui/puzzles.js';
 import { nameOf } from './ui/cafe-life.js';
 import { scoreClear, recordPaws } from './game/score.js';
 import { makeShareClip, planClip, shareFile, canRecord } from './kit/clip.js';
@@ -70,7 +72,7 @@ import './i18n-r11-vir.js';
 // which UI sound a [data-act] tap makes (the action itself may add a result sound: build, claim, coin, error)
 const UI_BACK = /^(close|closesheet|cafeback|arriveclose|arrivalclose|pcclose|home|rtlater|dareskip)$/;
 const UI_TAB = /^(cafeview|cafearea|evtab|iqtab|shoptab|stab4|rpage|albpage|archpage|iqpage|lang|toggle|shopsel|reno)$/;
-const UI_OK = /^(play|next|retry|dailyplay|dareplay|rushplay|showplay|iqplay|iqrun|arriveplay|rematch|memplay)$/;
+const UI_OK = /^(play|next|retry|dailyplay|dareplay|rushplay|showplay|iqplay|iqrun|arriveplay|rematch|memplay|pzplay)$/;
 const UI_SILENT = /^(ptap|build|streetbuild|treat|party|hang|rthang|rthangroom|wear|qclaim|chest|loginclaim|popclaim|catchup|jobclaim|rushclaim|jarcollect|reqclaim|buy|shoppack|shopcos|shopcat|starter|restore|liferefill|shopad|adlife|shopbundle|adcoins|adhint)$/;
 const uiKind = (el) => {
   const a = (el && el.dataset && el.dataset.act) || '';
@@ -226,7 +228,7 @@ function econTick() {
 // today's resident jobs count the same moments as the resident requests (R10)
 // R20: a practice board (zero lives, an already-cleared level) pays and counts nothing
 const PRACTICE = { kind: 'practice', k: 'p' };
-const practicing = () => S.mode === 'play' && ['practice', 'memory', 'replay'].includes(S.show?.kind);
+const practicing = () => S.mode === 'play' && ['practice', 'memory', 'replay', 'puzzle'].includes(S.show?.kind);
 const jobEv = (ev, n = 1) => r10.jobsEvent(save.data, dayNum(), resOwned(), ev, n);
 function quest(ev, n = 1) {
   if (practicing() || (S.noQuest && S.mode === 'play')) return; // a replayed daily puzzle farms no task progress
@@ -647,7 +649,8 @@ function startLevel(n, daily = false, show = false) {
   game.autoHint = !daily && !show && n <= 3; // L4 is a real choice: no tap-by-tap guide, only a nudge after a costly park
   game.hintWait = game.autoHint ? 3 : 0; // R13: the L1-3 arrow shows only once the player has hesitated 3 s
   const memory = show?.kind === 'memory' && show.memory;
-  const board = memory ? memoryBoard(memory) : boardOf(n, show?.kind === 'friend' ? show.rev : S.qaRev || BOARD_REV);
+  const puzzle = show?.kind === 'puzzle' && show.puzzle; // Shopkeeper's Puzzles (game/puzzles.js): a fixed board, no lives
+  const board = memory ? memoryBoard(memory) : puzzle ? puzzleBoard(puzzle) : boardOf(n, show?.kind === 'friend' ? show.rev : S.qaRev || BOARD_REV);
   if (show && show.kind === 'friend') board.meta.benchSize = show.b; // the sender's seats: the exact board they played
   const tries = (S.tries[triesKey()] = (S.tries[triesKey()] || 0) + 1);
   S.continued = false;
@@ -704,7 +707,7 @@ function startLevel(n, daily = false, show = false) {
   // R11 fix round 2 (sol-r12-2 pres): every curated board (7 or 8 rows, L9 included) gets the card: since fix round 1 the
   // board keeps a measured slot for it, so L9's full rule reads on two lines instead of an ellipsised toast
   if (curLine && !curCard(board)) perks.push(curLine);
-  const tut = memory ? t(memory.goal.kind === 'seats' ? 'memSeats' : 'memChain', memory.goal) :
+  const tut = puzzle ? ruleOf(puzzle) : memory ? t(memory.goal.kind === 'seats' ? 'memSeats' : 'memChain', memory.goal) :
     friend ? t('dareTeach') : !special && TUT_KEY[n] ? t(TUT_KEY[n]) : curCard(board) ? curLine : '';
   S.tutDrop = !!tut; // the hint card collapses after the first tap (R13: the tutorials too, one line each)
   S.scare = !special && n === 4 ? 1 : 0; // L4: one nudge once a park has cost the win
@@ -725,9 +728,9 @@ function startLevel(n, daily = false, show = false) {
   clip.clear();
   S.bench0 = board.meta.benchSize; // the seats this attempt started with (a friend challenge link carries them)
   ui.none();
-  const showTitle = memory ? t('memHud', { n }) : !show ? false : show.kind === 'replay' ? t('level', { n }) : show.kind === 'practice' ? t('practiceHud', { n }) :
+  const showTitle = puzzle ? t('pzHud', { name: shopOf(puzzle).keeper.name, n: chapterOf(puzzle).indexOf(puzzle) + 1 }) : memory ? t('memHud', { n }) : !show ? false : show.kind === 'replay' ? t('level', { n }) : show.kind === 'practice' ? t('practiceHud', { n }) :
     friend ? t('dareTitle') : show.kind === 'rush' ? t('rush') : t('showBoardN', { k: show.k.toUpperCase() });
-  ui.play({ ...hudInfo(), level: n, daily, show: showTitle, memory: !!memory, rush: timed(), tut });
+  ui.play({ ...hudInfo(), level: n, daily, show: showTitle, memory: !!memory || !!puzzle, rush: timed(), tut });
   cui.levelStart(n, !!special, board); // pack room + chip, pack / new-piece cards
   const shapeCard = sui.levelStart(n, !!special, board); // shape lane: one-time card for the first shaped / folded board
   ordUi.startOrder(n, board, special, S.teach || shapeCard); // adoption order: intro card + the keeper strip (normal levels only); R16: a lesson board keeps to its one message
@@ -823,6 +826,16 @@ function onWin(stars) {
     track('memory_clear', { id: m.id, ...result });
     S.mode = 'cafe';
     return ui.memories({ m, result });
+  }
+  if (S.show?.kind === 'puzzle') {
+    const p = S.show.puzzle;
+    const result = finishPuzzle(save.data, p, game.state.benchPeak);
+    save.commit();
+    audio.clear();
+    haptics.success();
+    track('puzzle_clear', { id: p.id, ...result });
+    S.mode = 'cafe';
+    return ui.puzzles({ p, result });
   }
   const score = scoreClear(game.state, S.continued);
   if (S.show?.kind === 'replay') {
@@ -1366,6 +1379,20 @@ const actions = {
     if (!memory || !unlocked(memory, resOwned())) return;
     tryStart(MEMORIES.indexOf(memory) + 1, false, { kind: 'memory', k: id, goal: memory.goal, memory });
   },
+  puzzles({ id, shop } = {}) {
+    const d = save.data;
+    // a tile, else the shop's first unsolved board (from Cat Street), else the next unsolved open one
+    const p = PUZZLES.find((a) => a.id === id) || PUZZLES.find((a) => a.shop === shop && !puzzleStamp(d, a))
+      || PUZZLES.find((a) => a.shop === shop) || nextPuzzle(d, PUZZLES.at(-1)) || PUZZLES[0];
+    ui.puzzles({ p });
+    track('puzzles_open', { id: p.id });
+  },
+  pzplay({ id }) {
+    const p = PUZZLES.find((a) => a.id === id);
+    if (!p || !puzzleOpen(save.data, p)) return;
+    tryStart(PUZZLES.indexOf(p) + 1, false, { kind: 'puzzle', k: id, puzzle: p });
+  },
+  pzstreet() { hub.roomMode(); ui.setCafeView('street'); ui.cafe(cafeInfo()); },
   memcafe({ id }) {
     const task = cafe.ALL_TASKS.find(t => t.id === id);
     hub.roomMode();
@@ -1810,8 +1837,10 @@ const actions = {
   },
   home() {
     const m = S.mode === 'play' && S.show?.memory;
+    const p = S.mode === 'play' && S.show?.puzzle;
     startHome();
     if (m) ui.memories({ m });
+    if (p) ui.puzzles({ p });
   },
   dareplay() {
     if (!S.dare) return;
