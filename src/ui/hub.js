@@ -165,7 +165,7 @@ function mapHtml(cur, W) {
 <div class="hmend" style="top:${(end.y - 40).toFixed(1)}px">${t('mapSoon')}</div>
 ${first === 1 ? `<div class="hmstart" style="left:${pos(1).x.toFixed(1)}px;top:${(pos(1).y + 70).toFixed(1)}px">${t('mapStart')}</div>` : ''}
 ${items.join('')}
-<i class="hmcat" style="left:${pc.x.toFixed(1)}px;top:${pc.y.toFixed(1)}px">${r7('cat_head_orange_happy')}</i>
+<i class="hmcat s-${pos(cur + 1).x > pc.x ? 'l' : 'r'}" style="left:${pc.x.toFixed(1)}px;top:${pc.y.toFixed(1)}px">${r7('cat_head_orange_happy')}</i>
 </div></div>`;
 }
 

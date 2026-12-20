@@ -38,7 +38,7 @@
 .s4dp { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .s4dp s { font: 700 14px var(--font); color: var(--rug-d); opacity: .8; }
 .s4done { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #3e9f6a; border: 3px solid var(--ink); color: #fff; font: 700 22px var(--font); }
-.s4stk { position: absolute; left: -8px; top: -12px; z-index: 2; width: 50px; height: 50px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff7b7b, #e5484d 70%); border: 3px solid var(--ink); color: #fff; font: 700 15px var(--font); font-style: normal; transform: rotate(-12deg); box-shadow: 0 3px 0 rgba(0,0,0,.25); animation: s4wob 2.4s ease-in-out infinite; }
+.s4stk { position: absolute; left: -3px; top: -12px; z-index: 2; width: 50px; height: 50px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff7b7b, #e5484d 70%); border: 3px solid var(--ink); color: #fff; font: 700 15px var(--font); font-style: normal; transform: rotate(-12deg); box-shadow: 0 3px 0 rgba(0,0,0,.25); animation: s4wob 2.4s ease-in-out infinite; }
 .s4deal.got .s4stk { display: none; }
 @keyframes s4wob { 0%, 100% { transform: rotate(-12deg) scale(1); } 50% { transform: rotate(-6deg) scale(1.07); } }
 .s4rib { position: absolute; right: 12px; top: -12px; z-index: 2; font: 700 12px var(--font); font-style: normal; color: var(--ink); background: linear-gradient(#fff3b0, #ffd43b); border: 2.5px solid var(--ink); border-radius: 999px; padding: 1px 10px; box-shadow: 0 2px 0 rgba(0,0,0,.25); }

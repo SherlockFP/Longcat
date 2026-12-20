@@ -144,6 +144,7 @@ export function lifeTouch(room) {
   });
 }
 function toast(text) {
+  document.querySelectorAll('.cltoast').forEach((e) => e.remove()); // a quick floor switch stacked two bubbles into one garbled one
   const el = document.createElement('div');
   el.className = 'toast cltoast'; // R24: up under the café bar, off the build area
   el.textContent = text;

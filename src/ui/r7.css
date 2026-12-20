@@ -446,6 +446,7 @@ button.pill { color: var(--ink); }
 .card.win.compact .cpeek { width: 64px; height: 64px; object-fit: contain; filter: drop-shadow(-2px 3px 2px rgba(60,30,10,.3)); animation: peekUp .5s .1s cubic-bezier(.2,1.5,.4,1) both; }
 .card.win.compact .cwt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .card.win.compact .title { font-size: 30px; -webkit-text-stroke: 6px var(--navy); text-shadow: 0 3px 0 var(--navy); }
+:lang(tr) .card.win.compact .title { font-size: 26px; white-space: nowrap; } /* "Mırıl mırıl!" broke onto two lines beside the stars */
 .card.win.compact .paybd { font-size: 11.5px; padding: 1px 6px; border-radius: 8px; align-self: flex-start; }
 .card.win.compact .stars .star, .card.win.compact .stars.n1 .star { width: 58px; height: 58px; }
 .card.win.compact .rrow { justify-content: center; }

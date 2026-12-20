@@ -174,7 +174,11 @@ function place() {
     bar.style.left = x + 'px';
     bar.style.width = Math.round(w) + 'px';
     bar.style.top = Math.round(p.top - host.top + p.height / 2) + 'px';
-    bar.classList.toggle('tight', w < 205);
+    // a long name drops the BOSS tag and shrinks a step (twice on a 375px phone with the lives pill) before it gets cut
+    const nm = bar.querySelector('.bsname span');
+    bar.classList.remove('tight', 'tiny');
+    bar.classList.toggle('tight', w < 205 || nm.scrollWidth > nm.clientWidth);
+    bar.classList.toggle('tiny', nm.scrollWidth > nm.clientWidth);
     // Both messages share the strip between the bouncing fill counter and the colour queue.
     const left = G.slotX(0) + G.cs * 0.56 + 3;
     const rightEdge = Math.min(G.slotX(2) + G.cs * 0.42, G.W - 32);
