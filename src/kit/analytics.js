@@ -2,13 +2,14 @@
 import { save } from './save.js';
 import { now } from './clock.js';
 import { playtest } from './playtest.js';
+import { dayOf } from '../game/econ.js';
 
 export function track(name, props = {}) {
   const c = save.data.counters;
   c[name] = (c[name] || 0) + 1;
   save.commit();
   playtest.rec(name, props); // R24: a no-op unless the opt-in playtest log is on
-  if (import.meta.env.DEV) console.log('[an]', name, JSON.stringify(props));
+  if (import.meta.env?.DEV) console.log('[an]', name, JSON.stringify(props));
 }
 
 // R17 ad placements: one counter per placement and step (ad_offer_life, ad_accept_life, ad_complete_life,
@@ -23,14 +24,15 @@ export function funnel(step) {
   track('funnel_' + step, { session: save.data.meta.sessions });
 }
 
-// D1 / D7 proxies: days since the first open, checked on every app open
-export function retention() {
+// D1 / D7 / D30: the player opened the game on exactly that calendar day after the first open (R26: not "that day or
+// later", so a single return on day 10 no longer counts as D1 and D7), checked on every app open
+export function retention(t = now()) {
   const m = save.data.meta;
   if (!m.firstOpen) return;
-  const days = Math.floor((now() - m.firstOpen) / 86400000);
-  for (const [k, n] of [['d1', 1], ['d7', 7]]) {
-    if (days >= n && !m.ret[k]) {
-      m.ret[k] = now();
+  const days = dayOf(t) - dayOf(m.firstOpen);
+  for (const [k, n] of [['d1', 1], ['d7', 7], ['d30', 30]]) {
+    if (days === n && !m.ret[k]) {
+      m.ret[k] = t;
       track('retention_' + k, { days });
     }
   }

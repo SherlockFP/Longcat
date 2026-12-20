@@ -12,6 +12,7 @@ export const HARD_FROM = 15; // first level that can be hard
 export const LIFE_REFILL_COST = 300;
 export const SEAT_COSTS = [120, 200, 300]; // the n-th paid seat within one level
 export const SEAT_COST = SEAT_COSTS[0];
+export const seatsCost = (bought, n) => { let c = 0; for (let i = 0; i < n; i++) c += SEAT_COSTS[Math.min(bought + i, SEAT_COSTS.length - 1)]; return c; }; // R26: n seats bought on one lost bench
 
 export const dayOf = (now) => Math.floor((now - new Date(now).getTimezoneOffset() * 60000) / DAY_MS);
 export const dayStart = (day) => { // local midnight of a day number, in ms

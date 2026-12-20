@@ -382,13 +382,19 @@ export class Game {
     return { x: p.x + 4, y: p.y - p.bw * (0.85 + 0.55 * k) };
   }
 
-  // continue: +1 bench seat, the cat that found no seat moves in
-  heartsAdd() {
+  // continue: +n bench seats (R26: as many as the waiting cats need, main.js seatPlan), the cats that found no seat move in
+  heartsAdd(n = 1) {
     if (!this.state || !this.state.failed) return; // only ever answers a real bench-full failure
-    const r = addSeat(this.state);
-    this.log.push({ op: 'seat', t: this.clock });
-    this.vis.bench.push(-1);
-    this.extraSeats.push(this.vis.bench.length - 1);
+    const events = [];
+    let r;
+    for (let i = 0; i < n; i++) {
+      r = addSeat(this.state);
+      events.push(...r.events);
+      this.log.push({ op: 'seat', t: this.clock });
+      this.vis.bench.push(-1);
+      this.extraSeats.push(this.vis.bench.length - 1);
+    }
+    r = { ...r, events };
     this.seatNew = { i: this.vis.bench.length - 1, t0: this.clock };
     this.failFired = false;
     this.over = false;
@@ -400,11 +406,6 @@ export class Game {
     this.checkFailed(r, info);
     if (this.state.failed) this.pending.push({ at: this.clock + 0.4, vis: true, fn: () => { this.vis.stuck = this.state.pending.slice(); } }); // a second cat may still lack a seat: keep it drawn above the bench
     if (r.won) this.winPending = true;
-  }
-
-  setHint() {
-    this.hintId = solverHint(this.state);
-    return this.hintId;
   }
 
   refreshHint() {
@@ -1080,7 +1081,7 @@ export class Game {
     if (this.chain >= 2 && !(this.chainFx && this.clock < this.chainFx.t1 + 1.9)) { // the chain counter already speaks (it holds 1.5 s after the last landing)
       this.popup(this.chain >= 3 ? 2 : 1);
     }
-    if (this.on.depart) this.on.depart({ n: e.n, chain: this.chain });
+    if (this.on.depart) this.on.depart({ n: e.n, chain: this.chain, carrier: e.carrier });
     if (!this.demo && this.winPending && !this.winFired && isWon(this.state) && !this.vis.carriers.length && !this.pending.some((p) => p.vis)) this.startFinale(vc);
   }
 

@@ -378,6 +378,15 @@ export function scoop(state, id) {
   return { ok: true, id, freed, events, won: isWon(state), failed: state.failed };
 }
 
+// R26 P0 (qa/codex-r26-review.md 6B): a lost bench simulated with 1..max extra seats on a copy (the live state is not
+// touched). Returns the copy after the fewest seats that seat every waiting cat, or null (not lost, or max is not enough).
+export function withSeats(state, max = 3) {
+  if (!state.failed) return null;
+  const s = structuredClone(state);
+  for (let k = 0; k < max; k++) if (!addSeat(s).failed) return s;
+  return null;
+}
+
 // Continue offer: +1 bench seat, then the cat that found no seat sits there.
 export function addSeat(state) {
   state.benchSize++;

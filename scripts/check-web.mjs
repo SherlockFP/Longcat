@@ -84,6 +84,14 @@ must(/class="madeby"[^>]*>Made by Sher</.test(read('src/ui/ui.js')), 'Settings: 
   must(ks.length === 1 && ks[0] !== k1, 'sw: the old cache is deleted after a deploy: ' + ks);
   must((await (await c2.match('assets/a.webp'))?.text()) === 'art-a', 'sw: an unchanged file is carried into the new cache');
   must(!(await c2.match('assets/b.webp')), 'sw: a changed file is not carried over');
+// R26 P0 (qa/codex-r26-review.md item 3): the first Build invitation is never spent behind an adoption row (it leads
+// the win card over it), and Build lands in the café room, not on the level map (full flow: a fresh-save playwright run)
+{
+  const mainSrc = read('src/main.js');
+  const uiSrc = read('src/ui/ui.js');
+  must(/winbuild\(\{ id \}\) \{[^]*?startHome\(\);[^]*?hub\.roomMode\(\);[^]*?ui\.cafe\(/.test(mainSrc), 'R26: the win card Build opens the café room (hub.roomMode after startHome)');
+  must(/const go = !!info\.buildMain && !!info\.canBuild/.test(uiSrc) && !/const go = !info\.adopt/.test(uiSrc), 'R26: an adoption no longer hides the first Build invitation');
+  must(/main = \(barMain \? cafeBar\(true\) : ''\) \|\| info\.adopt/.test(uiSrc) && /main = \(barMain \? cafeBar\(false\) : ''\) \|\| info\.adopt/.test(uiSrc), 'R26: the invitation bar leads the card over the adoption row');
 }
 
 if (bad.length) {

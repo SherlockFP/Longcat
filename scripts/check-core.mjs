@@ -6,8 +6,8 @@ import {
   createState, tap, scoop, undo, addSeat, canUndo, exitRay, findBlocker, canExit, isWon, isFailed, stars, front, previews,
   isFrozen, isHidden, dogLeft,
 } from '../src/core/rules.js';
-import { analyze, hint, replay, solve, solveFrom, freeCats } from '../src/core/solver.js';
-import { edgeNeighbours } from '../src/core/rules.js';
+import { analyze, hint, sureHint, replay, solve, solveFrom, freeCats } from '../src/core/solver.js';
+import { edgeNeighbours, withSeats } from '../src/core/rules.js';
 import { springHop, swivelSeq, swivelOpen, packOf, packPlan } from '../src/core/content-mech.js';
 import { CURATED, R13, R14, boardOf, BOARD_REV, linkRev } from '../src/core/curated.js';
 import { searchWin, maxChain } from '../src/core/search.js';
@@ -1109,6 +1109,27 @@ console.log('schedule 3 board variety (non-boss): ' + VR.map(([lo, hi], i) => `L
 console.log(`levels missing the full band (floor still held): ${bandMiss}; normal levels from L10 with a delayed trap: ${lateOk}/${lateN}`);
 console.log(`search misses ${searchMiss} (avg ${(searchNodes / 200).toFixed(0)} nodes)`);
 console.log(`gen avg ${avgMs.toFixed(2)}ms, worst ${maxMs.toFixed(1)}ms (level ${maxMsN}), total ${totalMs.toFixed(0)}ms for ${MAXN} levels`);
+// R26 P0 (qa/codex-r26-review.md 6A / 6B), the reproduced L8 sequences: a paid hint never points at a losing tap and
+// the solver tells a proven loss from a search that ran out of budget; a bought seat is simulated before it is sold
+{
+  const at = (seq) => { const st = createState(boardOf(8)); for (const id of seq) tap(st, id); return st; };
+  const lost = at([2, 3, 4, 9, 7]);
+  eq(solveFrom(lost, 3000).status, 'lost', 'R26 L8 2,3,4,9,7: the solver proves the loss');
+  eq(sureHint(lost), { id: null, status: 'lost' }, 'R26 L8 2,3,4,9,7: no paid hint from a lost spot');
+  ok(hint(lost) == null || (tap(lost, hint(lost)).ok && !lost.failed), 'R26 L8 2,3,4,9,7: the free hint never points at a cat that overflows the bench');
+  const open = createState(boardOf(8));
+  const h = sureHint(open);
+  ok(h.status === 'win' && h.id != null && solveFrom((tap(open, h.id), open), 3000).status === 'win', 'R26 L8: a paid hint keeps a proven winning line');
+  eq(solveFrom(createState(boardOf(60)), 1).status, 'unknown', 'R26: a search out of budget is unknown, not lost');
+  const two = at([2, 3, 5, 9, 7, 10, 4]);
+  ok(two.failed && two.pending.length === 2, 'R26 L8 2,3,5,9,7,10,4: two cats wait for a seat');
+  const s2 = withSeats(two);
+  ok(s2 && s2.benchSize === two.benchSize + 2 && !s2.failed, 'R26 L8: the lost bench needs 2 seats, not 1');
+  ok(two.failed && two.benchSize === 5 && two.pending.length === 2, 'R26: simulating seats leaves the live state alone');
+  eq(withSeats(two, 1), null, 'R26: one seat cannot save it: none is sold');
+  const one = at([2, 3, 5, 9, 7, 10]);
+  ok(!one.failed && withSeats(one) === null, 'R26: no seat is simulated for a bench that did not overflow');
+}
 if (failures) {
   console.error(`\n${failures} check(s) failed`);
   process.exit(1);
