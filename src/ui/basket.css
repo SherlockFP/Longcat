@@ -8,7 +8,8 @@
 .bkslot.s-ready { background: #ffe58a; }
 .bkslot.s-ready b { background: #2f9a52; color: #fff; }
 .bkslot.s-sleep img { opacity: .8; }
-.bkslot.empty { height: 34px; background: rgba(255, 246, 229, .35); border: 2px dashed rgba(142, 85, 48, .55); box-shadow: none; }
+.bkslot.empty { height: 34px; background: #f3e2c4; border: 2px dashed #a8754c; box-shadow: none; } /* a free bed beside a basket (no basket at all: no rail, basket.js) */
+.bkslot.empty img { top: 3px; width: 32px; height: 24px; opacity: .3; }
 .bktag { position: absolute; top: -7px; left: 50%; transform: translateX(-50%); padding: 1px 5px; border-radius: 6px; background: #3b78c4; color: #fff; font: 700 9px/1.2 var(--font); text-transform: uppercase; z-index: 1; }
 .t-epic > .bktag { background: #7b4bc4; }
 

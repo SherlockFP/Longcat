@@ -48,4 +48,4 @@
 @media (prefers-reduced-motion: reduce) { .r7hub .guest.g7[data-pose] { transition: none; } .r7hub .guest.g7[data-pose="play"] { animation: none !important; } }
 
 /* R24: the favourite toast sits under the café bar, not over the build area */
-.toast.cltoast { bottom: auto; top: calc(56px + var(--safe-t)); font-size: 15px; padding: 6px 16px; }
+.toast.cltoast { bottom: auto; top: calc(56px + var(--safe-t)); left: 60px; right: 108px; width: fit-content; max-width: none; margin: 0 auto; transform: none; font-size: 15px; line-height: 1.25; padding: 6px 16px; border-radius: 18px; } /* between the floor rail and the Claim pill, not over them */

@@ -6,3 +6,6 @@
 #modal .card.win .r7row > .btn[data-act=winbuild] { flex: 0 0 auto; min-width: 128px; white-space: nowrap; }
 .card.win:has([data-act=winbuild]) .sharebtn .nudge { display: none; }
 .card.win:has([data-act=winbuild]) .r7row:has(.nudge) { margin-top: 0; }
+/* small controls keep their look but get an invisible hit pad up to ~44px (they measured 28-32px tall on a phone) */
+.morechip, .card.win .wnext, .pracrow .round.sm, .nolives .link { position: relative; }
+.morechip::after, .card.win .wnext::after, .pracrow .round.sm::after, .nolives .link::after { content: ""; position: absolute; inset: -7px -4px; }
