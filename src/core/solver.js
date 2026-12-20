@@ -219,11 +219,13 @@ export function sureHint(state, budget = 3000) {
   return { id: r.order && r.order.length ? r.order[0] : null, status: r.status };
 }
 
-// R26 P0 (qa/codex-r26-review.md 6B): the fewest extra seats (1..max) after which a lost bench is seated and not proven
-// lost, or 0 when none saves it. Not just the overflow: one seat may seat every cat yet still lose where two win.
+// R26 P0 (qa/codex-r26-review.md 6B): the fewest extra seats (1..max) after which a lost bench is seated and proven to
+// win, or 0 when none does (no seat is sold). Not just the overflow: one seat may seat every cat yet still lose where two
+// win. R27 (qa/codex-r26-rescore.md P2 10): a search out of budget gets a deeper second look, as sureHint, and is never sold.
 export function seatsToSave(state, max = 3, budget = 2500) {
   const s = withSeats(state, 1);
-  for (let k = 1; s && k <= max; k++, addSeat(s)) if (!s.failed && solveFrom(s, budget).status !== 'lost') return k;
+  const wins = () => { const r = solveFrom(s, budget).status; return (r === 'unknown' ? solveFrom(s, budget * 8).status : r) === 'win'; };
+  for (let k = 1; s && k <= max; k++, addSeat(s)) if (!s.failed && wins()) return k;
   return 0;
 }
 

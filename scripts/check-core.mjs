@@ -1134,6 +1134,13 @@ console.log(`gen avg ${avgMs.toFixed(2)}ms, worst ${maxMs.toFixed(1)}ms (level $
   const l1 = withSeats(late, 1);
   ok(late.failed && !l1.failed && solveFrom(l1, 2500).status === 'lost', 'R26 L8 9,4,2,7,3,1: one seat clears the overflow but is lost');
   eq(seatsToSave(late), 2, 'R26 L8 9,4,2,7,3,1: two seats save the run, so they are offered');
+  // R27: a seat is sold only on a proven win. A lost L60 bench (last free cat every tap): out of budget even on the
+  // deeper look is no sale; the full budget proves the seats that win
+  const big = createState(boardOf(60));
+  while (!big.failed && !isWon(big)) tap(big, freeCats(big).at(-1));
+  eq(seatsToSave(big, 3, 1), 0, 'R27 L60: an unproven seat is not sold (first: search results are memoised per board)');
+  const k = seatsToSave(big);
+  ok(k > 0 && solveFrom(withSeats(big, k), 20000).status === 'win', `R27 L60: the ${k} seat(s) sold are a proven win`);
 }
 if (failures) {
   console.error(`\n${failures} check(s) failed`);

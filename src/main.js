@@ -95,7 +95,7 @@ const UNDO_COST = 90;
 const SCOOP_COST = 150;
 const seatCost = (n = 1) => econ.seatsCost(S.seatBuys || 0, n); // 120 / 200 / 300 within one level
 // R26 P0 (qa/codex-r26-review.md 6B): the seats a lost bench really needs, simulated before anything is sold (solver.js
-// seatsToSave): every waiting cat seated and the run not proven lost after it. { n, cost } or null (no seat count saves it).
+// seatsToSave): every waiting cat seated and a win proven after it (R27). { n, cost } or null (no seat count saves it).
 function seatPlan() {
   const st = game.state;
   const n = st && st.failed ? seatsToSave(st) : 0;
