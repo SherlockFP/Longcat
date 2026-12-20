@@ -380,7 +380,8 @@ function streetHtml(St, fresh, noArea) {
   const n = Math.min(4, 1 + Math.floor(nb / 3));
   const span = Math.max(2.4, (2.6 + nb * 1.9) / n);
   const cats = Array.from({ length: n }, (_, i) => `<i class="stroll" style="left:calc(var(--w) * ${(1.1 + i * span).toFixed(2)});--t:${19 + i * 4}s;--dl:${-i * 6.5}s">${town(i % 2 ? 'walk_gray' : 'walk_orange')}</i>`).join('');
-  return `<div class="tsky tod-${tod}" style="--sky:url(${assetUrl(`town/town_sky_${tod === 'morning' ? 'day' : tod}.webp`)})"></div><div class="street tod-${tod}" aria-label="${t('streetTitle')}"><div class="srow" style="--road:url(${assetUrl('town/town_road.webp')})">${row.join('')}${cats}</div></div>`;
+  const skyUrl = assetUrl(`town/town_sky_${tod === 'morning' ? 'day' : tod}.webp`);
+  return `<div class="tsky tod-${tod}" data-src="${skyUrl}" style="--sky:url(${skyUrl})"></div><div class="street tod-${tod}" aria-label="${t('streetTitle')}"><div class="srow" style="--road:url(${assetUrl('town/town_road.webp')})">${row.join('')}${cats}</div></div>`;
 }
 // after the street mounts: the row starts under the right rail and the title (no HUD over a shop), and it opens on the
 // construction site (or where the player left it, unless a piece just went in)
@@ -401,11 +402,13 @@ function streetAfter(keep) {
   };
   place();
   if (keep != null) { sc.scrollLeft = keep; sc.dataset.moved = 1; }
-  // parallax: the sky follows the row at a third of its speed (one CSS variable per frame, only while it scrolls)
-  let raf = 0;
-  const sky = () => { raf = 0; room.style.setProperty('--sx', sc.scrollLeft); };
-  sky();
-  sc.addEventListener('scroll', () => { raf = raf || requestAnimationFrame(sky); }, { passive: true });
+  // parallax: the sky follows the row at a third of its speed. A transform on the sky alone (composited, no repaint, no
+  // restyle of the room): it is one sky tile wider than the room (town.css) and shifts by the scroll modulo that tile
+  let raf = 0, ar = 0;
+  const tk = room.querySelector('.tsky');
+  const sky = () => { raf = 0; const tw = ar * tk.offsetHeight; if (tw) tk.style.transform = `translate3d(${-((sc.scrollLeft / 3) % tw).toFixed(1)}px,0,0)`; };
+  if (tk) { const im = new Image(); im.onload = () => { ar = im.naturalWidth / im.naturalHeight; sky(); }; im.src = tk.dataset.src; }
+  if (tk) sc.addEventListener('scroll', () => { raf = raf || requestAnimationFrame(sky); }, { passive: true });
   sc.addEventListener('pointerdown', () => { sc.dataset.moved = 1; }, { once: true });
   // the rail gains buttons after the mount (Records, the jar) and the title its font: the row follows them down
   if (window.ResizeObserver) { streetRO = new ResizeObserver(place); for (const e of [rr, fn]) if (e) streetRO.observe(e); }

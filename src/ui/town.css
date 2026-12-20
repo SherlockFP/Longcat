@@ -6,9 +6,10 @@
 .vstreet .room { --g: 34px; --w: min(52cqw, calc((100cqh - var(--st, 236px) - var(--g)) / 1.56)); --rh: calc(var(--g) + var(--w) * .1); background: #8fcdf6; }
 html:not(.hubwide) .vstreet .room.goaled { --g: 76px; } /* wide screens move the goals strip to the side panels */
 #cafe.hm-on .tsky, #cafe.hm-on .street { visibility: hidden; } /* under the map */
-/* the sky: a tileable backdrop for the local time, its hills on the road's back edge; --sx (streetAfter) = the row's
-   scroll, the sky moves at a third of it */
-.tsky { position: absolute; left: 0; right: 0; top: 0; bottom: var(--rh); pointer-events: none; background: var(--sky) calc(var(--sx, 0) * -.33px) 100% / auto 100% repeat-x; }
+/* the sky: a tileable backdrop for the local time, its hills on the road's back edge. It is one tile wider than the room
+   (tiles are at most 1.5x as wide as high, so +1.6x its height) and streetAfter moves it with a transform at a third of
+   the row's scroll, modulo one tile: composited, never repainted */
+.tsky { position: absolute; left: 0; top: 0; bottom: var(--rh); width: calc(100cqw + (100cqh - var(--rh)) * 1.6); pointer-events: none; will-change: transform; background: var(--sky) 0 100% / auto 100% repeat-x; }
 .tsky.tod-morning { background-image: linear-gradient(rgba(255,196,150,.34), rgba(255,226,190,.08) 75%), var(--sky); background-size: 100% 100%, auto 100%; background-repeat: no-repeat, repeat-x; }
 .vstreet .room:has(.tsky.tod-dusk) { background: #c98ab8; }
 .vstreet .room:has(.tsky.tod-night) { background: #10204a; }
