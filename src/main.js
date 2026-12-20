@@ -1421,7 +1421,7 @@ const actions = {
   pzplay({ id }) {
     const p = PUZZLES.find((a) => a.id === id);
     if (!p || !puzzleOpen(save.data, p)) return;
-    tryStart(PUZZLES.indexOf(p) + 1, false, { kind: 'puzzle', k: id, puzzle: p });
+    tryStart(PUZZLES.indexOf(p) + 1, false, { kind: 'puzzle', k: id, goal: { kind: 'seats', n: p.gold }, puzzle: p }); // R27: the HUD's live gold pill (goalPill), as Memories
   },
   pzstreet() { hub.roomMode(); ui.setCafeView('street'); ui.cafe(cafeInfo()); },
   memcafe({ id }) {

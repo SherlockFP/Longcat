@@ -1581,6 +1581,8 @@ try {
     must(await inView('[data-act=pzplay][data-id=thaw1]'), 'Solve it fits on screen');
     await shot('r26-street-puzzles');
     await qa('act("pzplay", { id: "thaw1" })'); await waitFor('window.__qa.state().screen === "play"', 20000); await sleep(900);
+    // R27: the gold target is a live HUD pill, as on a Memory (thaw1 gold: 2 seats)
+    must(await ev('(() => { const g = document.getElementById("goalpill"); return !!g && !g.hidden && /0\\/2/.test(g.textContent); })()'), 'the puzzle HUD shows the gold pill 0/2');
     await shot('r26-street-puzzle-board');
   });
   const secs = ((Date.now() - T0) / 1000).toFixed(1);
