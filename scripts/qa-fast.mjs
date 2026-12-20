@@ -1523,6 +1523,40 @@ try {
     }
     await size(375,667);
   });
+  // ---- R26 polish (wave 2) ----
+  await step('r26-map-boss-cat', async () => {
+    // on a castle the map cat stands beside it inside the road band, never under the basket rail or the right rail
+    for (const [w, h] of [[375, 667], [390, 844]]) {
+      await size(w, h);
+      for (const lv of [20, 40, 120, 140, 200]) {
+        await put(lv, { extra: `boss: { last: ${lv - 1}, q: [] }, bask: { s: [{ r: 'rare', end: 0 }, { r: 'common', end: 0 }, { r: 'epic', end: 0 }], k: 0, g: 5, w: 1 }` }); await boot(); await home(); await sleep(400);
+        const r = await ev(`(() => { const b = (s) => document.querySelector(s)?.getBoundingClientRect(); const c = b('#cafe .hmcat'), k = b('#cafe .bkrail'), rr = b('#cafe .rrail .rr');
+          return { c: c && [c.left, c.right], k: k && k.right, rr: rr && rr.left }; })()`);
+        must(r.c && r.k && r.rr && r.c[0] >= r.k && r.c[1] <= r.rr, `L${lv} at ${w}: the castle cat clear of the rails ` + JSON.stringify(r));
+      }
+      await shot('r26-map-boss-cat-' + w);
+    }
+    // the level-up hop starts on the level just cleared: the side step waits until the hop is over
+    const m = await ev(`(() => { const c = document.querySelector('#cafe .hmcat'), n = document.querySelector('#cafe .hmn.cur'); c.style.transition = 'none';
+      n.classList.add('wait'); const during = getComputedStyle(c).marginLeft; n.classList.remove('wait'); return { during, after: getComputedStyle(c).marginLeft }; })()`);
+    must(m.during === '0px' && Math.abs(parseFloat(m.after)) === 58, 'no side offset while the hop runs: ' + JSON.stringify(m));
+    await size(375, 667);
+  });
+  await step('r26-map-empty-beds', async () => {
+    // owner (f54fbc4): with no basket at all the three empty beds still show on the map
+    await put(37, { extra: `boss: { last: 36, q: [] }, bask: { s: [], k: 0, g: 5, w: 1 }` }); await boot(); await home();
+    must((await ev('[...document.querySelectorAll("#cafe .bkrail .bkslot.empty")].filter((e) => e.getBoundingClientRect().height).length')) === 3, 'three empty beds on the map with no basket');
+    await shot('r26-map-empty-beds');
+  });
+  await step('r26-settings-install', async () => {
+    // the browser offers "Install app" (Android Chrome): the Settings card still fits 375x667 (shot() asserts no scroll)
+    await put(30); await boot();
+    await ev(`window.dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: () => {} }))`);
+    await qa('home()'); await sleep(500); await qa('screen("settings")'); await sleep(600);
+    must(await ev('!!document.querySelector("#modal .card.settings [data-act=install]")'), 'the Install row shows');
+    must(await inView('#modal .card.settings [data-act=close]'), 'Close fits on screen');
+    await shot('r26-settings-install');
+  });
   const secs = ((Date.now() - T0) / 1000).toFixed(1);
   console.log(`\nqa-fast: ${secs}s, ${fails.length} failure(s), ${errs.length} console error(s)`);
   for (const f of fails) console.log('  FAIL ' + f);

@@ -104,7 +104,7 @@ function geometry(cur, W) {
   const cx = (lo + hi) / 2;
   const amp = Math.min(118, (hi - lo) / 2);
   const pos = (lv) => ({ x: cx + amp * Math.sin(lv * 0.82 + 0.6), y: H - PAD_BOT - (lv - first) * GAP });
-  return { first, lastLv, H, pos, cx, amp };
+  return { first, lastLv, H, pos, cx, amp, lo, hi };
 }
 
 // Catmull-Rom through the node points -> one smooth cubic path
@@ -157,6 +157,9 @@ function mapHtml(cur, W) {
     }
   }
   const pc = pos(cur);
+  // on a castle the cat stands 58px beside it (boss.css), away from the road ahead unless that leaves the road band (under a rail)
+  const away = pos(cur + 1).x > pc.x ? -58 : 58;
+  const side = (pc.x + away < G.lo || pc.x + away > G.hi ? -away : away) < 0 ? 'l' : 'r';
   const end = pos(lastLv + 0.9);
   const svg = `<svg class="hmroad" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">
 <path d="${roadPath(all)}" class="r0"/><path d="${roadPath(all)}" class="r1"/>
@@ -165,7 +168,7 @@ function mapHtml(cur, W) {
 <div class="hmend" style="top:${(end.y - 40).toFixed(1)}px">${t('mapSoon')}</div>
 ${first === 1 ? `<div class="hmstart" style="left:${pos(1).x.toFixed(1)}px;top:${(pos(1).y + 70).toFixed(1)}px">${t('mapStart')}</div>` : ''}
 ${items.join('')}
-<i class="hmcat s-${pos(cur + 1).x > pc.x ? 'l' : 'r'}" style="left:${pc.x.toFixed(1)}px;top:${pc.y.toFixed(1)}px">${r7('cat_head_orange_happy')}</i>
+<i class="hmcat s-${side}" style="left:${pc.x.toFixed(1)}px;top:${pc.y.toFixed(1)}px">${r7('cat_head_orange_happy')}</i>
 </div></div>`;
 }
 

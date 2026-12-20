@@ -79,7 +79,7 @@ export function rail(m) {
   const tn = now();
   const s = K.state(d).s;
   const empty = Array.from({ length: K.SLOTS - s.length }, () => `<i class="bkslot empty" aria-hidden="true">${img(CAT.common)}</i>`).join('');
-  if (s.length) m.insertAdjacentHTML('beforeend', `<div class="bkrail" role="group" aria-label="${t('bkRail')}" data-sig="${sig(tn)}">${s.map((x, i) => slotHtml(x, i, tn)).join('')}${empty}</div>`);
+  m.insertAdjacentHTML('beforeend', `<div class="bkrail" role="group" aria-label="${t('bkRail')}" data-sig="${sig(tn)}">${s.map((x, i) => slotHtml(x, i, tn)).join('')}${empty}</div>`);
   const w = K.welcome(d);
   if (w) { save.commit(); track('gift_welcome'); setTimeout(() => { if (!chestBusy()) { audio.ui('sparkle'); showChest(w, d.coins - w.loot.coins, sync); } }, 600); }
 }

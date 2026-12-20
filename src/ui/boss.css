@@ -177,8 +177,10 @@ body.bosslv #hud .lvl-pill { visibility: hidden; }
 .hmn.boss.beaten::after { content: ""; position: absolute; right: -2px; top: -6px; width: 22px; height: 22px; border-radius: 50%; background: #5aa35a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 70% no-repeat; border: 2px solid #fff6e5; }
 .hmn.boss .hmtag { display: none; }
 /* on a castle the map cat stands beside it, away from the road ahead (on top it merged with the boss into one creature) */
-.hubmap:has(.hmn.boss.cur) .hmcat { width: 46px; margin-top: 8px; margin-left: 58px; }
-.hubmap:has(.hmn.boss.cur) .hmcat.s-l { margin-left: -58px; }
+.hubmap:has(.hmn.boss.cur) .hmcat { width: 46px; }
+/* not while the level-up hop runs (the node waits): the hop starts on the level just cleared, then the cat steps aside */
+.hubmap:has(.hmn.boss.cur:not(.wait)) .hmcat { margin-top: 8px; margin-left: 58px; transition: left .6s cubic-bezier(.3, 1.2, .5, 1), top .6s cubic-bezier(.3, 1.2, .5, 1), margin .3s ease-out; }
+.hubmap:has(.hmn.boss.cur:not(.wait)) .hmcat.s-l { margin-left: -58px; }
 .bmchest { position: absolute; z-index: 2; width: 44px; height: 44px; transform: translate(-50%, -50%); pointer-events: none; font-style: normal; }
 .bmchest.gold { width: 54px; height: 54px; }
 .bmchest img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(-2px 3px 2px rgba(30, 50, 10, .45)); }
