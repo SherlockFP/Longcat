@@ -1612,8 +1612,10 @@ try {
   await step('r26-street', async () => {
     // Cat Street 50 pieces in (6 shops with keepers): the panorama, a shop's puzzle chapter, then its board
     const counter = JSON.stringify(Object.fromEntries(JSON.parse(readFileSync(join(ROOT, 'data/cafe.json'), 'utf8')).areas[0].tasks.map((x) => [x.id, 1])));
-    await put(60, { extra: `cafe: { stars: 3, built: ${counter}, street: 50 }` }); await boot();
-    await home(); await closeCards(); await qa('act("pzstreet")'); await sleep(900);
+    await put(60, { extra: `cafe: { stars: 3, built: ${counter}, street: 50 }, cafeLife: { puzzles: { thaw1: 1, thaw2: 1, thaw3: 1 } }` }); await boot();
+    await home(); await closeCards(); await sleep(900);
+    must(await ev('!!document.querySelector("#cafe.vstreet .street") && !document.querySelector("#cafe.hm-on")'), 'R27: with the Counter built, home is Cat Street');
+    must(await ev('document.querySelectorAll("#cafe .street .ov-prize").length') === 1, 'R27: the finished Bakery chapter leaves its display on the shop, no other shop has one');
     must(await ev('document.querySelectorAll("#cafe .street .sh.own").length') === 6, 'six shops stand on the street');
     must(await ev('!!document.querySelector("#cafe .street .pztag")'), 'a shop carries its Puzzles tag');
     await shot('r26-street');

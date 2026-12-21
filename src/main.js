@@ -626,6 +626,7 @@ function startHome() {
   if (S.mode === 'play' && game.state && !game.over && !game.demo && game.state.aliveCount > 0) track('level_quit', { n: S.n, show: !!S.show, daily: S.daily });
   S.mode = 'home';
   hub.home(); // the hub opens on the level map
+  if (cafe.streetOpen()) { hub.roomMode(); ui.setCafeView('street'); } // R27: once the Counter is built, home is Cat Street (the map is a tab)
   game.autoHint = false;
   loadShowcase();
   if (save.data.level >= CAFE_FROM) {

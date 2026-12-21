@@ -50,9 +50,14 @@ export const SHOPS = [
     own: [{ en: 'Gramophone', tr: 'Gramofon' }, { en: 'Little piano', tr: 'Küçük piyano' }, { en: 'Music stand', tr: 'Nota sehpası' }],
   },
 ];
-// stars per task: 2 (3 for the last two pieces), +1 from the 4th house on (a house is ~5 days of play then).
-// R26: the first Bakery is 1 star a piece (8 in all): the street opens with the Counter (~L8) and Crumb moves in ~L16
-export const taskCost = (house, i) => (house === 0 ? 1 : 2 + (i >= HOUSE_TASKS - 2 ? 1 : 0) + Math.min(1, Math.floor(house / 3)));
+// stars per task. R27 pacing (qa/codex-r26-rescore.md P3): the first lap of shops is cheap enough that the played boards'
+// stars finish Bakery L16, Library L27, Flower Shop L42, Tea House L57, Toy Shop L78 beside the café rooms (was Library
+// L67, the rest later). BASE[house] = stars a piece costs; from house 6 on (lap 2, the new shops) 3, +1 for the last two.
+const BASE = [1, 1, 1, 2, 1, 2];
+export const taskCost = (house, i) => (house < BASE.length ? BASE[house] : 3 + (i >= HOUSE_TASKS - 2 ? 1 : 0));
+// pieces the street must have before the café builds towards resident number r (0-based; only r >= 3): Bakery 8, Library
+// 16, Flower-Tea 32, Toy Shop 40
+export const RESIDENT_GATE = { 3: 8, 4: 16, 5: 32, 6: 40, 7: 40 };
 export const HOUSE_REWARD = { coins: 200, scoop: 1, hint: 1 };
 
 // Renovation: a finished cat-house room can be restyled with a theme set (garland + rug), one per season.

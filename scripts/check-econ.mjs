@@ -46,7 +46,8 @@ const PACE = (() => {
     built[n] = 0;
     for (;;) {
       const ct = tasks[i] ? { ...tasks[i], toResident: !!tasks[i + 1] && tasks[i + 1].ai === tasks[i].ai && !!tasks[i + 1].resident } : null;
-      if (i >= n0 && ST.streetFirst(d, ct, i - n0)) { if (!ST.streetBuild(d)) break; streetAt.push(n); }
+      const r = tasks.slice(0, i).filter((t) => t.resident).length; // as cafe.nextStep(): residents moved in so far
+      if (i >= n0 && ST.streetFirst(d, ct && { ...ct, r }, i - n0)) { if (!ST.streetBuild(d)) break; streetAt.push(n); }
       else if (ct && d.cafe.stars >= ct.cost) { d.cafe.stars -= ct.cost; cafeAt[i++] = n; }
       else break;
       built[n]++;
@@ -424,9 +425,9 @@ const PACE = (() => {
 {
   const d = fresh();
   eq([ST.house(0).id, ST.house(1).id, ST.house(6).name.en, ST.house(7).name.tr], ['bakery', 'library', 'Bakery 2', 'Kütüphane 2'], 'the street laps forever');
-  ok([0, 1, 9].every((k) => ST.house(k).tasks.length === ST.HOUSE_TASKS && ST.house(k).tasks.every((x) => x.cost >= (k ? 2 : 1) && x.cost <= 5 && x.name.en && x.name.tr)), 'every street piece has a cost and EN+TR names');
-  // R26: the first Bakery is 1 star a piece (8, was 18) so it opens soon after the Counter; later houses keep their prices
-  eq([ST.house(0).tasks.map((x) => x.cost).join(''), ST.house(1).tasks.map((x) => x.cost).join(''), ST.house(3).tasks.map((x) => x.cost).join('')], ['11111111', '22222233', '33333344'], 'street piece costs');
+  ok([0, 1, 9].every((k) => ST.house(k).tasks.length === ST.HOUSE_TASKS && ST.house(k).tasks.every((x) => x.cost >= 1 && x.cost <= 5 && x.name.en && x.name.tr)), 'every street piece has a cost and EN+TR names');
+  // R27: the first lap is cheap (BASE in data/street.js) so the shops keep coming; lap 2 keeps the 3-4 star prices
+  eq([ST.house(0).tasks.map((x) => x.cost).join(''), ST.house(1).tasks.map((x) => x.cost).join(''), ST.house(3).tasks.map((x) => x.cost).join(''), ST.house(6).tasks.map((x) => x.cost).join('')], ['11111111', '11111111', '22222222', '33333344'], 'street piece costs');
   ok(ST.house(9).tasks[0].cost > ST.house(0).tasks[0].cost, 'later houses cost a bit more');
   d.cafe.stars = 0; // R26: the first Bakery's pieces cost 1 star
   ok(ST.streetBuild(d) === null && d.cafe.street === 0, 'no stars, no build');
@@ -660,10 +661,11 @@ const PACE = (() => {
   for (let k = 1; k < all.length; k++) ok(all[k] - all[k - 1] <= 3, `no build takes more than 3 levels (after L${all[k - 1]}: ${all[k] - all[k - 1]})`);
   // with the stars shared with the street a room past the Counter takes longer: 10-15 levels became 14-30 (rooms of 11
   // and 16 stars beside 18-star shops); the whole house (rooftop party, renovation) by ~L100 (was L57), with 2+ shops (residents first)
+  // R27: the shops now come on a schedule (RESIDENT_GATE), so a room waiting on a shop may take up to 36 levels (was 30)
   areaEnd.forEach((end, ai) => {
     const len = end - (ai ? areaEnd[ai - 1] : 0);
-    ok(ai === 0 ? len <= 13 : len >= 12 && len <= 30, // 12: the patio closes a little sooner once residents lead the street
-       `area ${C.areas[ai].id} takes ${len} levels (want ${ai ? '12-30' : '<= 13'})`);
+    ok(ai === 0 ? len <= 13 : len >= 12 && len <= 36, // 12: the patio closes a little sooner once residents lead the street
+       `area ${C.areas[ai].id} takes ${len} levels (want ${ai ? '12-36' : '<= 13'})`);
   });
   const shops = ST.unitOf(streetAt.filter((n) => n <= areaEnd.at(-1)).length);
   ok(areaEnd.at(-1) <= 110 && shops >= 2, `the whole house by L110 (after L${areaEnd.at(-1)}), with ${shops} shops on the street`);
@@ -671,7 +673,10 @@ const PACE = (() => {
   // milestones come two levels sooner than the R26 levelKind sim said: Luna L11 -> L10, first street piece L12 -> L10,
   // Bakery L18 -> L16, the Sunny Window L24 -> L22, the rooftop (whole house) L91 -> L89. Pinned so a content or price
   // change that moves them is a decision, not a drift
-  eq([arrive.luna, streetAt[0], bakery, areaEnd[1], areaEnd.at(-1)], [10, 10, 16, 22, 89], 'café pacing milestones: Luna, first street piece, Bakery, Window, rooftop');
+  // R27 shop schedule (review P3): Window L22 -> L29 and rooftop L89 -> L98, the price of Library L67 -> L27
+  eq([arrive.luna, streetAt[0], bakery, areaEnd[1], areaEnd.at(-1)], [10, 10, 16, 29, 98], 'café pacing milestones: Luna, first street piece, Bakery, Window, rooftop');
+  const shopAt = [1, 2, 3, 4, 5].map((k) => streetAt[k * ST.HOUSE_TASKS - 1]);
+  [[12, 16], [25, 30], [40, 45], [55, 60], [70, 80]].forEach(([lo, hi], k) => ok(shopAt[k] >= lo && shopAt[k] <= hi, `shop ${k + 1} is built in L${lo}-${hi} (after L${shopAt[k]})`));
   ok(arrive.luna <= streetAt[0], 'Luna moves in no later than the first street piece');
   console.log('  café pacing: residents after ' + Object.entries(arrive).map(([r, n]) => `L${n} ${r}`).join(', ') + '; areas done after L' + areaEnd.join(', L') + `; street from L${streetAt[0]}, Bakery after L${bakery}, ${shops} shops by the rooftop`);
 }
