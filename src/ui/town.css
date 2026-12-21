@@ -17,7 +17,7 @@ html:not(.hubwide) .vstreet .room.goaled { --g: 76px; } /* wide screens move the
 /* the right rail lies down in one row at the top and the title goes under it, so the shops get the room's height */
 .vstreet .rrail { flex-direction: row; align-items: flex-start; }
 #cafe.vstreet .fname { top: calc(112px + var(--safe-t)); }
-.street { position: absolute; inset: 0; z-index: 1; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scroll-padding-left: 20cqw; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x; -webkit-overflow-scrolling: touch; }
+.street { position: absolute; inset: 0; z-index: 1; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scroll-padding-left: 32cqw; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x; -webkit-overflow-scrolling: touch; }
 .street::-webkit-scrollbar { display: none; }
 .srow { position: relative; display: flex; align-items: flex-end; gap: calc(var(--w) * .06); box-sizing: border-box; height: 100%; width: max-content; min-width: 100%; padding: 0 calc(50cqw - var(--w) * .5) var(--g) 14px; }
 /* the road: the tileable sidewalk slab (the shops stand on its middle), the curb and cobbles, along the whole row */

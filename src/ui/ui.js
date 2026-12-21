@@ -381,7 +381,7 @@ function streetAfter(keep) {
     if (low) room.style.setProperty('--st', Math.round(low - room.getBoundingClientRect().top + 8) + 'px');
     if (sc.dataset.moved) return;
     const site = sc.querySelector('.sh.sc') || sc.querySelector('.sh.sr');
-    if (site) sc.scrollLeft = site.offsetLeft + site.offsetWidth / 2 - sc.clientWidth * .6; // at 60%, the snap point (town.css scroll-padding): the last shop built shows beside it
+    if (site) sc.scrollLeft = site.offsetLeft + site.offsetWidth / 2 - sc.clientWidth * .66; // at 66%, the snap point (town.css scroll-padding): the last shop built shows beside it
   };
   place();
   if (keep != null) { sc.scrollLeft = keep; sc.dataset.moved = 1; }
