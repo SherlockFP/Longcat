@@ -17,7 +17,7 @@
 // (WebGPU first, WebGL fallback, src/game/pixi-layer.js); Canvas2D stays the default and the fallback.
 import { IMG, artFor } from './assets.js';
 import { save } from '../kit/save.js';
-import { drawBody, sample, bodyShape } from './render.js';
+import { drawBody, sample, bodyShape, tailRoot } from './render.js';
 import { buildFar, buildNear, carrierShadow } from './render-depth.js';
 import { DIRS } from '../core/board.js';
 import { DOG_NEAR } from '../core/rules.js';
@@ -280,7 +280,7 @@ class Perf {
     ctx.restore();
     this.frame++;
     const n = g.vis ? g.vis.bench.length : 0;
-    const sig = `${g.W}x${g.H}@${g.dpr}|${g.board ? g.board.w + 'x' + g.board.h : '-'}|${g.ox},${g.oy},${g.cell}|${n}|${g.benchY}|${g.beltY}|${!!IMG['r7/bg_play_room']}${!!IMG['r7/table_top']}|${g.demo}|${art.key}`;
+    const sig = `${g.W}x${g.H}@${g.dpr}|${g.board ? g.board.w + 'x' + g.board.h : '-'}|${g.ox},${g.oy},${g.cell},${g.rugR}|${n}|${g.benchY}|${g.beltY}|${!!IMG['r7/bg_play_room']}${!!IMG['r7/table_top']}|${g.demo}|${art.key}`;
     if (sig !== this.sig || this.boardRef !== g.board) {
       this.sig = sig;
       this.boardRef = g.board;
@@ -458,10 +458,10 @@ class Perf {
   // ---- a still cat: soft shadow + live tail + baked body (canvas), or a Pixi sprite ----
   body(ctx, cat, path, a, b, st, o) {
     const g = this.g;
-    if ((ctx !== g.ctx && ctx !== this.bctx) || o.glow) return false; // R11: the split board layer has the board's DPR too
+    const pi = !!this.pixi;
+    if ((ctx !== g.ctx && ctx !== this.bctx) || (o.glow && pi)) return false; // R11: the split board layer has the board's DPR too
     const c = g.cell;
     const w = st.w;
-    const pi = !!this.pixi;
     let e = this.cats.get(path);
     const key = `${st.pal.name}|${w}|${a}|${b}|${g.dpr}|${pi}`;
     if (!e || e.key !== key) {
@@ -472,9 +472,16 @@ class Perf {
     }
     if (pi && this.pixi.cat(e, cat.id, this.frame)) return true;
     const d = g.dpr;
-    ctx.drawImage(e.shadow, e.x, e.y, e.shadow.width / d, e.shadow.height / d);
-    drawBody(ctx, path, a, b, { pal: st.pal, c, w, collar: st.collar, seed: cat.id * 3 + 1, wag: o.wag ?? g.wagOf(cat.id), part: 'tail' });
-    ctx.drawImage(e.body, e.x, e.y, e.body.width / d, e.body.height / d);
+    if (o.glow) drawBody(ctx, path, a, b, { pal: st.pal, c, w, glow: o.glow, part: 'glow' });
+    const at = (cv) => ctx.drawImage(cv, e.x, e.y, cv.width / d, cv.height / d);
+    at(e.shadow);
+    at(e.body);
+    const t = e.tail, wag = (o.wag ?? g.wagOf(cat.id)) * 0.3; // r27: the tail is a sprite too, turned at its root
+    ctx.save();
+    ctx.translate(t.x, t.y);
+    ctx.rotate(wag);
+    ctx.drawImage(t.cv, -t.r, -t.r, t.r * 2, t.r * 2);
+    ctx.restore();
     return true;
   }
 
@@ -487,58 +494,28 @@ class Perf {
       x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
       if (s >= b) break;
     }
-    const m = w * 0.7 + c * (withTail ? 0.75 : 0.25) + 6;
+    const m = w * 0.62 + 10;
     x0 = Math.floor(x0 - m); y0 = Math.floor(y0 - m); x1 = Math.ceil(x1 + m); y1 = Math.ceil(y1 + m);
     const cw = Math.max(1, Math.round((x1 - x0) * d)), ch = Math.max(1, Math.round((y1 - y0) * d));
     if (cw * ch > 4e6) return null;
-    const mk = () => { const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const k = cv.getContext('2d'); k.setTransform(d, 0, 0, d, -x0 * d, -y0 * d); return [cv, k]; };
-    const o = { pal: st.pal, c, w, collar: st.collar, seed, wag: 0 };
-    // soft contact shadow: the old hard stroke, blurred once here. The silhouette goes to a scratch canvas first (one
-    // opaque shape, no darker overlaps), then only its shadow lands (the image itself is drawn off-canvas)
-    const [sil, slk] = mk();
-    slk.strokeStyle = '#000';
-    slk.lineCap = slk.lineJoin = 'round';
-    slk.lineWidth = w + 4;
-    bodyShape(slk, path, a, b, c, st.pal);
+    const mk = (W = cw, H = ch, X = x0, Y = y0) => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const k = cv.getContext('2d'); k.setTransform(d, 0, 0, d, -X * d, -Y * d); return [cv, k]; };
+    const o = { pal: st.pal, c, w, seed };
+    // soft contact shadow, blurred once here: only the silhouette's shadow lands, the shape itself is drawn off-canvas
     const [sh, sk] = mk();
     const OFF = 4000;
-    sk.setTransform(1, 0, 0, 1, 0, 0);
-    sk.shadowColor = 'rgba(60,30,10,0.34)';
-    sk.shadowBlur = 5 * d;
-    sk.shadowOffsetX = -OFF * d;
-    sk.drawImage(sil, OFF * d - c * 0.06 * d, c * 0.09 * d);
+    sk.shadowColor = 'rgba(60,30,10,0.42)';
+    sk.shadowBlur = c * 0.16 * d;
+    sk.shadowOffsetX = (OFF - c * 0.05) * d;
+    sk.shadowOffsetY = c * 0.09 * d;
+    sk.translate(-OFF, 0);
+    sk.fill(bodyShape(path, a, b, c, w, 1.5));
     const [bd, bk] = mk();
     drawBody(bk, path, a, b, { ...o, part: withTail ? 'still' : 'body' });
-    // warm key light from the upper right, a touch cooler toward the belly
-    bk.save();
-    bk.globalCompositeOperation = 'source-atop';
-    const gr = bk.createLinearGradient(x1, y0, x0, y1);
-    gr.addColorStop(0, 'rgba(255,214,150,0.24)');
-    gr.addColorStop(0.55, 'rgba(255,214,150,0)');
-    gr.addColorStop(1, 'rgba(70,35,15,0.10)');
-    bk.fillStyle = gr;
-    bk.fillRect(x0, y0, x1 - x0, y1 - y0);
-    bk.restore();
-    // rim highlight: the silhouette minus itself nudged down-left leaves a thin crescent on the lit edge
-    const [rm, rk] = mk();
-    rk.lineCap = rk.lineJoin = 'round';
-    rk.strokeStyle = '#fff';
-    rk.lineWidth = w + 3;
-    bodyShape(rk, path, a, b, c, st.pal);
-    rk.globalCompositeOperation = 'destination-out';
-    rk.translate(-Math.max(1.2, w * 0.07), Math.max(1.2, w * 0.07));
-    bodyShape(rk, path, a, b, c, st.pal);
-    rk.setTransform(1, 0, 0, 1, 0, 0);
-    rk.globalCompositeOperation = 'source-in';
-    rk.fillStyle = 'rgba(255,246,222,0.55)';
-    rk.fillRect(0, 0, cw, ch);
-    bk.save();
-    bk.setTransform(1, 0, 0, 1, 0, 0);
-    bk.globalCompositeOperation = 'source-atop';
-    bk.drawImage(rm, 0, 0);
-    bk.restore();
+    const { x, y } = tailRoot(path, a, b, c), r = Math.ceil(c * 0.62);
+    const [tl, tk] = mk(Math.round(2 * r * d), Math.round(2 * r * d), x - r, y - r);
+    if (!withTail) drawBody(tk, path, a, b, { ...o, part: 'tail' });
     stats.sprites++;
-    return { shadow: sh, body: bd, x: x0, y: y0 };
+    return { shadow: sh, body: bd, x: x0, y: y0, tail: { cv: tl, x, y, r } };
   }
 
   // an image with its drop shadow baked once (the belt): drawn as one plain drawImage per frame

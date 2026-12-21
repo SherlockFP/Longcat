@@ -30,11 +30,11 @@ export function roomImage(art, onLoad) {
 
 const skins = {
   skin_candy: { shift: 0.28, pals: new Map() },
-  skin_galaxy: { shift: -0.3, pals: new Map() },
+  skin_galaxy: { night: true, pals: new Map() },
   skin_golden: { gold: [0.12, 0.1, 0.5], pals: new Map() }, // gold wash (base, mark, back light): the back turns gold, the colour stays
 };
-const GOLD = [255, 191, 46];
-const goldMix = (hex, k) => { const n = parseInt(hex.slice(1), 16); return '#' + [16, 8, 0].map((s, i) => Math.round(((n >> s) & 255) * (1 - k) + GOLD[i] * k).toString(16).padStart(2, '0')).join(''); };
+const mix = (a, b, k) => { const n = parseInt(a.slice(1), 16), m = parseInt(b.slice(1), 16); return '#' + [16, 8, 0].map((s) => Math.round(((n >> s) & 255) * (1 - k) + ((m >> s) & 255) * k).toString(16).padStart(2, '0')).join(''); };
+const goldMix = (hex, k) => mix(hex, '#ffbf2e', k);
 export function skinPal(pal, id = eq('skin')) {
   const skin = skins[id];
   if (!skin?.pals || pal === MYSTERY_PAL) return pal;
@@ -43,9 +43,9 @@ export function skinPal(pal, id = eq('skin')) {
     const g = skin.gold;
     styled = {
       ...pal, name: `${pal.name}~${id}`, skin: id,
-      base: g ? goldMix(pal.base, g[0]) : shade(pal.base, skin.shift, true),
-      mark: g ? goldMix(pal.mark, g[1]) : shade(pal.mark, skin.shift * 0.5, true),
-      light: g ? goldMix(pal.light, g[2]) : shade(pal.light, skin.shift, true),
+      ...(g ? { base: goldMix(pal.base, g[0]), mark: goldMix(pal.mark, g[1]), deep: goldMix(pal.deep, 0.25), light: goldMix(pal.light, g[2]) }
+        : skin.night ? { base: mix(pal.base, pal.deep, 0.75), mark: mix(pal.mark, pal.light, 0.7), deep: mix(pal.deep, '#140a3c', 0.6), light: pal.base } // the same colour at night: its own deep shade, never a grey one
+          : { base: shade(pal.base, skin.shift, true), mark: shade(pal.mark, skin.shift * 0.5, true), deep: shade(pal.deep, skin.shift, true), light: shade(pal.light, skin.shift, true) }),
     };
     skin.pals.set(pal.name, styled);
   }
@@ -55,7 +55,7 @@ export function skinPal(pal, id = eq('skin')) {
 // a short orange cat in a fur skin (shop tiles, shop stage, chest reveal), head at x, y
 export function drawSkinCat(ctx, x, y, size, skin, hat = 'hat_none') {
   const path = makePath([[x - size * 1.5, y], [x, y]]); // long enough that the fur shows past the head
-  drawBody(ctx, path, 0, path.len, { pal: skinPal(COLOR_PAL[0], skin), c: size * 0.9, w: size * 0.6, seed: 1 });
+  drawBody(ctx, path, 0, path.len, { pal: skinPal(COLOR_PAL[0], skin), c: size * 0.9, w: size * 0.7, seed: 1 });
   drawHead(ctx, 0, x, y, 0, size * 0.8, 1, { v: 0 });
   drawHat(ctx, x, y, 0, size * 0.8, 1, hat);
 }

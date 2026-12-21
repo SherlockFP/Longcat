@@ -25,17 +25,18 @@ export const COLLAR = { red: '#e53935', blue: '#1e88e5', green: '#43a047', purpl
 export const assetUrl = (name) =>
   typeof document !== 'undefined' ? new URL(`assets/${name}`, document.baseURI).href : `assets/${name}`;
 
-// v2: one fur color per carrier color (index = COLORS in core/board.js). pat: stripes | zigzag | dots | hearts | stars | clouds | spots | plain
+// one fur color per carrier color (index = COLORS in core/board.js), r27: read off the head art, so the body, the head and
+// the badges wear the same fur. deep: its shaded side. pat: stripes | zigzag | dots | hearts | stars | clouds | spots | diamonds
 export const COLOR_PAL = [
-  { name: 'orange', base: '#ff8a1f', mark: '#b8460a', light: '#ffc27a', pat: 'stripes' },
-  { name: 'blue', base: '#1d8ef5', mark: '#ffffff', light: '#8fcfff', pat: 'dots' }, // sky blue: far from the magenta-violet purple
-  { name: 'pink', base: '#ff7fb0', mark: '#b0104a', light: '#ffc0d8', pat: 'hearts' },
-  { name: 'green', base: '#72cf14', mark: '#2a6e04', light: '#b5f07c', pat: 'zigzag' }, // lime, warm side of green
-  { name: 'purple', base: '#b84cf0', mark: '#ffe45c', light: '#e2a9ff', pat: 'stars' }, // matches the head art's magenta-violet
-  { name: 'mint', base: '#36d6cc', mark: '#ffffff', light: '#a6f4ee', pat: 'clouds' }, // aqua (head art is hue-shifted to match), cool side of green
-  { name: 'yellow', base: '#ffd51f', mark: '#d9560a', light: '#fff09a', pat: 'spots' },
-  { name: 'red', base: '#f0383c', mark: '#ffffff', light: '#ff8f8f', pat: 'plain' },
+  { name: 'orange', base: '#f98d2f', mark: '#c94f12', light: '#ffc27a', deep: '#b23c06', pat: 'stripes' },
+  { name: 'blue', base: '#69b0ea', mark: '#2358b8', light: '#b4dcff', deep: '#1c54ac', pat: 'dots' },
+  { name: 'pink', base: '#fb7f98', mark: '#cf2646', light: '#ffc0d0', deep: '#bb2456', pat: 'hearts' },
+  { name: 'green', base: '#93cb45', mark: '#2c7a26', light: '#c9ee8a', deep: '#3c7d14', pat: 'zigzag' },
+  { name: 'purple', base: '#9450c6', mark: '#ffc12e', light: '#cf9cf0', deep: '#4d1c94', pat: 'stars' },
+  { name: 'mint', base: '#4fc6ad', mark: '#fdf3e2', light: '#a6f0de', deep: '#138069', pat: 'clouds' },
+  { name: 'yellow', base: '#fdc331', mark: '#e8761a', light: '#ffe894', deep: '#d47408', pat: 'spots' },
+  { name: 'red', base: '#df3634', mark: '#fdeed6', light: '#ff8f86', deep: '#8c0a22', pat: 'diamonds' },
 ];
 // mystery cat: a neutral grey cat with dark question marks until a neighbour leaves (no hue, never reads as a colour)
-export const MYSTERY_PAL = { name: 'mystery', base: '#a9aebb', mark: '#454c60', light: '#dfe2ea', pat: 'qmark' };
+export const MYSTERY_PAL = { name: 'mystery', base: '#a9aebb', mark: '#454c60', light: '#dfe2ea', deep: '#4c536b', pat: 'qmark' };
 export const NAVY = '#1d2b53';

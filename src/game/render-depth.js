@@ -73,7 +73,7 @@ export function buildNear(g, ctx, look) {
   // the belt throws a soft shadow on the wall below it (the carriers stand in front of the room)
   const belt = IMG['r7/belt_wood'];
   if (belt) {
-    const bw = W * 0.96, bh = bw * (belt.height / belt.width) * 0.72;
+    const bw = W * 0.96, bh = bw * (belt.height / belt.width) * 0.72 * g.beltK;
     softShadow(ctx, dpr, 'rgba(60,30,10,0.26)', 12, -4, 9, (k) => { g.rr(k, (W - bw) / 2 + 6, g.beltY - bh * 0.1, bw - 12, bh * 0.55, bh * 0.2); k.fill(); });
   }
   // a wide ambient shadow under the rug: the table sits in the room, not on it

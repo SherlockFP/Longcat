@@ -29,7 +29,7 @@ const CONFETTI = ['#ff7a1a', '#ffd43b', '#3fd0c4', '#ff6b9a', '#7c5cff', '#6bd36
 const RUN_EASE = 1.35; // sprint: fast launch, gentle brake into the carrier
 const rampD = (u) => 1 - Math.pow(1 - clamp(u, 0, 1), RUN_EASE);
 const LANE = 34; // px kept free above the booster bar for toasts
-const MSG_LANE = 24; // R24: extra px the r7 board keeps clear for a one-line notice (toast / order strip, ~30 px tall) above the booster bar
+const MSG_LANE = 32; // R24: px the r7 cells keep clear for a one-line notice (toast / order strip, ~31 px tall) above the booster bar
 const ARROW_AIR = 12; // R24: air between a lesson card and the exit arrows past the bottom row
 const PLAQUE_B = 47; // R11 pres: CSS bottom of the LEVEL plaque under the safe area (r7.css .hud-top2: 6px + a 42px row, the 40px plaque centred)
 const smooth = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
@@ -146,33 +146,39 @@ export class Game {
     let top = this.top;
     let bottom = this.bottom;
     const r7 = !!IMG['r7/table_top'];
-    this.rugR = r7 ? Math.round(clamp(15 * k, 13, 18)) : 0; // stitched rug rim around the tiles (r7 table_top 9-slice)
-    const padOut = r7 ? this.rugR + 5 : 10 + 6 + 3; // rug ring + fringe + a hair of air
-    const availW = W - 2 * (padOut + 3);
-    // tall boards: shrink the bench cushions and the air around them (down to 70%) until cells reach 40 CSS px; the
-    // carriers keep their size (they carry the colour queue the whole level is planned around)
+    const short = H < 700; // small phones: smaller booster buttons (r7.css) and, on tall boards, a more compact belt
+    let padOut;
+    // r27: cells first. Tighten the belt, the bench and the air around them step by step (f 1 down to 0.45) until cells
+    // reach 42 CSS px or the board's width is what limits them
     for (let f = 1; ; f -= 0.05) {
-      { // the home demo gets a compact belt + bench under the logo so it shows the real move (cat -> carrier)
-        if (this.demo) f = 0.74;
-        let hdr = this.demo ? this.top : this.safeT + (r7 ? 54 : 62) * k;
-        const cf = this.demo ? f : Math.max(h >= 11 && H < 700 ? 0.80 : 0.94, f);
-        this.cs = Math.min(92, (W - 24) / 3.25) * Math.min(1, k + 0.08) * 0.9 * cf; // carrier art size
-        if (r7 && !this.demo) hdr = Math.max(hdr, this.safeT + PLAQUE_B + 5 + this.cs * 0.093); // R11 pres: the front carrier's n/3 tag (its top sits 0.093 cs above hdr) stays 5px clear of the LEVEL plaque
-        this.sw = Math.min((this.cs / cf) * 1.05, (W - 16) / 3); // slots keep their spacing when the art shrinks
-        this.beltY = hdr + this.cs * 1.08; // room for the big front carrier
-        this.bw = Math.min(64, (W - 20) / 5.2) * Math.max(0.7, f);
-        this.benchY = this.beltY + (r7 ? 28 : 18) * f + this.bw * 0.46; // clear air between the belt and the cushions
-        top = this.benchY + this.bw * (r7 ? 0.5 : 0.4) + (r7 ? 2 : 6);
-        this.boardTop = top;
-        this.laneB = Math.max((r7 ? 80 : 84) * k, r7 ? 76 : 0) + this.safeB + (this.extraBottom || 0) * (r7 ? 0.55 : 1) + 2; // R24: r7 lane never below the booster bar's top (8 + 66 px) //  // r7: the hint is a bubble that may overlap the rug's bottom edge // CSS bottom of the toast lane above the booster bar (and the hint card)
-        bottom = this.demo ? this.bottom : this.laneB + (r7 ? 12 + MSG_LANE : LANE) + (this.tipExtra || 0); // R24: r7 reserves the one-line notice lane (MSG_LANE) so a toast / order strip never covers the bottom row // r7: toasts may sit over the rug's bottom edge; a 2-line hint lifts the board by its extra lines
+      if (this.demo) f = 0.74; // the home demo gets a compact belt + bench under the logo so it shows the real move (cat -> carrier)
+      this.rugR = !r7 ? 0 : !this.demo && (f < 0.9 || W / w < 47) ? 10 : Math.round(clamp(15 * k, 13, 18)); // stitched rug rim around the tiles (r7 table_top 9-slice), slim when cells need the room
+      padOut = r7 ? this.rugR + 3 : 10 + 6 + 3; // rug ring + fringe
+      let hdr = this.demo ? this.top : this.safeT + (r7 ? 54 : 62) * k;
+      const cf = this.demo ? f : Math.max(!short ? 0.86 : h >= 10 ? 0.68 : 0.8, f);
+      this.cs = Math.min(92, (W - 24) / 3.25) * Math.min(1, k + 0.08) * 0.9 * cf; // carrier art size
+      if (r7 && !this.demo) hdr = Math.max(hdr, this.safeT + PLAQUE_B + 5 + this.cs * 0.093); // R11 pres: the front carrier's n/3 tag (its top sits 0.093 cs above hdr) stays 5px clear of the LEVEL plaque
+      this.sw = Math.min((this.cs / cf) * 1.05, (W - 16) / 3); // slots keep their spacing when the art shrinks
+      this.beltY = hdr + this.cs * 1.08; // room for the big front carrier
+      this.beltK = this.demo ? 1 : clamp(f + 0.1, 0.7, 1); // the belt gets slimmer with the rest
+      this.bw = Math.min(64, (W - 20) / 5.2) * Math.max(0.58, f);
+      this.benchY = this.beltY + (r7 ? 28 : 18) * f + this.bw * 0.46; // clear air between the belt and the cushions
+      top = this.benchY + this.bw * (r7 ? 0.42 : 0.4) + (r7 ? 1 : 6);
+      this.boardTop = top;
+      // CSS bottom of the toast lane, just above the booster bar's top (r7.css: 8 + 66 px, 6 + 56 on a short phone)
+      this.laneB = (r7 ? (short ? 64 : Math.max(80 * k, 76)) : 84 * k) + this.safeB + (this.extraBottom ? (r7 ? 10 : this.extraBottom) : 0) + 2;
+      if (this.demo) bottom = this.bottom;
+      else if (!r7) bottom = this.laneB + LANE + (this.tipExtra || 0);
+      else {
+        // the cells end above the one-line notice lane (a toast / order strip may sit on the rug's rim, never on the bottom row)
+        bottom = this.laneB + MSG_LANE - padOut;
         // R11 fix round 1 (pres): the teaching card gets its own slot. Its box sits 8 px under the lane line (r7.css .tut) and
         // its tail pokes 10 px above it; the rug's rim may run under the card, the cells end above the tail
-        if (r7 && !this.demo && this.tutH) bottom = Math.max(bottom, this.laneB - 8 + this.tutH + 12 - padOut + ARROW_AIR); // R24: + air for the exit arrows past the bottom row
+        if (this.tutH) bottom = Math.max(bottom, this.laneB - 8 + this.tutH + 12 - padOut + ARROW_AIR); // R24: + air for the exit arrows past the bottom row
       }
-      const availH = H - top - bottom - 2 * padOut;
+      const availW = W - 2 * (padOut + 1), availH = H - top - bottom - 2 * padOut;
       this.cell = Math.max(16, Math.floor(Math.min(availW / w, availH / h, 74)));
-      if (this.demo || this.cell >= 40 || f < 0.72 || (availW / w < 40 && this.cell >= Math.floor(availW / w))) break; // a narrow board stops only when its width is what limits the cells (a 9-wide boss board is height-bound: it shrinks too)
+      if (this.demo || this.cell >= Math.min(42, Math.floor(availW / w)) || f < 0.47) break;
     }
     const c = this.cell;
     this.ox = Math.round((W - c * w) / 2);
@@ -1577,16 +1583,16 @@ export class Game {
     const ux = (bx - ax) / d, uy = (by - ay) / d;
     const pal = this.mv.hidden[mom.id] ? MYSTERY_PAL : COLOR_PAL[mom.color];
     const sag = this.calm ? 0 : Math.sin(this.clock * 2.4 + kit.id) * c * 0.03;
-    const x0 = ax + ux * c * 0.18, y0 = ay + uy * c * 0.18;
-    const x1 = bx - ux * c * 0.12, y1 = by - uy * c * 0.12;
+    const x0 = ax + ux * c * 0.3, y0 = ay + uy * c * 0.3; // from the kitten's crown to her rump
+    const x1 = bx - ux * c * 0.16, y1 = by - uy * c * 0.16;
     const mx = (x0 + x1) / 2 - uy * c * 0.08, my = (y0 + y1) / 2 + c * 0.1 + sag;
     ctx.save();
     ctx.lineCap = 'round';
-    ctx.strokeStyle = NAVY;
-    ctx.lineWidth = Math.max(4, c * 0.09);
+    ctx.strokeStyle = shade(pal.base, -0.5);
+    ctx.lineWidth = Math.max(4, c * 0.11);
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke();
-    ctx.strokeStyle = pal.base;
-    ctx.lineWidth = Math.max(2, c * 0.05);
+    ctx.strokeStyle = '#fff1dc';
+    ctx.lineWidth = Math.max(2, c * 0.06);
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke();
     // heart charm on the leash
     const hx = (x0 + 2 * mx + x1) / 4, hy = (y0 + 2 * my + y1) / 4;
@@ -1597,11 +1603,15 @@ export class Game {
     ctx.bezierCurveTo(-r * 1.5, -r * 0.1, -r * 0.7, -r * 1.25, 0, -r * 0.45);
     ctx.bezierCurveTo(r * 0.7, -r * 1.25, r * 1.5, -r * 0.1, 0, r * 0.95);
     ctx.closePath();
-    ctx.fillStyle = '#ff5d8f';
-    ctx.fill();
-    ctx.lineWidth = Math.max(2, c * 0.04);
-    ctx.strokeStyle = NAVY;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = shade(pal.base, -0.5);
+    ctx.lineWidth = Math.max(4, c * 0.13);
     ctx.stroke();
+    ctx.strokeStyle = '#fff1dc';
+    ctx.lineWidth = Math.max(2, c * 0.07);
+    ctx.stroke();
+    ctx.fillStyle = '#ff4f7f';
+    ctx.fill();
     ctx.restore();
   }
 
@@ -1798,7 +1808,7 @@ export class Game {
     const belt = IMG['r7/belt_wood'];
     if (belt) {
       // wooden toy belt with brass end rollers; the carriers stand on its top face
-      const bw = W * 0.96, bh = bw * (belt.height / belt.width) * 0.72;
+      const bw = W * 0.96, bh = bw * (belt.height / belt.width) * 0.72 * this.beltK;
       const kick = this.calm ? 0 : this.beltKick();
       if (this.pf && this.pf.belt(ctx, belt, (W - bw) / 2, y - bh * 0.3, bw, bh, ['rgba(60,30,10,0.25)', 8, -3, 4], kick)) return; // R11 juice: a baked layer, the kick by CSS
       if (this.pf && this.pf.shadowImage(ctx, belt, (W - bw) / 2 + kick, y - bh * 0.3, bw, bh, ['rgba(60,30,10,0.25)', 8, -3, 4])) return; // shadow baked once
@@ -2287,9 +2297,9 @@ export class Game {
     const pal = this.mv.hidden[cat.id] ? MYSTERY_PAL : COLOR_PAL[col];
     if (cat.kittenOf != null) {
       // a kitten is a smaller copy of its parent, same collar
-      return { pal, w: c * 0.46, head: c * 0.68, collar: null }; // the pair reads by the heart leash (drawTether); R17: smaller
+      return { pal, w: c * 0.54, head: c * 0.68 }; // the pair reads by the heart leash (drawTether); R17: smaller
     }
-    return { pal, w: c * (IMG['r7/tex_felt'] ? 0.7 : 0.66), head: c * 0.92, collar: null };
+    return { pal, w: c * 0.8, head: c * 0.92 };
   }
 
   // idle life: blink every few seconds, ear twitch, tail wag
@@ -2321,7 +2331,7 @@ export class Game {
     st.pal = skinPal(st.pal);
     const c = this.cell;
     if (!(o.still && this.pf && this.pf.body(ctx, cat, path, a, b, st, o))) drawBody(ctx, path, a, b, {
-      pal: st.pal, c, w: st.w * (o.wScale || 1), alpha: o.alpha, glow: o.glow, collar: st.collar, seed: cat.id * 3 + 1,
+      pal: st.pal, c, w: st.w * (o.wScale || 1), alpha: o.alpha, glow: o.glow, seed: cat.id * 3 + 1,
       run: o.run, wag: o.wag ?? this.wagOf(cat.id),
       lite: o.lite,
     });
@@ -2577,7 +2587,7 @@ export class Game {
     const d = this.runDist(a, t);
     const cats = this.board.cats;
     // crouch: low and wide for a beat, then the spring releases it over the first 80 ms of the run
-    const squash = this.calm ? 1 : t < ANT ? 1 + 0.32 * Math.sin((t / ANT) * Math.PI * 0.5) : 1 + 0.32 * (1 - smooth((t - ANT) / 0.08));
+    const squash = this.calm ? 1 : t < ANT ? 1 + 0.14 * Math.sin((t / ANT) * Math.PI * 0.5) : 1 + 0.14 * (1 - smooth((t - ANT) / 0.08));
     for (const m of a.members) {
       const len = m.len;
       const arrived = this.clock >= m.arrAt;
@@ -2774,7 +2784,7 @@ export class Game {
     } else {
       const u = t - 0.1;
       e = a.emax * 0.9 * Math.exp(-6 * u) * Math.cos(11 * u);
-      ws = 1 + 0.3 * Math.exp(-7 * u) - 0.1 * Math.exp(-14 * u);
+      ws = 1 + 0.16 * Math.exp(-7 * u) - 0.1 * Math.exp(-14 * u);
     }
     const b = Math.max(0.2 * c, L + e);
     if (t < 0.7 && a.blockerCell) {

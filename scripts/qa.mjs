@@ -2406,8 +2406,6 @@ try {
     await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 3, mobile: true });
     await ev(`localStorage.setItem("lco_save", JSON.stringify({ v: 9, level: 220, coins: 500, meta: { sessions: 5 }, settings: { lang: 'en', sound: false, music: false, haptics: false } }))`);
     await boot();
-    const unshaped = await ev('import("/src/game/breeds.js").then(async (b) => { const r = await import("/src/game/render.js"); return [...b.COLOR_PAL, b.MYSTERY_PAL].filter((p) => !r.shaped(p)).map((p) => p.name); })');
-    if (unshaped.length) throw new Error('appeal: every breed should have the shaped body: ' + unshaped.join(', '));
     await qa('level(60)'); await sleep(800);
     if ((await qa('appealBoard()')) !== 12) throw new Error('appeal: the showcase board should hold 12 cats');
     await sleep(1200);

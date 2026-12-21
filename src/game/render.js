@@ -9,12 +9,12 @@ export function shade(hex, f, asHex = false) {
   if (asHex) return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
   return `rgb(${r | 0},${g | 0},${b | 0})`;
 }
-// R11 fix round 2: a colour u of the way from hex a to hex b (opaque, so overlapping strokes never darken)
-function mixHex(a, b, u) {
+// a colour u of the way from hex a to hex b (opaque: nested layers never darken where they overlap)
+const mixHex = (a, b, u) => {
   const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16);
   const ch = (sh) => Math.round(((x >> sh) & 255) * (1 - u) + ((y >> sh) & 255) * u);
   return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
-}
+};
 
 // ---- arc-length path ----
 // sharp right-angle corners become round bends (radius ~ half a cell) so bodies read as soft curvy cats
@@ -30,10 +30,12 @@ function roundCorners(pts) {
     const r = Math.min(l1, l2) * 0.5;
     const p0 = [b[0] + (a[0] - b[0]) * (r / l1), b[1] + (a[1] - b[1]) * (r / l1)];
     const p1 = [b[0] + (c[0] - b[0]) * (r / l2), b[1] + (c[1] - b[1]) * (r / l2)];
-    idx.push(out.length + 3);
-    for (let k = 0; k <= 6; k++) {
-      const u = k / 6, v = 1 - u;
-      out.push([v * v * p0[0] + 2 * u * v * b[0] + u * u * p1[0], v * v * p0[1] + 2 * u * v * b[1] + u * u * p1[1]]);
+    idx.push(out.length + 4);
+    // a true quarter circle: centre q, from p0 to p1 (a quadratic bends tighter in the middle and pinches a fat body)
+    const q = [p0[0] + p1[0] - b[0], p0[1] + p1[1] - b[1]];
+    for (let k = 0; k <= 8; k++) {
+      const t = (k / 8) * (Math.PI / 2), cs = Math.cos(t), sn = Math.sin(t);
+      out.push([q[0] + (p0[0] - q[0]) * cs + (p1[0] - q[0]) * sn, q[1] + (p0[1] - q[1]) * cs + (p1[1] - q[1]) * sn]);
     }
   }
   idx.push(out.length);
@@ -73,65 +75,38 @@ function strokeSlice(ctx, path, a, b) {
   ctx.stroke();
 }
 
-// stroke a body window with the current width, narrowing to 80% over the last cell at the rump (path start)
-let feltPat = null;
-function strokeTaper(ctx, path, a, b, c) {
-  const lw = ctx.lineWidth;
-  const t = Math.min(b - a, c * 0.7);
-  if (t < c * 0.2) { strokeSlice(ctx, path, a, b); return; }
-  strokeSlice(ctx, path, a + t, b);
-  const N = 4;
-  for (let k = 0; k < N; k++) {
-    ctx.lineWidth = lw * (0.8 + 0.2 * ((k + 1) / N));
-    strokeSlice(ctx, path, a + (t * k) / N, a + (t * (k + 1)) / N + 0.5);
+// ---- the plush body's silhouette (r27) ----
+// one fat width along the whole cat, easing down to 88% only round the rump
+export const RUMP = 0.2; // the rump sits this far (cells) up from the tail cell's centre: the curled tail fits behind it
+const rumpAt = (a, b, c) => a + Math.min(c * RUMP, (b - a) * 0.3);
+const prof = (s, a, c) => { const u = Math.max(0, Math.min(1, (s - a) / (c * 0.7))); return 0.88 + 0.12 * u * (2 - u); };
+// The outline as points [x, y, nx, ny, lit, hw] (on the edge, outward normal, how much it faces the light from the upper
+// right, half width): down one flank from the head, round the rump, up the other flank. Every fur layer is built on it
+function hull(path, a, b, c, w, step = Math.max(1.5, w * 0.08)) {
+  const a1 = rumpAt(a, b, c), A = [], B = [], cap = [];
+  const at = (x, y, nx, ny, hw) => [x + nx * hw, y + ny * hw, nx, ny, (nx - ny) * 0.707, hw];
+  for (let s = a1; ; s += step) {
+    const q = Math.min(s, b), p = sample(path, q), hw = (w / 2) * prof(q, a1, c);
+    A.push(at(p.x, p.y, p.ty, -p.tx, hw));
+    B.push(at(p.x, p.y, -p.ty, p.tx, hw));
+    if (q >= b) break;
   }
-  ctx.lineWidth = lw;
+  const p = sample(path, a1), hw = (w / 2) * prof(a1, a1, c), t0 = Math.atan2(-p.tx, p.ty), n = Math.ceil((Math.PI * hw) / step);
+  for (let i = 1; i < n; i++) { const t = t0 - (Math.PI * i) / n; cap.push(at(p.x, p.y, Math.cos(t), Math.sin(t), hw)); }
+  const e = A.reverse().concat(cap, B);
+  e.end = sample(path, b);
+  return e;
 }
-
-// R11 fix 2 (appeal): the orange tabby at board scale is a cat, not a striped tube: shoulders just behind the head, a
-// rounder belly in between, the rump tapering to 72%. The profile follows the body (distance from the rump and from
-// the head), never the cell path, so a long straight run and a tight bend read the same. shaped(pal) picks the breeds
-// that get it: R11 appeal gives every breed the tabby's body (hearts, dots, zigzag, stars, clouds, spots, plain, mystery).
-export const shaped = (pal) => !!pal;
-// radius factor at arc length s of the window a..b (1 = the plain stroke): rump taper + shoulder and belly swell
-function prof(s, a, b, c) {
-  const r = s - a, h = b - s;
-  const u = Math.min(1, r / (c * 0.85));
-  const taper = 0.72 + 0.28 * u * u * (3 - 2 * u);
-  const g = (x, m, sd) => Math.exp(-((x - m) * (x - m)) / (sd * sd));
-  const shoulder = b - a > c * 1.1 ? 0.14 * g(h, c * 0.58, c * 0.28) : 0;
-  const hips = a + c * 0.7, sh = b - c * 0.58;
-  const gap = sh - hips;
-  const belly = gap > c * 0.35 ? 0.1 * g(s, (hips + sh) / 2, Math.max(c * 0.3, gap * 0.4)) : 0;
-  return taper + shoulder + belly;
+// the closed outline, grown by `grow` px
+function outline(e, grow = 0) {
+  const P = new Path2D();
+  for (const [x, y, nx, ny] of e) P.lineTo(x + nx * grow, y + ny * grow);
+  const t = Math.atan2(e.end.ty, e.end.tx);
+  P.arc(e.end.x, e.end.y, e[0][5] + grow, t + Math.PI / 2, t - Math.PI / 2, true); // under the head
+  P.closePath();
+  return P;
 }
-// the shaped silhouette at the current stroke width, filled with the current stroke style: a union of discs along
-// the window (one fill, so translucent layers never double up where discs overlap, and bends stay round)
-// (s0..s1 = a band inside the window that keeps the window's profile: the back sheen widens over the belly too)
-function discs(g, path, a, b, c, hw, s0 = a, s1 = b) {
-  const step = Math.max(1.2, hw * 0.32);
-  for (let s = s0; ; s += step) {
-    const q = Math.min(s, s1);
-    const p = sample(path, q);
-    const r = hw * prof(q, a, b, c);
-    g.moveTo(p.x + r, p.y);
-    g.arc(p.x, p.y, r, 0, Math.PI * 2);
-    if (q >= s1) break;
-  }
-}
-function fillShape(ctx, path, a, b, c, s0 = a, s1 = b) {
-  ctx.save();
-  ctx.fillStyle = ctx.strokeStyle;
-  ctx.beginPath();
-  discs(ctx, path, a, b, c, ctx.lineWidth / 2, s0, s1);
-  ctx.fill();
-  ctx.restore();
-}
-// half-width of the shaped body at s (stripes wrap to it)
-const shapeHw = (w, s, a, b, c) => (w / 2) * prof(s, a, b, c);
-
-// a body window's silhouette with the current stroke style and width (perf bakes: shadows, rim light)
-export function bodyShape(ctx, path, a, b, c, pal) { if (shaped(pal)) fillShape(ctx, path, a, b, c); else strokeTaper(ctx, path, a, b, c); }
+export const bodyShape = (path, a, b, c, w, grow = 0) => outline(hull(path, a, b, c, w), grow);
 
 // ---- shapes ----
 export function heart(ctx, x, y, r) {
@@ -153,9 +128,16 @@ function star(ctx, x, y, r) {
 }
 function cloud(ctx, x, y, r) {
   ctx.beginPath();
-  ctx.arc(x - r * 0.6, y + r * 0.2, r * 0.55, 0, Math.PI * 2);
-  ctx.arc(x + r * 0.6, y + r * 0.2, r * 0.55, 0, Math.PI * 2);
-  ctx.arc(x, y - r * 0.15, r * 0.7, 0, Math.PI * 2);
+  for (const [dx, dy, q] of [[-0.72, 0.2, 0.42], [-0.22, -0.2, 0.56], [0.36, -0.08, 0.48], [0.8, 0.24, 0.38], [0.05, 0.2, 0.44]]) {
+    ctx.moveTo(x + (dx + q) * r, y + dy * r);
+    ctx.arc(x + dx * r, y + dy * r, q * r, 0, Math.PI * 2);
+  }
+  ctx.fill();
+}
+function diamond(ctx, x, y, r) {
+  ctx.beginPath();
+  ctx.moveTo(x, y - r); ctx.lineTo(x + r * 0.72, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r * 0.72, y);
+  ctx.closePath();
   ctx.fill();
 }
 export function disc(ctx, x, y, r) {
@@ -164,111 +146,195 @@ export function disc(ctx, x, y, r) {
   ctx.fill();
 }
 
-// [start offset (cells), spacing (cells)] per pattern
-function patGap(kind) {
-  switch (kind) {
-    case 'stripes': return [0.2, 0.46];
-    case 'zigzag': return [0.2, 0.4];
-    case 'dots': return [0.15, 0.42];
-    case 'hearts': return [0.2, 0.64];
-    case 'stars': return [0.2, 0.58];
-    case 'clouds': return [0.22, 0.62];
-    case 'spots': return [0.15, 0.52];
-    case 'qmark': return [0.2, 0.55];
-    default: return [1, 99];
+// ---- body ----
+// r27: one plush animal. The body wears the head art's needle felt: the same fur and marking colours, a fine fibre
+// grain, a fuzzy edge, felt markings with a little thickness, and one soft light from the upper right.
+const CREAM = '#fbe6d2'; // the head art's paws
+
+// a tile of tiny felt fibres, light and dark (made once), drawn at one tile px per device px
+let fibre = null;
+function fibres(ctx) {
+  if (!fibre) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 128;
+    const g = cv.getContext('2d');
+    let r = 11;
+    const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+    g.lineCap = 'round';
+    for (const [col, n, lw] of [['rgba(70,10,20,0.045)', 1300, 1.3], ['rgba(255,250,235,0.06)', 1400, 1.1], ['rgba(70,10,20,0.07)', 900, 0.7], ['rgba(255,250,235,0.10)', 900, 0.7]]) {
+      g.strokeStyle = col;
+      g.lineWidth = lw;
+      for (let i = 0; i < n; i++) {
+        const x = rnd() * 128, y = rnd() * 128, t = rnd() * Math.PI * 2, l = 1.5 + rnd() * 3, k = (rnd() - 0.5) * 3;
+        const dx = Math.cos(t) * l, dy = Math.sin(t) * l;
+        for (const ox of x + dx > 122 ? [0, -128] : x + dx < 6 ? [0, 128] : [0]) for (const oy of y + dy > 122 ? [0, -128] : y + dy < 6 ? [0, 128] : [0]) {
+          g.beginPath();
+          g.moveTo(x + ox, y + oy);
+          g.quadraticCurveTo(x + ox + dx / 2 - dy * 0.15 * k, y + oy + dy / 2 + dx * 0.15 * k, x + ox + dx, y + oy + dy);
+          g.stroke();
+        }
+      }
+    }
+    fibre = cv;
   }
+  const pat = ctx.createPattern(fibre, 'repeat');
+  const k = 1 / (Math.abs(ctx.getTransform().a) || 1);
+  pat.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0]));
+  return pat;
 }
 
-// ---- body ----
-// Tail behind the rump: a tapering curve that bends to one side, white tip at the far end. Drawn before the
-// body so its root hides under the round rump (never a knot over the fur).
-function drawTail(ctx, path, a, o, rim = NAVY) {
-  const { pal, w, c } = o;
-  const p = sample(path, a);
-  const bx = -p.tx, by = -p.ty; // backward along the body
-  const nx = -by, ny = bx;
-  const side = (o.seed || 0) % 2 ? 1 : -1;
-  const bend = side * (0.75 + (o.wag || 0) * 0.55);
-  const L = c * 0.62;
-  const x0 = p.x, y0 = p.y;
-  const cx = p.x + bx * L * 0.95, cy = p.y + by * L * 0.95;
-  const ex = p.x + bx * L * 0.85 + nx * L * bend * 0.6, ey = p.y + by * L * 0.85 + ny * L * bend * 0.6;
-  const N = 10;
-  const pt = (u) => {
-    const v = 1 - u;
-    return [v * v * x0 + 2 * u * v * cx + u * u * ex, v * v * y0 + 2 * u * v * cy + u * u * ey];
-  };
-  const wid = (u) => w * (0.46 - 0.3 * u); // thick root, slim tip: a tail, not a pipe
+// short fur sticking out all round the outline, combed toward the tail; the lit upper-right edge is a lighter shade
+function fuzz(ctx, e, w, col, lit) {
+  const step = Math.max(0.7, w * 0.026), half = e.length / 2;
   ctx.lineCap = 'round';
-  for (const pass of [0, 1, 2]) {
-    for (let k = 0; k < N; k++) {
-      const u0 = k / N, u1 = (k + 1) / N;
-      if (pass === 2 && u0 < 0.7) continue;
-      const [ax, ay] = pt(u0), [qx, qy] = pt(u1);
-      ctx.strokeStyle = pass === 0 ? rim : pass === 1 ? pal.base : '#ffffff';
-      ctx.lineWidth = wid(u1) + (pass === 0 ? (rim === NAVY ? 6 : 3) : 0);
+  ctx.lineWidth = Math.max(0.55, w * 0.02);
+  const P = [new Path2D(), new Path2D()];
+  for (let i = 1, k = 0; i < e.length; i++) {
+    const [ax, ay, nx, ny, l] = e[i - 1], [bx, by] = e[i], d = Math.hypot(bx - ax, by - ay) || 1, sg = i < half ? 1 : -1;
+    const ux = ((bx - ax) / d) * sg, uy = ((by - ay) / d) * sg; // toward the rump on both flanks
+    for (let t = 0; t < d; t += step, k++) {
+      const h = Math.abs(Math.sin(k * 12.9898) * 43758.5) % 1, len = w * (0.01 + 0.036 * h * h), q = len * (0.3 + 1.6 * ((h * 7) % 1));
+      const x = ax + ((bx - ax) * t) / d, y = ay + ((by - ay) * t) / d, o = P[l > 0.5 ? 1 : 0];
+      o.moveTo(x - nx * w * 0.03, y - ny * w * 0.03);
+      o.lineTo(x + nx * len + ux * q, y + ny * len + uy * q);
+    }
+  }
+  ctx.strokeStyle = col; ctx.stroke(P[0]);
+  ctx.strokeStyle = lit; ctx.stroke(P[1]);
+}
+
+// The tail grows out of the rump and curls round one hip, inside its own cell: thick, fuzzy, with a cream tip.
+// tailRoot = where it turns when it wags.
+export function tailRoot(path, a, b, c) {
+  const p = sample(path, rumpAt(a, b, c));
+  return { x: p.x - p.tx * c * 0.2, y: p.y - p.ty * c * 0.2, p };
+}
+function drawTail(ctx, path, a, b, o, rim) {
+  const { pal, c } = o;
+  const k = o.w / (c * 0.8); // a kitten's tail is as small as the rest of it
+  const { x, y, p } = tailRoot(path, a, b, c);
+  const sg = (o.seed || 0) % 2 ? 1 : -1;
+  // local frame: u = back from the root, v = toward the hip it curls round (cells)
+  const at = (u, v) => [x + (-p.tx * u - p.ty * sg * v) * c * k, y + (-p.ty * u + p.tx * sg * v) * c * k];
+  const A = [[-0.02, -0.12], [0.3, -0.14], [0.33, 0.3], [0.02, 0.37]];
+  const N = 14, P = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, m = 1 - t, q = [m * m * m, 3 * m * m * t, 3 * m * t * t, t * t * t];
+    P.push(at(q.reduce((z, e, j) => z + e * A[j][0], 0), q.reduce((z, e, j) => z + e * A[j][1], 0)));
+  }
+  const wid = (i) => c * k * (0.15 + 0.07 * Math.sin((Math.PI * Math.min(1, (i / N) * 1.25)) / 1.3));
+  const run = (col, i0, i1, f, g, dx = 0, dy = 0) => {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    for (let i = i0; i < i1; i += o.lite ? 0.6 : 0.25) {
+      const j = Math.floor(i), e = i - j, [ax, ay] = P[j], [bx, by] = P[Math.min(N, j + 1)], r = (wid(i) * f) / 2 + g;
+      const px = ax + (bx - ax) * e + dx, py = ay + (by - ay) * e + dy;
+      ctx.moveTo(px + r, py);
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+  };
+  const tip = 9.6;
+  if (!o.lite) run('rgba(60,30,10,0.22)', 0, N, 1, 1.4, -c * 0.02, c * 0.035);
+  run(rim, 0, N, 1, 0.9);
+  if (!o.lite) { // fuzzy: hairs combed toward the tip
+    ctx.lineCap = 'round';
+    ctx.lineWidth = Math.max(0.5, c * 0.018);
+    for (const [col, i0, i1] of [[rim, 2, tip], ['#dcb9a0', tip, N]]) {
+      ctx.strokeStyle = col;
       ctx.beginPath();
-      ctx.moveTo(ax, ay);
-      ctx.lineTo(qx, qy);
+      for (let i = i0; i < i1; i += 0.16) {
+        const j = Math.floor(i), [ax, ay] = P[j], [bx, by] = P[j + 1], d = Math.hypot(bx - ax, by - ay) || 1;
+        const tx = (bx - ax) / d, ty = (by - ay) / d, px = ax + (bx - ax) * (i - j), py = ay + (by - ay) * (i - j), r = wid(i) / 2, l = c * k * (0.015 + 0.03 * (((i * 100) % 7) / 7));
+        for (const e of [-1, 1]) { ctx.moveTo(px - ty * e * r, py + tx * e * r); ctx.lineTo(px - ty * e * (r + l) + tx * l, py + tx * e * (r + l) + ty * l); }
+      }
       ctx.stroke();
     }
   }
-}
-
-// a tiny tiled knit texture: rows of soft "v" stitches plus speckle noise (made once, in code)
-let knitPat = null;
-function knitPattern(ctx) {
-  if (knitPat !== null) return knitPat;
-  try {
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = 24;
-    const g = cv.getContext('2d');
-    g.fillStyle = '#808080';
-    g.fillRect(0, 0, 24, 24);
-    g.lineCap = 'round';
-    for (let y = 0; y < 24; y += 6) for (let x = 0; x < 24; x += 6) {
-      g.strokeStyle = 'rgba(255,255,255,0.45)';
-      g.lineWidth = 1.3;
-      g.beginPath(); g.moveTo(x + 0.8, y + 1); g.lineTo(x + 3, y + 4.6); g.lineTo(x + 5.2, y + 1); g.stroke();
-      g.strokeStyle = 'rgba(0,0,0,0.35)';
-      g.lineWidth = 0.9;
-      g.beginPath(); g.moveTo(x + 3, y + 5.2); g.lineTo(x + 3, y + 5.8); g.stroke();
-    }
-    let r = 7;
-    for (let i = 0; i < 90; i++) {
-      r = (r * 9301 + 49297) % 233280;
-      const v = r / 233280;
-      g.fillStyle = v > 0.5 ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.3)';
-      g.fillRect((i * 37 + v * 13) % 24, (i * 11 + v * 29) % 24, 1, 1);
-    }
-    knitPat = ctx.createPattern(cv, 'repeat');
-  } catch { knitPat = undefined; }
-  return knitPat;
-}
-
-// running stitches just inside both edges of a body window (offset polylines, dashed)
-function seam(ctx, path, a, b, w, c, al, shp) {
-  const s0 = a + c * 0.18, s1 = b - c * 0.42;
-  if (s1 - s0 < c * 0.3) return;
-  const step = Math.max(2, c * 0.07);
-  const taper = Math.min(b - a, c * 0.7);
-  ctx.save();
-  ctx.globalAlpha = al * 0.8;
-  ctx.strokeStyle = 'rgba(255,246,226,0.95)';
-  ctx.lineWidth = Math.max(1, w * 0.045);
-  ctx.setLineDash([Math.max(2.4, w * 0.1), Math.max(2.4, w * 0.09)]);
-  ctx.lineCap = 'round';
-  for (const sg of [-1, 1]) {
-    ctx.beginPath();
-    for (let s = s0; s <= s1; s += step) {
-      const p = sample(path, s);
-      const k = shp ? prof(s, a, b, c) : s - a < taper ? 0.8 + 0.2 * ((s - a) / taper) : 1;
-      const off = (w * 0.5 * k - w * 0.13) * sg;
-      if (s === s0) ctx.moveTo(p.x - p.ty * off, p.y + p.tx * off); else ctx.lineTo(p.x - p.ty * off, p.y + p.tx * off);
-    }
-    ctx.stroke();
+  const lx = c * k * 0.012, ly = -c * k * 0.016;
+  run(mixHex(pal.base, pal.deep, 0.3), 0, tip + 0.6, 1, 0);
+  run(CREAM, tip, N, 1, 0);
+  for (const [f, u] of o.lite ? [[0.6, 0.2]] : [[0.76, 0], [0.5, 0.25], [0.25, 0.55]]) {
+    run(mixHex(pal.base, pal.light, u), 0.4, tip + 0.3, f, 0, lx, ly * (2 - f));
+    run(mixHex(CREAM, '#ffffff', 0.3 + u), tip + 0.3, N - 0.4, f, 0, lx, ly * (2 - f));
   }
-  ctx.restore();
+}
+
+// two cream hind paws peeking out beside the rump, toes back
+function hindPaws(ctx, path, a, b, c, w) {
+  const s = rumpAt(a, b, c), p = sample(path, s + c * 0.04), k = w / (c * 0.8);
+  for (const sg of [-1, 1]) {
+    ctx.save();
+    ctx.translate(p.x - p.ty * sg * w * 0.5, p.y + p.tx * sg * w * 0.5);
+    ctx.rotate(Math.atan2(-p.ty, -p.tx) - sg * 0.35);
+    const oval = (col, g, dx = 0) => { ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(dx, 0, c * k * 0.17 + g, c * k * 0.12 + g, 0, 0, Math.PI * 2); ctx.fill(); };
+    oval('rgba(60,30,10,0.18)', 2.2);
+    oval('#a96f5a', 0.8);
+    oval('#f3c9b5', 0);
+    oval('#fff0e4', -c * k * 0.022, c * k * 0.008);
+    ctx.strokeStyle = 'rgba(170,110,90,0.7)';
+    ctx.lineWidth = Math.max(0.7, c * k * 0.022);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const e of [-0.035, 0.035]) { ctx.moveTo(c * k * 0.09, e * c * k); ctx.lineTo(c * k * 0.15, e * c * k * 1.2); }
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+// felt markings, anchored to the body (from the rump), whole and upright like the ones on the head: one big mark on
+// the back, then a pair of small ones on the flanks. Every breed keeps its own pattern (colour is never the only cue)
+const MARK = { dots: [disc, 0.17, 0.1], hearts: [heart, 0.21, 0.12], stars: [star, 0.27, 0.14], clouds: [cloud, 0.21, 0.12], spots: [disc, 0.2, 0.09], diamonds: [diamond, 0.27, 0.15] };
+function markings(ctx, path, a, b, o) {
+  const { pal, w, c } = o;
+  const a1 = rumpAt(a, b, c), end = Math.max(a1 + c * 0.2, b - c * 0.68); // the head covers the rest
+  const paint = (dx, dy, col) => {
+    ctx.save();
+    ctx.translate(dx, dy);
+    ctx.fillStyle = ctx.strokeStyle = col;
+    if (pal.pat === 'stripes') {
+      let i = 0;
+      for (let s = a1 - w * 0.12; s < b - c * 0.3; s += c * 0.27, i++) { // tabby bands wrapping the back, thick on the spine
+        const p = sample(path, s), hw = w * 0.56, nx = -p.ty, ny = p.tx, th = w * (i % 2 ? 0.085 : 0.14), bow = w * 0.16;
+        const q = (n, f) => [p.x + nx * hw * n + p.tx * f, p.y + ny * hw * n + p.ty * f];
+        ctx.beginPath();
+        ctx.moveTo(...q(-1, -bow));
+        ctx.quadraticCurveTo(...q(0, bow + th), ...q(1, -bow));
+        ctx.quadraticCurveTo(...q(0, bow - th), ...q(-1, -bow));
+        ctx.fill();
+      }
+    } else if (pal.pat === 'zigzag') { // one bold zigzag down the back
+      ctx.lineWidth = w * 0.16;
+      ctx.lineJoin = 'miter';
+      ctx.lineCap = 'butt';
+      ctx.beginPath();
+      let j = 0;
+      for (let s = a1 - c * 0.12; s < b - c * 0.1; s += c * 0.27, j++) {
+        const p = sample(path, s), q0 = sample(path, s - c * 0.25), q1 = sample(path, s + c * 0.25);
+        const off = (j % 2 ? 1 : -1) * w * (0.11 + 0.12 * Math.max(0, q0.tx * q1.tx + q0.ty * q1.ty)); // calmer round a bend, where the teeth would bunch up
+        ctx.lineTo(p.x - p.ty * off, p.y + p.tx * off);
+      }
+      ctx.stroke();
+    } else if (pal.pat === 'qmark') {
+      ctx.font = `700 ${w * 0.62}px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let s = a1 + c * 0.15; s < end; s += c * 0.52) { const p = sample(path, s); ctx.fillText('?', p.x, p.y + w * 0.03); }
+    } else {
+      const [fn, big, small] = MARK[pal.pat];
+      let i = 0;
+      const n = Math.round((end - a1 - c * 0.12) / (c * 0.4)), gap = n ? (end - a1 - c * 0.12) / n : 0; // whole marks from rump to shoulders
+      for (; i <= n; i++) {
+        const p = sample(path, a1 + c * 0.12 + i * gap), sd = (i >> 1) % 2 ? 1 : -1;
+        const put = (off, r) => fn(ctx, p.x - p.ty * off * w, p.y + p.tx * off * w, w * r);
+        if (i % 2 === 0) put(sd * 0.05, big);
+        else { put(-0.27, small); put(0.27, small * 1.1); }
+      }
+    }
+    ctx.restore();
+  };
+  if (!o.lite) paint(-w * 0.012, w * 0.035, mixHex(pal.base, pal.deep, 0.75)); // the felt has thickness
+  paint(0, 0, pal.mark);
 }
 
 // A few small accents along the body spline, under the breed's markings. Still cats are baked (perf.js), so the
@@ -278,14 +344,14 @@ function drawFur(ctx, path, a, b, c, w, skin) {
   if (span <= 0) return;
   const swirl = skin === 'skin_candy';
   const gold = skin === 'skin_golden';
-  if (gold) { // a gold-leaf sheen stripe along the back
+  if (gold) { // a gold-leaf sheen along the lit ridge of the back
     ctx.save();
-    ctx.strokeStyle = 'rgba(255,206,64,0.85)';
-    ctx.lineWidth = w * 0.11;
+    ctx.strokeStyle = 'rgba(255,214,84,0.8)';
+    ctx.lineWidth = w * 0.09;
     ctx.beginPath();
-    for (let i = 0; i <= 12; i++) {
-      const p = sample(path, a + span * i / 12), off = -w * 0.16;
-      if (i) ctx.lineTo(p.x - p.ty * off, p.y + p.tx * off); else ctx.moveTo(p.x - p.ty * off, p.y + p.tx * off);
+    for (let q = a; q <= a + span; q += w * 0.12) {
+      const p = sample(path, q), k = (p.ty + p.tx) * 0.17 * w;
+      ctx.lineTo(p.x + p.ty * k, p.y - p.tx * k);
     }
     ctx.stroke();
     ctx.restore();
@@ -327,53 +393,49 @@ function drawFur(ctx, path, a, b, c, w, skin) {
   ctx.fill();
 }
 
-// o: { pal (COLOR_PAL entry), c (cell px), w (body width px), alpha, glow, collar, seed, run (leg phase or null), wag (tail angle) }
-// A chunky navy-outlined body: darker belly side, light back, bold per-colour pattern, legs while sprinting, a tail with a white tip.
+// o: { pal (COLOR_PAL entry), c (cell px), w (body width px), alpha, glow, seed, run (leg phase or null), wag (tail
+// angle), lite (a cat in flight: no fibres or fuzz) }
+// o.part (perf bakes, src/game/perf.js): 'body' = no shadow, no tail; 'still' = no shadow; 'tail' / 'glow' = only that
 export function drawBody(ctx, path, a, b, o) {
   const { pal, w, c } = o;
-  const al = o.alpha ?? 1;
-  const len = b - a;
-  const shp = shaped(pal) && len > c * 0.5;
-  const fill = shp ? fillShape : strokeTaper; // the body's own silhouette (shaped tabby, else the tapered stroke)
-  const band = (s0, s1) => (shp ? fillShape(ctx, path, a, b, c, s0, s1) : strokeSlice(ctx, path, s0, s1)); // R11 appeal: a band that keeps the profile
-  const lite = !!o.lite; // R11 fix 2 (juice): a cat in flight skips the fabric composites (overlay, soft-light, stitches)
+  const al = o.alpha ?? 1, len = b - a, lite = !!o.lite;
+  const rim = mixHex(pal.base, pal.deep, 0.8);
   ctx.save();
   ctx.globalAlpha = al;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  if (o.glow && !o.part) {
-    ctx.strokeStyle = `rgba(255,214,59,${0.35 + 0.35 * o.glow})`;
-    ctx.lineWidth = w + c * (0.35 + 0.2 * o.glow);
-    strokeSlice(ctx, path, a, b);
+  if (o.glow) {
+    ctx.fillStyle = `rgba(255,214,59,${0.35 + 0.35 * o.glow})`;
+    ctx.fill(bodyShape(path, a, b, c, w, c * (0.12 + 0.08 * o.glow)));
   }
-  // soft contact shadow down-left (one warm light from the upper right)
-  const felt = !!IMG['r7/tex_felt'];
-  const rim = felt ? shade(pal.base, -0.32) : NAVY;
-  // o.part (perf bakes, src/game/perf.js): 'body' = no shadow, no tail; 'still' = no shadow; 'tail' = the tail only
-  if (!o.part) {
+  const tail = () => {
+    if (len < c * 0.45) return;
     ctx.save();
-    ctx.translate(-c * 0.05, c * 0.07);
-    ctx.strokeStyle = felt ? 'rgba(60,30,10,0.25)' : 'rgba(20,40,70,0.22)';
-    ctx.lineWidth = w + 6;
-    fill(ctx, path, a, b, c);
+    if (o.wag) { const r = tailRoot(path, a, b, c); ctx.translate(r.x, r.y); ctx.rotate(o.wag * 0.3); ctx.translate(-r.x, -r.y); }
+    drawTail(ctx, path, a, b, o, rim);
     ctx.restore();
+  };
+  if (o.part === 'glow' || o.part === 'tail') { if (o.part === 'tail') tail(); ctx.restore(); return; }
+  const e = hull(path, a, b, c, w, lite ? w * 0.18 : undefined), sil = outline(e);
+  if (!o.part) { // soft contact shadow, down-left of the one warm light
+    ctx.translate(-c * 0.05, c * 0.07);
+    ctx.fillStyle = 'rgba(60,30,10,0.24)';
+    ctx.fill(outline(e, 1.5));
+    ctx.translate(c * 0.05, -c * 0.07);
   }
-
-  if (len > c * 0.3 && o.part !== 'body') drawTail(ctx, path, a, o, rim);
-  if (o.part === 'tail') { ctx.restore(); return; }
 
   // little legs (behind the body) while sprinting: they stick out past the fur and swing
   if (o.run != null && len > c * 0.6) {
     let k = 0;
-    for (const s of len > c * 1.3 ? [a + c * 0.32, b - c * 0.5] : [b - c * 0.45]) {
+    for (const s of len > c * 1.3 ? [a + c * 0.42, b - c * 0.5] : [b - c * 0.45]) {
       k++;
       const p = sample(path, s);
       const nx = -p.ty, ny = p.tx;
       for (const sg of [-1, 1]) {
         const ph = Math.sin(o.run + k * 1.7 + (sg > 0 ? Math.PI : 0));
-        const fx = p.x + nx * sg * w * 0.62 + p.tx * (ph - 0.4) * c * 0.2;
-        const fy = p.y + ny * sg * w * 0.62 + p.ty * (ph - 0.4) * c * 0.2;
-        for (const [col, lw] of [[rim, w * 0.3 + 4], [pal.base, w * 0.3]]) {
+        const fx = p.x + nx * sg * w * 0.56 + p.tx * (ph - 0.4) * c * 0.24;
+        const fy = p.y + ny * sg * w * 0.56 + p.ty * (ph - 0.4) * c * 0.24;
+        for (const [col, lw] of [[rim, w * 0.27 + 2], [pal.base, w * 0.27]]) {
           ctx.strokeStyle = col;
           ctx.lineWidth = lw;
           ctx.beginPath();
@@ -381,237 +443,72 @@ export function drawBody(ctx, path, a, b, o) {
           ctx.lineTo(fx, fy);
           ctx.stroke();
         }
-        ctx.fillStyle = '#fff6e5';
-        disc(ctx, fx, fy, w * 0.13);
+        ctx.fillStyle = CREAM;
+        disc(ctx, fx, fy, w * 0.125);
       }
     }
-  }
+  } else if (len > c * 0.6) hindPaws(ctx, path, a, b, c, w);
 
-  // rim, belly shade, fur lit from above; the rump tapers to 80% so the body reads as a cat, not a tube
-  ctx.strokeStyle = rim;
-  ctx.lineWidth = w + (felt ? 3 : 6);
-  fill(ctx, path, a, b, c);
-  ctx.strokeStyle = shade(pal.base, -0.16);
-  ctx.lineWidth = w;
-  fill(ctx, path, a, b, c);
+  if (!lite) fuzz(ctx, e, w, mixHex(pal.base, pal.deep, 0.45), pal.base);
+  ctx.fillStyle = rim;
+  ctx.fill(outline(e, 0.7));
+  ctx.fillStyle = mixHex(pal.base, pal.deep, 0.5);
+  ctx.fill(sil);
   ctx.save();
-  ctx.translate(-w * 0.04, -w * 0.08);
-  ctx.strokeStyle = pal.base;
-  ctx.lineWidth = w * 0.8;
-  fill(ctx, path, a, b, c);
-  ctx.restore();
-  // felt: a soft fabric grain over the fur
-  if (felt && len > c * 0.2 && !lite) {
-    if (!feltPat) feltPat = ctx.createPattern(IMG['r7/tex_felt'], 'repeat');
-    if (feltPat) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'overlay';
-      ctx.globalAlpha = al * 0.5;
-      ctx.strokeStyle = feltPat;
-      ctx.lineWidth = w;
-      fill(ctx, path, a, b, c);
-      ctx.restore();
-    }
+  ctx.clip(sil);
+  // volume. Every point of the back knows how its two flanks face the light, so the ridge of light and the shaded
+  // underside slide round a bend the way they do on a real plush
+  const a1 = rumpAt(a, b, c), spine = [];
+  for (let s = a1, st = w * (lite ? 0.18 : 0.09); ; s += st) {
+    const p = sample(path, Math.min(s, b)), k = (p.ty + p.tx) * 0.15 * w;
+    spine.push([p.x, p.y, p.ty * k, -p.tx * k]);
+    if (s >= b) break;
   }
-  // top highlight for a chunky look, plus a warm rim light on the upper-right edge (felt: a soft wide sheen, never a
-  // glossy band, so the body reads as plush, not a tube)
-  ctx.save();
-  ctx.translate(-w * 0.12, -w * 0.2);
-  ctx.strokeStyle = pal.light;
-  if (felt) {
-    ctx.globalAlpha = al * 0.14;
-    ctx.lineWidth = w * 0.5;
-    band(a + c * 0.15, Math.max(a + c * 0.2, b - c * 0.45));
-    ctx.globalAlpha = al * 0.16;
-    ctx.lineWidth = w * 0.26;
-    band(a + c * 0.2, Math.max(a + c * 0.25, b - c * 0.5));
-  } else {
-    ctx.globalAlpha = al * 0.6;
-    ctx.lineWidth = w * 0.2;
-    band(a + c * 0.1, Math.max(a + c * 0.15, b - c * 0.5));
-  }
-  ctx.restore();
-  if (felt && len > c * 0.4 && !lite) {
-    // knit: fine yarn grain over the fur
-    const kp = knitPattern(ctx);
-    if (kp) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'soft-light';
-      ctx.globalAlpha = al * 0.9;
-      ctx.strokeStyle = kp;
-      ctx.lineWidth = w;
-      fill(ctx, path, a, b, c);
-      ctx.restore();
-    }
-    // inner shadow along the belly edge, then running stitches just inside both edges: a sewn plush seam
-    ctx.save();
-    ctx.globalAlpha = al * 0.22;
-    ctx.translate(w * 0.1, w * 0.16);
-    ctx.strokeStyle = shade(pal.base, -0.45);
-    ctx.lineWidth = w * 0.18;
-    strokeSlice(ctx, path, a + c * 0.25, Math.max(a + c * 0.3, b - c * 0.3));
-    ctx.restore();
-    seam(ctx, path, a, b, w, c, al, shp);
-  }
-  if (felt && !lite) {
-    ctx.save();
-    ctx.translate(w * 0.3, -w * 0.3);
-    ctx.strokeStyle = 'rgba(255,240,200,0.6)';
-    ctx.globalAlpha = al;
-    ctx.lineWidth = Math.max(1.2, w * 0.08);
-    strokeSlice(ctx, path, a + c * 0.25, Math.max(a + c * 0.3, b - c * 0.3));
-    ctx.restore();
-  }
-
-  if (pal.skin) drawFur(ctx, path, a, b, c, w, pal.skin);
-  // pattern, anchored to the body (offset from the tail), not to the path; bold so it reads at a glance
-  ctx.fillStyle = pal.mark;
-  ctx.strokeStyle = pal.mark;
-  ctx.globalAlpha = al;
-  const end = b - c * 0.36; // the head covers the rest
-  const seed = o.seed || 0;
-  const gap = patGap(pal.pat);
-  // R11 appeal: on a shaped body the markings wrap it: clipped to the silhouette, sized by the local width, set at an
-  // angle round the back (sin = how far out, cos = how squashed toward the flank) and turned with the spline
-  if (shp) {
-    ctx.save();
+  const N = lite ? 4 : 9;
+  for (let k = 1; k <= N; k++) {
+    const u = k / N, v = Math.min(1, u * 1.5); // u: 0 edge .. 1 ridge
+    ctx.strokeStyle = v < 1 ? mixHex(pal.base, pal.deep, 0.5 * (1 - v) * (1 - v)) : mixHex(pal.base, pal.light, 0.75 * (u * 3 - 2));
+    ctx.lineWidth = w * (1 - 0.82 * u);
     ctx.beginPath();
-    discs(ctx, path, a, b, c, w * 0.49);
-    ctx.clip();
+    for (const [x, y, dx, dy] of spine) ctx.lineTo(x + dx * u, y + dy * u);
+    ctx.stroke();
   }
-  const wrap = (p, f, th, r, fn, up = false) => {
-    const hw = w * 0.5 * f, sn = Math.sin(th), rot = Math.atan2(p.tx, -p.ty);
-    ctx.save();
-    ctx.translate(p.x - p.ty * hw * sn, p.y + p.tx * hw * sn);
-    ctx.rotate(rot); // local x = across the body, local up = toward the head
-    ctx.scale(Math.max(0.42, Math.cos(th)), 1);
-    if (up) ctx.rotate(-rot * 0.9); // hearts stay upright-ish on left / down-facing cats (near-round squash: no visible shear)
-    fn(ctx, 0, 0, r * f);
-    ctx.restore();
+  // soft bands along the edge that faces away (dir -1) or toward the light (1), as wide as the edge is turned
+  const band = (dir, col, ws, alpha) => {
+    ctx.fillStyle = col;
+    ctx.globalAlpha = al * alpha;
+    for (const f of ws) {
+      ctx.beginPath();
+      for (const [x, y, nx, ny] of e) ctx.lineTo(x + nx, y + ny);
+      for (let i = e.length - 1; i >= 0; i--) {
+        const [x, y, nx, ny, lit] = e[i], r = w * f * Math.max(-1 / (w * f), Math.min(1, lit * dir * 1.5));
+        ctx.lineTo(x - nx * r, y - ny * r);
+      }
+      ctx.fill();
+    }
+    ctx.globalAlpha = al;
   };
-  // R11 fix round 2 (sol-r12-2 appeal): on a crowded board the pink hearts and the green zigzag fought the faces and the
-  // exit arrows. Both step down toward the shoulders (smaller, fainter over the last cell before the head) and sit a
-  // touch softer along the back, so the face reads first
-  const near = (s) => { const u = Math.max(0, Math.min(1, (end - s) / (c * 0.9))); return u * u * (3 - 2 * u); }; // 0 at the shoulder
-  const calmC = (s) => mixHex(pal.mark, pal.base, 0.14 + 0.46 * (1 - near(s))); // the mark eased toward the fur colour
-  const calmS = (s) => 0.6 + 0.4 * near(s);
-  // R12 appeal (sol-r12-3 fix 4): every pattern gets that calm near the head, fewer and smaller marks, and no flank
-  // marks on a bend (where the inner side bunches up), so the face and exit arrow read first on a crowded board
-  const bent = (s) => { const q = sample(path, s - c * 0.3), r = sample(path, s + c * 0.3); return q.tx * r.tx + q.ty * r.ty < 0.7; };
-  let i = 0;
-  for (let s = a + gap[0] * c; s < end - c * 0.12; s += c * gap[1], i++) {
-    const p = sample(path, s);
-    const nx = -p.ty, ny = p.tx;
-    const side = i % 2 ? 1 : -1;
-    const k = calmS(s), flank = !bent(s);
-    ctx.fillStyle = ctx.strokeStyle = calmC(s);
-    switch (pal.pat) {
-      case 'stripes': {
-        if (shp) {
-          // wrapped to the shaped body: a crescent across the local width, thick on the spine, tapering to the flanks,
-          // bowed toward the head so it reads as going round the back; every third one is a short flank mark
-          const hw = shapeHw(w, s, a, b, c) * (i % 3 === 2 ? 0.62 : 0.9);
-          const bow = hw * 0.5, th = w * 0.1;
-          const lx = p.x - nx * hw, ly = p.y - ny * hw, rx = p.x + nx * hw, ry = p.y + ny * hw;
-          ctx.beginPath();
-          ctx.moveTo(lx, ly);
-          ctx.quadraticCurveTo(p.x + p.tx * (bow + th), p.y + p.ty * (bow + th), rx, ry);
-          ctx.quadraticCurveTo(p.x + p.tx * (bow - th), p.y + p.ty * (bow - th), lx, ly);
-          ctx.fill();
-          break;
-        }
-        ctx.lineWidth = w * 0.2;
-        const hw = w * 0.36;
-        ctx.beginPath();
-        ctx.moveTo(p.x - nx * hw, p.y - ny * hw);
-        ctx.lineTo(p.x + nx * hw, p.y + ny * hw);
-        ctx.stroke();
-        break;
-      }
-      case 'dots':
-        if (shp) { const f = prof(s, a, b, c); wrap(p, f, side * 0.4, w * (i % 3 === 0 ? 0.18 : 0.15) * k, disc); if (flank && i % 2) wrap(p, f, -side * 1.15, w * 0.12 * k, disc); break; }
-        disc(ctx, p.x + nx * side * w * 0.18, p.y + ny * side * w * 0.18, w * (i % 3 === 0 ? 0.18 : 0.14) * k);
-        break;
-      case 'hearts':
-        if (shp) { const f = prof(s, a, b, c); wrap(p, f, side * 0.22, w * 0.23 * k, heart, true); break; }
-        heart(ctx, p.x + nx * side * w * 0.1, p.y + ny * side * w * 0.1, w * 0.23 * k);
-        break;
-      case 'stars':
-        if (shp) { const f = prof(s, a, b, c); wrap(p, f, side * 0.28, w * 0.28 * k, star); if (flank) wrap(p, f, -side * 1.15, w * 0.14 * k, star); break; }
-        star(ctx, p.x + nx * side * w * 0.1, p.y + ny * side * w * 0.1, w * 0.28 * k);
-        break;
-      case 'clouds':
-        if (shp) { const f = prof(s, a, b, c); wrap(p, f, side * 0.25, w * 0.25 * k, cloud); if (flank) wrap(p, f, -side * 1.2, w * 0.14 * k, cloud); break; }
-        cloud(ctx, p.x + nx * side * w * 0.1, p.y + ny * side * w * 0.1, w * 0.25 * k);
-        break;
-      case 'spots': {
-        const off = (i * 7 + seed) % 3 ? 0.17 : 0.04;
-        if (shp) { const f = prof(s, a, b, c); wrap(p, f, side * (off > 0.1 ? 0.75 : 0.12), w * (0.12 + 0.04 * ((i + seed) % 3)) * k, disc); if (flank && (i + seed) % 2) wrap(p, f, -side * 1.2, w * 0.1 * k, disc); break; }
-        disc(ctx, p.x + nx * side * w * off, p.y + ny * side * w * off, w * (0.12 + 0.04 * ((i + seed) % 3)) * k);
-        break;
-      }
-      case 'qmark':
-        ctx.font = `700 ${w * 0.7 * (shp ? prof(s, a, b, c) : 1)}px ${FONT}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('?', p.x, p.y + w * 0.03);
-        break;
-      default:
-    }
+  const under = lite ? [0.2] : [0.4, 0.33, 0.26, 0.19, 0.12, 0.06];
+  band(-1, pal.deep, under, lite ? 0.24 : 0.1);
+  if (pal.skin) drawFur(ctx, path, a1, b, c, w, pal.skin);
+  markings(ctx, path, a, b, o);
+  if (!lite) band(-1, pal.deep, under.slice(2), 0.08); // the markings turn away with the fur
+  band(1, mixHex(pal.light, '#ffffff', 0.4), lite ? [0.09] : [0.17, 0.12, 0.08, 0.045], lite ? 0.35 : 0.16);
+  if (!lite) {
+    ctx.fillStyle = fibres(ctx);
+    ctx.fill(sil);
   }
-  if (pal.pat === 'zigzag' && len > c * 0.5) {
-    // a bold zigzag running down the back (lengthwise, so it never reads as a direction arrow)
-    // R11 fix round 2: drawn segment by segment, each one thinner, narrower and fainter as it nears the shoulders
-    ctx.save();
-    ctx.lineCap = 'round';
-    let j = 0, q = null;
-    for (let s = a - c * 0.05; s < end + c * 0.05; s += c * 0.2, j++) {
-      const p = sample(path, s);
-      const f = (shp ? prof(s, a, b, c) : 1) * calmS(s);
-      const off = (j % 2 ? 1 : -1) * w * 0.24 * f;
-      const x = p.x - p.ty * off, y = p.y + p.tx * off;
-      if (q) { ctx.strokeStyle = calmC(s); ctx.lineWidth = w * 0.16 * f; ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(x, y); ctx.stroke(); }
-      q = [x, y];
-    }
-    ctx.restore();
+  if (len > c * 0.6) { // the head rests on the shoulders
+    const p = sample(path, b), hr = w * 0.6;
+    const hx = p.x - c * 0.04, hy = p.y + c * 0.07;
+    const gr = ctx.createRadialGradient(hx, hy, hr * 0.75, hx, hy, hr * 1.35);
+    gr.addColorStop(0, pal.deep + '88');
+    gr.addColorStop(1, pal.deep + '00');
+    ctx.fillStyle = gr;
+    ctx.fillRect(hx - hr * 1.4, hy - hr * 1.4, hr * 2.8, hr * 2.8);
   }
-  if (pal.pat === 'plain' && len > c * 0.8) {
-    ctx.globalAlpha = al * (shp ? 0.4 : 0.55);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = w * 0.26;
-    band(a + c * 0.5, Math.max(a + c * 0.55, b - c * 0.6));
-  }
-  ctx.globalAlpha = al;
-  if (shp) {
-    if (len > c * 0.9) {
-      const p = sample(path, b), hr = c * (w < c * 0.6 ? 0.38 : 0.46);
-      const hx = p.x + p.tx * c * 0.04 - c * 0.05, hy = p.y + p.ty * c * 0.04 + c * 0.07;
-      const gr = ctx.createRadialGradient(hx, hy, hr * 0.75, hx, hy, hr * 1.4);
-      gr.addColorStop(0, 'rgba(60,28,16,0)');
-      gr.addColorStop(0.35, 'rgba(60,28,16,0.26)');
-      gr.addColorStop(1, 'rgba(60,28,16,0)');
-      ctx.fillStyle = gr;
-      ctx.fillRect(hx - hr * 1.5, hy - hr * 1.5, hr * 3, hr * 3);
-    }
-    ctx.restore();
-  }
-  // kitten pairs: a thin collar with a gold bell right behind the head (pairs share the collar colour)
-  if (o.collar && len > c * 0.6) {
-    const s0 = Math.max(a, b - c * 0.56);
-    ctx.lineCap = 'butt';
-    ctx.strokeStyle = NAVY;
-    ctx.lineWidth = w + 4;
-    strokeSlice(ctx, path, s0 - c * 0.075, s0 + c * 0.075);
-    ctx.strokeStyle = o.collar;
-    ctx.lineWidth = w + 2;
-    strokeSlice(ctx, path, s0 - c * 0.05, s0 + c * 0.05);
-    ctx.lineCap = 'round';
-    const p = sample(path, s0);
-    ctx.fillStyle = NAVY;
-    disc(ctx, p.x, p.y + w * 0.2, w * 0.19);
-    ctx.fillStyle = '#ffd43b';
-    disc(ctx, p.x, p.y + w * 0.2, w * 0.13);
-  }
+  ctx.restore();
+  if (o.part !== 'body') tail();
   ctx.restore();
 }
 
@@ -847,7 +744,7 @@ export function drawPatBadge(ctx, pal, x, y, r) {
     case 'clouds': cloud(ctx, 0, 0, r * 0.5); break;
     case 'spots': disc(ctx, -m * 0.4, -m * 0.35, r * 0.26); disc(ctx, m * 0.5, m * 0.3, r * 0.2); break;
     case 'qmark': ctx.font = `700 ${r * 1.3}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', 0, r * 0.06); break;
-    default: ctx.beginPath(); ctx.moveTo(-m, 0); ctx.lineTo(m, 0); ctx.stroke(); // plain: one solid bar
+    default: diamond(ctx, 0, 0, r * 0.66);
   }
   ctx.restore();
 }

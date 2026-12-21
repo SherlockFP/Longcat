@@ -17,9 +17,9 @@ Mockups: `art-src/mockups/{home,play,win,fail,room}-{a,b,c}.png`, plus contact s
 - Radius: pills fully round, cards 28px. Shadows: hard offset `0 5px 0` darker shade, no blur on buttons.
 
 ## Cat rendering (gameplay, must read in 1 second)
-- Body: a thick rounded stroke (about 70% of cell size) in a saturated breed color, a 3px navy outline and darker stripe bands across the body.
-- The head sits at the **leading end**, with the muzzle projecting toward the exit direction. The tail end is round with a white tip, so the two ends never look alike.
-- Paws: small white ovals at the head end.
+- Body (r27, `drawBody` in src/game/render.js): one plush animal in the head art's needle felt. 80% of the cell wide along the whole path (88% of that at the rump), fine fuzz on the edge, felt grain, no outline or stitches. Light comes from the upper right and follows the bends; the shaded side uses the colour's own `deep` (breeds.js), never grey or black.
+- The head sits at the **leading end** with its paws under the chin; cream hind paws and a thick curled tail with a cream tip mark the rump, inside its own cell.
+- Markings are whole felt shapes, upright, the same shape and colour as on the head and the badges.
 - One distinct hue per cat on a board (orange, blue, pink, green, yellow, purple, mint, red); breeds map to hues.
 - Exit arrow hint: a small yellow arrow in front of the nose on tutorial levels and when a hint is active.
 
