@@ -5,76 +5,91 @@
    hub.js keeps one red badge (.r16q hides the others while the map is up) */
 #cafe.hm-on .dot, #cafe.hm-on .sptag, #cafe.hm-on .spot, #cafe.hm-on .rr.ring.full, #cafe.hm-on .bmchest img, #cafe.hm-on .bmopen { animation: none !important; }
 #cafe.hm-on .r16q { display: none !important; }
-.hubmap { position: absolute; inset: 0; z-index: 98; background: #86b463; }
+.hubmap { position: absolute; inset: 0; z-index: 98; background: #cfe3d0; }
 .hmscroll { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .hmscroll::-webkit-scrollbar { display: none; }
-.hmpath { position: relative; width: 100%; overflow: hidden; }
-.hmbg { position: absolute; left: 0; right: 0; background: var(--hm-bg) center / 100% 100% no-repeat; pointer-events: none; }
-.hmbg.f { transform: scaleY(-1); }
-/* R11 look: one ground layer per chapter (look-world.js); the higher chapter fades in over the boundary */
-.lookch { position: absolute; left: 0; right: 0; overflow: hidden; pointer-events: none; }
-.lookch.fade { -webkit-mask-image: linear-gradient(to top, transparent, #000 300px); mask-image: linear-gradient(to top, transparent, #000 300px); }
-.lookch.t-garden { background-color: #86b463; } .lookch.t-autumn { background-color: #b9a052; } .lookch.t-snow { background-color: #e9eef2; }
-.lookch.t-lantern { background-color: #2f4a55; } .lookch.t-beach { background-color: #ecd39c; } .lookch.t-bakery { background-color: #f4cfd2; }
-.hmroad { position: absolute; left: 0; top: 0; pointer-events: none; }
-.hmroad path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.hmroad .r0 { stroke: rgba(40, 60, 15, .25); stroke-width: 42px; transform: translate(-3px, 6px); }
-.hmroad .r1 { stroke: #8e5530; stroke-width: 36px; }
-.hmroad .r2 { stroke: #fff0d3; stroke-width: 28px; }
-.hmroad .r3 { stroke: #ffcf6e; stroke-width: 28px; }
-.hmroad .r4 { stroke: rgba(142, 85, 48, .5); stroke-width: 5px; stroke-dasharray: 0.1 15; }
+/* everything on the road is sized in the plates' design px (data/hub.js MAP: 390 wide), --k = the column's scale */
+.hmpath { position: relative; width: 100%; overflow: hidden; isolation: isolate; background: #8abf52; }
+.hmch { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.hmch > .hmn { pointer-events: auto; }
+.lookch { position: absolute; left: 0; right: 0; }
+.lookch::before { content: ""; position: absolute; inset: 0; top: 14%; background: var(--g); -webkit-mask-image: linear-gradient(transparent, #000 8%); mask-image: linear-gradient(transparent, #000 8%); }
+.hmplate { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .25s; -webkit-user-drag: none; }
+.hmplate.in { opacity: 1; }
+/* the road ahead ends in clouds; under the coin bar a soft haze: the road runs into the distance, no node sits half
+   behind a pill (it replaced a mask on the scroller, which cost an extra full-size layer on every frame) */
+.hmcap { position: absolute; left: 0; right: 0; top: 0; z-index: 1; pointer-events: none; }
+.hmcap img { display: block; width: 100%; height: auto; }
+.hmhaze { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--safe-t, 0px) + 60px); pointer-events: none; background: linear-gradient(rgba(255, 246, 226, .92), rgba(255, 246, 226, .72) 60%, rgba(255, 246, 226, 0)); }
+.hmtrail { position: absolute; left: 0; top: 0; fill: rgba(116, 72, 40, .42); pointer-events: none; }
 
-.hmn { position: absolute; width: 56px; height: 56px; transform: translate(-50%, -50%); display: grid; place-items: center; padding: 0; border: 0; background: none; z-index: 3; }
-.hmn .hmc { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(-2px 4px 2px rgba(30, 50, 10, .4)); }
-.hmn b { position: relative; font: 700 20px var(--font); color: #8e5530; line-height: 1; }
-.hmn.lock { width: 54px; height: 54px; }
-.hmn.lock b { color: #fff; text-shadow: 0 1px 2px rgba(60, 40, 80, .7); translate: 0 -3px; }
-.hmstars { position: absolute; left: 50%; top: -11px; transform: translateX(-50%); display: flex; gap: 0; font-style: normal; }
-.hmstars img { width: 21px; height: 21px; margin: 0 -2px; filter: grayscale(1) brightness(.6); }
-.hmstars img.on { filter: drop-shadow(0 1px 1px #813f19); }
+.hmn { position: absolute; width: calc(57px * var(--k)); height: calc(57px * var(--k)); transform: translate(-50%, -50%); display: grid; place-items: center; padding: 0; border: 0; background: none; z-index: 3; }
+.hmn .hmc { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.hmn b { position: relative; font: 700 calc(20px * var(--k))/1 var(--font); color: #fff6e0; text-shadow: 0 1px 2px rgba(10, 60, 45, .75); translate: 0 calc(-2px * var(--k)); }
+.hmn.lock { width: calc(53px * var(--k)); height: calc(53px * var(--k)); }
+.hmn.lock b { color: #fff; text-shadow: 0 1px 2px rgba(50, 42, 70, .8); }
+.hmn.lock > .hmc { opacity: .96; }
+.hmstars { position: absolute; left: 50%; top: calc(-8px * var(--k)); transform: translateX(-50%); display: flex; gap: 0; font-style: normal; }
+.hmstars img { width: calc(21px * var(--k)); height: calc(21px * var(--k)); margin: 0 -2px; }
 .hmstars img:nth-child(2) { translate: 0 -5px; }
 .hmn.done:active { scale: .96 }
 .hmtag { position: absolute; left: 50%; top: calc(100% - 8px); transform: translateX(-50%); padding: 0 7px; border-radius: 999px; font: 700 11px/16px var(--font); font-style: normal; color: #fff; white-space: nowrap; border: 2px solid #fff6e5; box-shadow: 0 2px 2px rgba(0, 0, 0, .25); }
 .hmtag.hard { background: #e5484d; }
 .hmtag.super { background: #8a4fd6; }
-.hmnew { position: absolute; right: -16px; top: -8px; padding: 0 6px; border-radius: 999px; background: var(--honey, #ffc93c); color: #5a300f; border: 2px solid #fff6e5; font: 700 11px/16px var(--font); font-style: normal; transform: rotate(8deg); white-space: nowrap; }
+.hmnew { position: absolute; top: -8px; padding: 0 6px; border-radius: 999px; background: var(--honey, #ffc93c); color: #5a300f; border: 2px solid #fff6e5; font: 700 11px/16px var(--font); font-style: normal; white-space: nowrap; z-index: 1; } /* on the outer side: the cat stands on the inner one */
+.hmnew.l { left: 66%; transform: rotate(8deg); }
+.hmnew.r { right: 66%; transform: rotate(-8deg); }
 
-.hmn.cur { width: 88px; height: 88px; z-index: 6; cursor: pointer; }
-.hmn.cur b { font-size: 34px; color: #5a300f; text-shadow: 0 2px 0 rgba(255, 246, 229, .7); }
-.hmn.cur::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 4px solid rgba(255, 214, 110, .95); pointer-events: none; } /* R16: a still ring, only Play pulses on the map */
-.hmn.cur .hmtag { top: auto; bottom: -2px; }
-.hmn.lock .hmtag { top: auto; bottom: calc(100% - 6px); } /* above a locked node: the map cat perches under the next one */
+/* the level to play: bigger, golden, in a pool of light (still: only Play pulses on the map) */
+.hmn.cur { width: calc(82px * var(--k)); height: calc(82px * var(--k)); z-index: 6; cursor: pointer; }
+.hmn.cur .hmc { inset: calc(-4px * var(--k)); width: calc(90px * var(--k)); height: calc(90px * var(--k)); } /* the art carries its own shadow around the button */
+.hmn.cur b { font-size: calc(33px * var(--k)); color: #6a2f08; text-shadow: 0 2px 0 rgba(255, 246, 229, .75); translate: 0 calc(-3px * var(--k)); }
+.hmn.cur::before { content: ""; position: absolute; inset: calc(-28px * var(--k)); border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(255, 244, 190, .95) 58%, rgba(255, 226, 130, .5) 74%, rgba(255, 214, 110, 0)); }
+.hmn.cur.boss::before { inset: calc(-52px * var(--k)) calc(-66px * var(--k)) calc(-30px * var(--k)); }
+.hmn.cur .hmtag { top: auto; bottom: calc(5px * var(--k)); }
+.hmn.lock .hmtag { top: auto; bottom: calc(100% - 6px); }
 .hmn.cur.wait { filter: grayscale(.7) brightness(.95); }
-.hmn.cur.wait::after { animation: none; opacity: 0; }
+.hmn.cur.wait::before { opacity: 0; }
 .hmn.cur.pop { animation: hmPop .55s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes hmPop { 0% { scale: .7; } 60% { scale: 1.15; } 100% { scale: 1; } }
 
-.hmcat { position: absolute; width: 50px; margin-top: -40px; transform: translate(-50%, -100%); z-index: 7; pointer-events: none; transition: left .6s cubic-bezier(.3, 1.2, .5, 1), top .6s cubic-bezier(.3, 1.2, .5, 1); font-style: normal; }
-.hmcat img { display: block; width: 100%; height: auto; filter: drop-shadow(-2px 4px 2px rgba(30, 50, 10, .45)); animation: hmBob 1.8s ease-in-out infinite; }
-@keyframes hmBob { 50% { transform: translateY(-5px); } }
-.hmcat.hop img { animation: hmHop .6s ease-in-out; }
-@keyframes hmHop { 50% { transform: translateY(-40px) rotate(-8deg); } }
+/* the player's cat: beside its level, looking at it; .walk: on the road to the next one (hub.js moves it) */
+.hmcat { position: absolute; width: calc(56px * var(--k)); margin-top: calc(20px * var(--k)); margin-left: 58px; transform: translate(-50%, -100%); z-index: 7; pointer-events: none; font-style: normal; transition: margin-left .35s ease-out; }
+.hmcat.s-l { margin-left: -58px; }
+.hmn.cur.wait ~ .hmcat { margin-left: 0; } /* the walk runs on the road; the cat steps aside when it arrives */
+.hmcat img { display: block; width: 100%; height: auto; filter: drop-shadow(-2px 4px 2px rgba(40, 25, 20, .45)); transform-origin: 50% 90%; animation: hmBob 1.8s ease-in-out infinite; }
+.hmcat.s-r img, .hmcat.back img { scale: -1 1; }
+.hmcat.walk:not(.back) img { scale: 1 1; }
+@keyframes hmBob { 50% { transform: translateY(-3px) rotate(-2deg); } }
+.hmcat.walk { z-index: 3; } /* under the signs, over the road */
+.hubmap.moving .hmcat:not(.walk) img, .hubmap.moving .bmface { animation-play-state: paused; }
+.hmcat.walk img { animation: hmStep .34s ease-in-out infinite alternate; }
+@keyframes hmStep { from { transform: rotate(-4deg); } to { transform: translateY(-5px) rotate(4deg); } }
 
-.hmsign { position: absolute; width: 136px; transform: translateY(-62%); z-index: 2; pointer-events: none; }
-.hmsign.l { left: 68px; width: 124px; } /* clear of the basket rail (basket.css) */
-.hmsign.r { right: 60px; }
-.hmsign img { display: block; width: 100%; height: auto; filter: drop-shadow(-3px 5px 3px rgba(30, 50, 10, .4)); }
-.hmsign span { position: absolute; left: 12%; right: 12%; top: 25%; height: 44%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #fff6e5; text-shadow: 0 1px 0 #5a300f, 0 0 3px rgba(90, 48, 15, .8); }
-.hmsign small { font: 700 10.5px/1.1 var(--font); opacity: .95; }
-.hmsign b { font: 700 13px/1.05 var(--font); }
-.hmsign.ahead img { filter: drop-shadow(-3px 5px 3px rgba(30, 50, 10, .4)) saturate(.7); }
-.hmprop { position: absolute; width: 46px; transform: translate(-50%, -80%); z-index: 1; pointer-events: none; font-style: normal; }
-.hmprop.l { left: 11%; }
-.hmprop.r { left: 76%; }
-.hmprop img { display: block; width: 100%; height: auto; filter: drop-shadow(-2px 4px 2px rgba(30, 50, 10, .35)); }
-/* R11 look: the road props take the chapter's light (one static filter each) */
-.hmprop.t-autumn img { filter: sepia(.35) hue-rotate(-18deg) saturate(1.25) drop-shadow(-2px 4px 2px rgba(60, 35, 10, .35)); }
-.hmprop.t-snow img { filter: saturate(.6) brightness(1.1) drop-shadow(-2px 4px 2px rgba(40, 60, 90, .3)); }
-.hmprop.t-lantern img { filter: brightness(.82) saturate(.85) drop-shadow(0 0 6px rgba(255, 200, 110, .55)) drop-shadow(-2px 4px 2px rgba(5, 15, 30, .45)); }
-.hmprop.t-beach img { filter: saturate(1.15) brightness(1.05) drop-shadow(-2px 4px 2px rgba(110, 80, 30, .3)); }
-.hmprop.t-bakery img { filter: hue-rotate(-25deg) saturate(1.1) brightness(1.06) drop-shadow(-2px 4px 2px rgba(120, 50, 60, .3)); }
-.hmend, .hmstart { position: absolute; left: 50%; transform: translate(-50%, -100%); padding: 6px 16px; border-radius: 999px; background: rgba(255, 250, 240, .9); border: 2.5px solid #8e5530; font: 700 14px var(--font); color: #8e5530; white-space: nowrap; z-index: 2; box-shadow: 0 3px 0 rgba(90, 52, 24, .45); }
-.hmstart { transform: translate(-50%, 0); font-size: 12px; padding: 3px 12px; }
+/* the chapter's sign hangs between the two painted lamps */
+.hmsign { position: absolute; width: calc(188px * var(--k)); height: calc(71px * var(--k)); margin-top: calc(-72px * var(--k)); transform: translateX(-50%); z-index: 4; pointer-events: none; }
+.hmsign .hss { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; filter: drop-shadow(-3px 6px 3px rgba(40, 25, 20, .45)); }
+.hmsign span { position: absolute; left: 13%; right: 13%; bottom: 8%; height: 64%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #fff6e5; text-shadow: 0 1px 0 #5a300f, 0 0 3px rgba(90, 48, 15, .8); }
+.hmsign small { font: 700 calc(10.5px * var(--k))/1.1 var(--font); color: #ffdf9e; }
+.hmsign b { font: 700 calc(15px * var(--k))/1.05 var(--font); white-space: nowrap; }
+
+/* a little life in the air: transform and opacity only, one still layer when the tab hides or a sheet is up */
+.hmlife { position: absolute; left: 0; top: 0; width: 100%; z-index: 8; } /* over the nodes: under them every node would need a layer of its own */
+.hmlife i { position: absolute; width: 14px; height: 14px; background: center / contain no-repeat; opacity: 0; animation: hmFall var(--t) linear var(--d) infinite; }
+.hmlife.leaf i { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M2 18C1 8 8 2 18 2c0 10-5 16-14 14z' fill='%23d9622b'/%3E%3Cpath d='M2 18 14 6' stroke='%238f3a17' stroke-width='1.3'/%3E%3C/svg%3E"); }
+.hmlife.petal i { width: 10px; height: 10px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 19C1 13 2 3 8 2l2 3 2-3c6 1 7 11-2 17z' fill='%23ffb7cf' stroke='%23f08fb0'/%3E%3C/svg%3E"); }
+.hmlife.snow i { width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(#fff 40%, rgba(255, 255, 255, 0) 72%); }
+.hmlife.butterfly i { width: 18px; height: 16px; animation-name: hmFlit; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 20'%3E%3Cpath d='M12 9C9 1 1 0 1 6c0 4 4 6 8 5-4 1-5 6-2 7 3 0 5-4 5-7 0 3 2 7 5 7 3-1 2-6-2-7 4 1 8-1 8-5 0-6-8-5-11 3z' fill='%23fff3b8' stroke='%23c8792b' stroke-width='1.2'/%3E%3Cpath d='M12 6v10' stroke='%23643414' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.hmlife.butterfly i:nth-child(even) { filter: hue-rotate(150deg) saturate(1.6); }
+.hmlife.firefly i { width: 16px; height: 16px; background: radial-gradient(#fff6c8 12%, rgba(255, 220, 110, .75) 26%, rgba(255, 200, 80, 0) 68%); animation-name: hmGlow; }
+.hmlife.glint i { background: radial-gradient(#fff 8%, rgba(255, 255, 255, .5) 26%, rgba(255, 255, 255, 0) 66%); animation-name: hmGlow; }
+@keyframes hmFall { 0% { transform: translate(0, -70px) rotate(0); opacity: 0; } 12% { opacity: .95; } 50% { transform: translate(34px, 40px) rotate(170deg); } 85% { opacity: .9; } 100% { transform: translate(-8px, 150px) rotate(330deg); opacity: 0; } }
+@keyframes hmFlit { 0% { transform: translate(0, 0) scaleX(1); opacity: 0; } 8% { opacity: 1; } 20% { transform: translate(22px, -26px) scaleX(.6); } 40% { transform: translate(52px, -8px) scaleX(1); } 60% { transform: translate(40px, -44px) scaleX(.55); } 80% { transform: translate(10px, -34px) scaleX(1); } 92% { opacity: 1; } 100% { transform: translate(-6px, -60px) scaleX(.7); opacity: 0; } }
+@keyframes hmGlow { 0%, 100% { transform: translate(0, 0) scale(.7); opacity: 0; } 30% { opacity: 1; } 55% { transform: translate(14px, -18px) scale(1.1); opacity: .35; } 75% { opacity: 1; } }
+html.tabhid .hmlife i, .hubmap.still .hmlife i, .hubmap.moving .hmlife i { animation-play-state: paused; }
+
+.hmend, .hmstart { position: absolute; left: 50%; top: calc(78px * var(--k)); transform: translateX(-50%); padding: 6px 16px; border-radius: 999px; background: rgba(255, 250, 240, .95); border: 2.5px solid #8e5530; font: 700 14px var(--font); color: #8e5530; white-space: nowrap; z-index: 2; box-shadow: 0 3px 0 rgba(90, 52, 24, .45); }
+.hmstart { font-size: 12px; padding: 3px 12px; }
 
 /* the resident layout (hub.js) can send a bubble or a visitor away when a small room has no space left */
 .r7hub .rqbub[hidden], .r7hub .guest.g7[hidden], .r7hub .nook7[hidden] { display: none !important; }
@@ -139,8 +154,8 @@ html.hubwide .hubside.r { left: calc(100% + 28px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hmn.cur::after, .hmcat img, .hmn.cur.pop, .hmcat.hop img { animation: none !important; }
-  .hmn.cur::after { opacity: .9; transform: scale(1.06); }
+  .hmcat img, .hmn.cur.pop { animation: none !important; }
+  .hmlife { display: none; }
   .hmcat { transition: none !important; }
   .btn, .tab, .rr, .fl, .goal, .trow, .hsrow, .round, button.pill, .hmn.cur { transition: none !important; }
 }

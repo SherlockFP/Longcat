@@ -5,17 +5,17 @@
 import './hub.css';
 import { t, lang } from '../i18n.js';
 import { assetUrl } from '../game/breeds.js';
-import { chapterGround, mapBg, mapTheme, deskFor } from './look-world.js';
+import { mapBg, mapTheme, deskFor } from './look-world.js';
 import { save } from '../kit/save.js';
 import { levelKind, TEACH } from '../core/generate.js';
 import { RESIDENTS, isBuilt } from '../game/cafe.js';
 import { taskDone } from '../game/econ.js';
 import { cardsOwned, WEEKS } from '../game/r10.js';
-import { CHAPTER_LEN, CHAPTERS, PROPS } from '../../data/hub.js';
+import { CHAPTER_LEN, CHAPTERS, MAP } from '../../data/hub.js';
 import { goalsHtml, featGoalHtml, featGoal } from './live.js';
 import { favSpot, lifeTouch, lifeLayout } from './cafe-life.js'; // R19 café life: favourite spots, names
 import { retMap, retRoom, retPanel } from './r11-ret.js'; // R11 retention lane: the album card, the hang card
-import { decorateMap, dockPill, chapterName as bossChapter } from './boss.js'; // boss lane: castle nodes, chest markers, the next-chest pill
+import { decorateChapter, decorateMap, dockPill, chapterName as bossChapter } from './boss.js'; // boss lane: castle nodes, chest markers, the next-chest pill
 import { nextChest, MINI } from '../game/boss.js';
 
 const root = document.getElementById('ui');
@@ -23,10 +23,7 @@ const r7 = (name, cls = '') => `<img class="${cls}" src="${assetUrl('r7/' + name
 const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 const loc = (o) => (o && typeof o === 'object' ? o[lang()] || o.en || '' : o || '');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const hash = (n) => { let x = (n * 2654435761) >>> 0; x ^= x >>> 15; return (x * 2246822519) >>> 0; };
 const state = () => { const d = save.data; if (!d.hub || typeof d.hub !== 'object') d.hub = { seen: 0 }; return d.hub; };
-
-document.documentElement.style.setProperty('--hm-bg', `url("${assetUrl('r7/map_bg.webp')}")`);
 
 let mapOn = true; // the hub opens on the level map; the House tab (or any room action) shows the café rooms
 let last = { screen: '', info: null };
@@ -89,87 +86,145 @@ function tabs(info) {
 }
 
 // ---- the level map ----
-const GAP = 104; // px between two levels on the road
-const PAD_TOP = 170; // the locked levels and the "more ahead" cloud above the last node
-const PAD_BOT = 150; // under the first node: the goals strip covers the room's bottom
+// R27: every chapter is one painted plate (public/assets/r27/map_NN.webp, built by art-src/r27/build_map.py from MAP in
+// data/hub.js): the ground, the cobbled road, houses, trees, lamps and their shadows are a single image, so scrolling only
+// moves a few textures. The whole road from level 1 to the end of the next chapter scrolls; only the chapters near the
+// view are in the DOM (nodes, paw prints, sign, chests, a little life in the air).
+const PAD_BOT = 84; // design px under chapter 1: the goals strip covers the room's bottom
+const PAD_TOP = 128; // over the last chapter: the clouds
+const NEAR = 900; // px: a chapter this close to the view is mounted
 const MAP_TOP_CLEAR = 72; // the next castle's centre (a chest marker's, + 22) at least this far under the view's top (the coin bar)
-const MAP_BOT_CLEAR = 75; // the current node's centre at least this far over the view's bottom (the goals strip): it wins a tie
+const plateNo = (c) => (c - 1) % MAP.road.length;
 function geometry(cur, W) {
-  const first = Math.max(1, cur - 24);
-  const lastLv = Math.max(cur + 3, Math.ceil(cur / 5) * 5); // boss lane: the next chest marker is always on the map
-  const H = PAD_TOP + (lastLv - first) * GAP + PAD_BOT;
-  // the right rail stands over the room's right edge and the basket rail (ui/basket.js) over the left one: the road and
-  // the big current node stay in the band between them
-  const lo = 112, hi = W - 100;
-  const cx = (lo + hi) / 2;
-  const amp = Math.min(118, (hi - lo) / 2);
-  const pos = (lv) => ({ x: cx + amp * Math.sin(lv * 0.82 + 0.6), y: H - PAD_BOT - (lv - first) * GAP });
-  return { first, lastLv, H, pos, cx, amp, lo, hi };
+  const k = W / MAP.w;
+  const chapters = chapterOf(cur) + 1;
+  const H = Math.round((PAD_TOP + chapters * MAP.h + PAD_BOT) * k);
+  const foot = (c) => H - (PAD_BOT + (c - 1) * MAP.h) * k; // the lower edge of a chapter
+  const node = (lv) => {
+    const c = chapterOf(lv), i = lv - 1 - (c - 1) * CHAPTER_LEN;
+    return { x: (MAP.cx + MAP.road[plateNo(c)][i]) * k, y: foot(c) - (MAP.base + i * MAP.gap) * k };
+  };
+  // between two levels: the same Catmull-Rom curve the plates are painted with
+  const pos = (lv) => {
+    const a = Math.floor(lv), t = lv - a;
+    if (!t) return node(a);
+    const [p0, p1, p2, p3] = [a - 1, a, a + 1, a + 2].map((n) => node(Math.max(1, n)));
+    const f = (q) => p1[q] + 0.5 * t * (p2[q] - p0[q] + t * (2 * p0[q] - 5 * p1[q] + 4 * p2[q] - p3[q] + t * (3 * (p1[q] - p2[q]) + p3[q] - p0[q])));
+    return { x: f('x'), y: f('y') };
+  };
+  return { k, W, H, chapters, foot, pos, mid: MAP.cx * k };
 }
+const inner = (G, x) => (x > G.mid + 1 ? 'l' : 'r'); // the side with more room: the road's bends lean away from it
 
-// Catmull-Rom through the node points -> one smooth cubic path
-function roadPath(pts) {
-  if (pts.length < 2) return '';
-  let d = `M${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
-    const c1 = { x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 };
-    const c2 = { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 };
-    d += ` C${c1.x.toFixed(1)} ${c1.y.toFixed(1)} ${c2.x.toFixed(1)} ${c2.y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+const starRow = (n) => `<i class="hmstars">${[1, 2, 3].map(k => `<img class="${k <= n ? 'on' : ''}" alt="" src="${assetUrl(`r27/paw_${k <= n ? 'on' : 'off'}.webp`)}">`).join('')}</i>`;
+const r27 = (name, cls) => `<img class="${cls}" src="${assetUrl('r27/' + name + '.webp')}" alt="" draggable="false">`;
+
+// the decoded plates stay with their <img>, so a hub redraw or a scroll back never flashes the bare ground
+const plates = new Map();
+function plate(c) {
+  const n = plateNo(c) + 1;
+  let im = plates.get(c);
+  if (!im) {
+    im = new Image();
+    im.className = 'hmplate';
+    im.alt = '';
+    im.draggable = false;
+    im.decoding = 'async';
+    im.onload = () => im.classList.add('in');
+    im.src = assetUrl(`r27/map_${String(n).padStart(2, '0')}.webp`);
   }
-  return d;
+  plates.delete(c);
+  plates.set(c, im); // most recently used last
+  if (plates.size > 5) plates.delete(plates.keys().next().value);
+  return im;
 }
 
-const starRow = (n) => `<i class="hmstars">${[1, 2, 3].map(k => `<img class="${k <= n ? 'on' : ''}" alt="" src="${assetUrl('ui_hint.webp')}">`).join('')}</i>`;
-
-function mapHtml(cur, W) {
-  const G = geometry(cur, W);
-  const { first, lastLv, H, pos } = G;
-  const best = save.data.bestStars || {};
-  // the road runs one step past both ends so it leaves the screen instead of stopping at a node
-  const all = [];
-  for (let lv = first - 1; lv <= lastLv + 1; lv++) all.push(pos(lv));
-  const done = all.slice(0, cur - first + 2);
-  const ahead = all.slice(cur - first + 1);
-  // the ground changes with the chapter (look-world.js): mirror-tiled layers that fade into each other
-  const bg = chapterGround(first, lastLv, H, pos, CHAPTER_LEN, Math.round(W * 1.5));
-  const items = [];
-  for (let lv = first; lv <= lastLv; lv++) {
-    const p = pos(lv);
-    const kind = lv === MINI ? 'boss' : levelKind(lv); // R13: the L10 mini boss gets a castle too
-    const tag = kind === 'boss' ? `<i class="hmtag super">${t('mapSuper')}</i>` : kind === 'hard' ? `<i class="hmtag hard">${t('mapHard')}</i>` : '';
-    const nw = TEACH[lv] ? `<i class="hmnew">${t('mapNew')}</i>` : '';
-    const st = `left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px`;
-    if (lv < cur) items.push(`<button class="hmn done ${kind}" data-act="replay" data-lv="${lv}" aria-label="${t('replayPaws', { n: lv })}" style="${st}">${r7('map_node_done', 'hmc')}<b>${lv}</b>${starRow(best[lv] || 0)}${tag}</button>`);
-    else if (lv === cur) items.push(`<button class="hmn cur ${kind}" data-act="play" data-lv="${lv}" style="${st}" aria-label="${t('mapLevel', { n: lv })}">${r7('map_node_cur', 'hmc')}<b>${lv}</b>${tag}${nw}</button>`); // R11 pres: a level marker (still tappable); the bottom PLAY is the one Play
-    else items.push(`<div class="hmn lock ${kind}" data-lv="${lv}" style="${st}">${r7('map_node_lock', 'hmc')}<b>${lv}</b>${tag}${nw}</div>`);
-    // a chapter signpost where the road enters the next stop of the town (to the roomier side of the road)
-    if ((lv - 1) % CHAPTER_LEN === 0) {
-      const q = pos(lv - 0.5);
-      const left = q.x > G.cx;
-      const c = chapterOf(lv);
-      items.push(`<div class="hmsign ${left ? 'l' : 'r'} ${lv > cur ? 'ahead' : ''}" style="top:${q.y.toFixed(1)}px">${r7('map_sign', 'hss')}<span><small>${t('mapChapter', { n: c })}</small><b>${esc(chapterName(c))}</b></span></div>`);
-    } else if (hash(lv) % 3 !== 0) {
-      // a garden prop on the far side of the road (never where a signpost stands)
-      const q = pos(lv + 0.5);
-      const side = q.x > G.cx ? 'l' : 'r';
-      items.push(`<i class="hmprop ${side} t-${mapTheme(chapterOf(lv))}" style="top:${q.y.toFixed(1)}px">${r7('map_prop_' + PROPS[hash(lv + 7) % PROPS.length])}</i>`);
+const PAW = 'M0 1.2c1.9 0 3.6 1.7 3.6 3.3C3.6 6 2.2 6.3 0 6.3S-3.6 6-3.6 4.5C-3.6 2.900-1.900 1.200 0 1.200zM-4.300-1.600a1.500 1.900 0 1 0 .01 0zM4.300-1.600a1.500 1.900 0 1 0 .01 0zM-1.600-4a1.400 1.900 0 1 0 .01 0zM1.600-4a1.400 1.900 0 1 0 .01 0z';
+function trail(G, c, a, b) { // paw prints on the road the player has walked
+  let d = '';
+  for (let lv = a; lv < b; lv++) {
+    for (const [j, t] of [0.34, 0.5, 0.66].entries()) {
+      const p = G.pos(lv + t), q = G.pos(lv + t + 0.02);
+      const an = Math.atan2(q.y - p.y, q.x - p.x), o = (j % 2 ? 7 : -7) * G.k;
+      d += `<path d="${PAW}" transform="translate(${(p.x - Math.sin(an) * o).toFixed(1)} ${(p.y + Math.cos(an) * o).toFixed(1)}) rotate(${(an * 180 / Math.PI + 90).toFixed(0)}) scale(${(G.k * 1.05).toFixed(2)})"/>`;
     }
   }
-  const pc = pos(cur);
-  // on a castle the cat stands 58px beside it (boss.css), away from the road ahead unless that leaves the road band (under a rail)
-  const away = pos(cur + 1).x > pc.x ? -58 : 58;
-  const side = (pc.x + away < G.lo || pc.x + away > G.hi ? -away : away) < 0 ? 'l' : 'r';
-  const end = pos(lastLv + 0.9);
-  const svg = `<svg class="hmroad" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">
-<path d="${roadPath(all)}" class="r0"/><path d="${roadPath(all)}" class="r1"/>
-<path d="${roadPath(ahead)}" class="r2"/><path d="${roadPath(done)}" class="r3"/><path d="${roadPath(all)}" class="r4"/></svg>`;
-  return `<div class="hmscroll"><div class="hmpath" style="height:${H}px">${bg}${svg}
-<div class="hmend" style="top:${(end.y - 40).toFixed(1)}px">${t('mapSoon')}</div>
-${first === 1 ? `<div class="hmstart" style="left:${pos(1).x.toFixed(1)}px;top:${(pos(1).y + 70).toFixed(1)}px">${t('mapStart')}</div>` : ''}
-${items.join('')}
-<i class="hmcat s-${side}" style="left:${pc.x.toFixed(1)}px;top:${pc.y.toFixed(1)}px">${r7('cat_head_orange_happy')}</i>
-</div></div>`;
+  const top = Math.floor(G.foot(c + 1) - 60 * G.k), h = Math.ceil((MAP.h + 60) * G.k); // only its own chapter's box, not a layer as tall as the road
+  return d ? `<svg class="hmtrail" style="top:${top}px" width="${G.W}" height="${h}" viewBox="0 ${top} ${G.W} ${h}" aria-hidden="true">${d}</svg>` : '';
+}
+
+function life(G, c) { // small things in the air, spread over the chapter (transform / opacity only, hub.css)
+  const n = 5;
+  return `<div class="hmlife ${MAP.life[plateNo(c)]}" aria-hidden="true">${Array.from({ length: n }, (_, i) => {
+    const r = (j) => (Math.sin(c * 12.9 + i * 78.2 + j * 37.7) * 43758.5) % 1; // -1..1, the same on every redraw
+    return `<i style="left:${((50 + r(1) * 44)).toFixed(0)}%;top:${(G.foot(c) - (i + 0.5 + r(2) * 0.4) * MAP.h * G.k / n).toFixed(0)}px;--d:${(-8 + r(3) * 8).toFixed(1)}s;--t:${(11 + r(4) * 3).toFixed(1)}s"></i>`;
+  }).join('')}</div>`;
+}
+
+function chapterEl(G, c, cur) {
+  const best = save.data.bestStars || {};
+  const el = document.createElement('div');
+  el.className = 'hmch';
+  const lo = (c - 1) * CHAPTER_LEN + 1, hi = c * CHAPTER_LEN;
+  const items = [];
+  for (let lv = lo; lv <= hi; lv++) {
+    const p = G.pos(lv);
+    const kind = lv === MINI ? 'boss' : levelKind(lv); // R13: the L10 mini boss gets a castle too
+    const tag = kind === 'boss' ? `<i class="hmtag super">${t('mapSuper')}</i>` : kind === 'hard' ? `<i class="hmtag hard">${t('mapHard')}</i>` : '';
+    const nw = TEACH[lv] && lv >= cur ? `<i class="hmnew ${inner(G, p.x)}">${t('mapNew')}</i>` : '';
+    const st = `left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px`;
+    if (lv < cur) items.push(`<button class="hmn done ${kind}" data-act="replay" data-lv="${lv}" aria-label="${t('replayPaws', { n: lv })}" style="${st}">${r27('node_done', 'hmc')}<b>${lv}</b>${starRow(best[lv] || 0)}${tag}</button>`);
+    else if (lv === cur) items.push(`<button class="hmn cur ${kind}" data-act="play" data-lv="${lv}" style="${st}" aria-label="${t('mapLevel', { n: lv })}">${r27('node_cur', 'hmc')}<b>${lv}</b>${tag}${nw}</button>`); // R11 pres: a level marker (still tappable); the bottom PLAY is the one Play
+    else items.push(`<div class="hmn lock ${kind}" data-lv="${lv}" style="${st}">${r27('node_lock', 'hmc')}<b>${lv}</b>${tag}${nw}</div>`);
+  }
+  // the chapter's sign hangs between the two lamps where the road enters it
+  const sign = `<div class="hmsign ${lo > cur ? 'ahead' : ''}" style="left:${G.mid.toFixed(1)}px;top:${G.foot(c).toFixed(1)}px">${r27('sign', 'hss')}<span><small>${t('mapChapter', { n: c })}</small><b>${esc(chapterName(c))}</b></span></div>`;
+  const top = G.foot(c) - (MAP.h + MAP.ext) * G.k;
+  // the lower chapter's trees stand in front of the next one: a lower chapter paints on top
+  el.innerHTML = `<div class="lookch t-${mapTheme(c)}${c === 1 ? '' : ' fade'}" style="top:${top.toFixed(1)}px;height:${((MAP.h + MAP.ext) * G.k).toFixed(1)}px;z-index:${-c};--g:${MAP.ground[plateNo(c)]}"></div>
+${trail(G, c, lo, Math.min(hi, cur))}${life(G, c)}${sign}${items.join('')}`;
+  el.firstChild.append(plate(c));
+  decorateChapter(el, G, cur, lo, hi);
+  if (c === chapterOf(cur)) {
+    const pc = G.pos(cur);
+    // the player's cat stands beside its level, on the side with more room, and looks at it
+    el.insertAdjacentHTML('beforeend', `<i class="hmcat s-${inner(G, pc.x)}" style="left:${pc.x.toFixed(1)}px;top:${pc.y.toFixed(1)}px"><img src="${assetUrl('town/town_walk_orange.webp')}" alt="" draggable="false"></i>`);
+  }
+  return el;
+}
+
+// where the view rests: the current node a bit under the middle; the next chest (a castle on a boss level) within 5 levels
+// is pulled on screen too, as long as the current node stays; then the nearest spot where no sign, node or chest bubble
+// sits under the side buttons or half behind the coin bar
+function restTop(m, sc, G, lv) {
+  const y = G.pos(lv).y, h = sc.clientHeight, k = G.k;
+  let top = y - h * 0.56;
+  const nx = nextChest(lv);
+  const pull = nx.left <= 5 && nx.n > lv && (lv - 1) % CHAPTER_LEN; // on a chapter's first level its sign comes first
+  const R = sc.getBoundingClientRect();
+  const rel = (e) => { const r = e.getBoundingClientRect(); return { l: r.left - R.left, r: r.right - R.left, t: r.top - R.top, b: r.bottom - R.top }; };
+  const side = [...document.querySelectorAll('#cafe .rrail > *, #cafe .bkrail > *, #cafe .sptag')].filter((e) => e.getClientRects().length).map(rel);
+  const strip = [...document.querySelectorAll('#cafe .goals')].filter((e) => e.getClientRects().length).map((e) => rel(e).t);
+  const vis = Math.min(h, ...strip) - 4;
+  if (pull) top = Math.max(Math.min(top, G.pos(nx.n).y - MAP_TOP_CLEAR - (nx.t === 'boss' ? 0 : 22)), y + 46 * k - vis);
+  const need = pull ? Math.max(top, G.pos(nx.n).y - MAP_TOP_CLEAR) : Infinity; // scrolled further down than this the next castle is gone
+  const box = [];
+  const add = (x, y0, w, a, b, cost) => box.push({ l: x - w / 2, r: x + w / 2, t: y0 - a, b: y0 + b, cost });
+  add(G.pos(lv).x, y, 100 * k, (nx.t === 'boss' && nx.n === lv ? 124 : 50) * k, 44 * k, 60); // with the boss on its roof
+  if ((lv - 1) % CHAPTER_LEN) add(G.pos(lv).x, y, 190, 0, 70 * k, 12); // the bubble under it (beside it over a sign: dockPill)
+  else add(G.pos(lv).x + (G.pos(lv).x > G.mid ? 82 : -82), y, 64, 14, 14, 12);
+  for (let n = Math.max(1, lv - 3); n <= lv + 4; n++) if (n !== lv) add(G.pos(n).x, G.pos(n).y, 60 * k, 36 * k, 30 * k, 3);
+  if (nx.t === 'boss' && pull) add(G.pos(nx.n).x, G.pos(nx.n).y, 120 * k, 122 * k, 40 * k, 8); // the castle with its boss
+  for (const c of [chapterOf(lv), chapterOf(lv) + 1]) add(G.mid, G.foot(c), 190 * k, 73 * k, 0, 10);
+  const cost = (tp) => box.reduce((s, b) => {
+    const t0 = b.t - tp, b0 = b.b - tp;
+    if (b0 < 20 || t0 > vis) return s + (b.cost >= 12 ? b.cost * 4 : 0);
+    const cut = t0 < 54 || b0 > vis || side.some((o) => b.l < o.r + 3 && o.l < b.r + 3 && t0 < o.b + 3 && o.t < b0 + 3);
+    return s + (cut ? b.cost : 0);
+  }, tp > need ? 500 : 0);
+  let best = top, bc = cost(top);
+  for (let d = 4; d <= 150; d += 4) for (const tp of [top - d, top + d]) { const v = cost(tp) + d * 0.02; if (v < bc) { bc = v; best = tp; } }
+  return Math.max(0, Math.min(G.H - h, Math.round(best)));
 }
 
 function showMap(info) {
@@ -179,54 +234,62 @@ function showMap(info) {
   let m = room.querySelector('.hubmap');
   if (!m) { room.insertAdjacentHTML('beforeend', '<div class="hubmap"></div>'); m = room.querySelector('.hubmap'); }
   const W = room.clientWidth || 360;
-  m.innerHTML = mapHtml(cur, W);
-  retMap(true, info);
-  decorateMap(m, geometry(cur, W), cur);
-  m.dataset.w = W;
-  const sc = m.querySelector('.hmscroll');
   const G = geometry(cur, W);
-  // the current node a bit under the middle; the next chest (a castle on a boss level) within 5 levels is pulled on
-  // screen too: the view rises until the castle / chest clears the coin bar, as long as the current node stays on screen
-  const target = (lv) => {
-    const y = G.pos(lv).y;
-    const h = sc.clientHeight;
-    let top = y - h * 0.56;
-    const nx = nextChest(lv);
-    if (nx.left <= 5 && nx.n > lv) top = Math.max(Math.min(top, (nx.t === 'boss' ? G.pos(nx.n).y : G.pos(nx.n + 0.5).y + 22) - MAP_TOP_CLEAR), y + MAP_BOT_CLEAR - h);
-    return Math.max(0, top);
+  m.innerHTML = `<div class="hmscroll"><div class="hmpath" style="height:${G.H}px;--k:${G.k.toFixed(4)}">
+<div class="hmcap">${r27('clouds', '')}<span class="hmend">${t('mapSoon')}</span></div>
+<div class="hmstart" style="left:${G.mid.toFixed(1)}px;top:${(G.foot(1) + 6).toFixed(1)}px">${t('mapStart')}</div></div></div><div class="hmhaze"></div>`;
+  const sc = m.querySelector('.hmscroll');
+  const path = m.querySelector('.hmpath');
+  const on = new Map(); // chapter -> its element
+  const mount = () => {
+    const a = sc.scrollTop, b = a + sc.clientHeight;
+    for (let c = 1; c <= G.chapters; c++) {
+      const off = Math.max(a - G.foot(c), G.foot(c) - (MAP.h + MAP.ext) * G.k - b); // px out of view
+      if (off < NEAR && !on.has(c)) { const el = chapterEl(G, c, cur); on.set(c, el); path.append(el); } else if (off > NEAR * 2 && on.has(c)) { on.get(c).remove(); on.delete(c); }
+    }
   };
+  retMap(true, info);
+  decorateMap(m, G, cur);
+  m.dataset.w = W;
+  let rest = 0;
+  const settle = () => {
+    if (!sc.isConnected) return;
+    rest = restTop(m, sc, G, cur);
+    const top = mapScroll && mapScroll.lv === cur ? mapScroll.top : rest;
+    sc.scrollTop = top;
+    mount();
+    dockPill(m, top); // R11x: a pill the goals strip would cover goes beside the node
+  };
+  settle();
+  let raf = 0, calm = 0;
+  sc.addEventListener('scroll', () => {
+    mapScroll = { lv: cur, top: sc.scrollTop };
+    if (!calm) m.classList.add('moving'); // the small life in the air holds still while the map scrolls: no per-frame style work
+    clearTimeout(calm);
+    calm = setTimeout(() => { calm = 0; m.classList.remove('moving'); }, 160);
+    raf ||= requestAnimationFrame(() => { raf = 0; if (sc.isConnected) mount(); });
+  }, { passive: true });
   const st = state();
   const from = st.seen > 0 && st.seen < cur && cur - st.seen <= 3 ? st.seen : 0;
-  if (mapScroll && mapScroll.lv === cur) sc.scrollTop = mapScroll.top;
-  else sc.scrollTop = target(cur);
-  dockPill(m, mapScroll && mapScroll.lv === cur ? mapScroll.top : target(cur)); // R11x: a pill the goals strip would cover goes beside the node
-  sc.addEventListener('scroll', () => { mapScroll = { lv: cur, top: sc.scrollTop }; }, { passive: true });
   if (st.seen !== cur) { st.seen = cur; save.commit(); }
   // R16 (sol-r15 fix 6): on the map Play is the one thing that pulses (hub.css) and at most one red badge shows: the first
   // in the page (the right rail's claim / daily / jar, then House, Shop, Events); the rest wait for the rooms
   document.querySelectorAll('#cafe .dot:not([hidden]), #cafe .tab .otag').forEach((el, i) => el.classList.toggle('r16q', i > 0));
-  // the level ceremony: the cat hops from the level just cleared onto the new one, and the new node pops open
-  if (from && !reduced()) {
-    const cat = m.querySelector('.hmcat');
-    const node = m.querySelector('.hmn.cur');
-    const a = G.pos(from);
-    cat.style.transition = 'none';
-    cat.style.left = a.x + 'px';
-    cat.style.top = a.y + 'px';
+  // the level ceremony: the cat walks the road from the level just cleared to the new one, and the new node pops open
+  const cat = m.querySelector('.hmcat');
+  const node = m.querySelector('.hmn.cur');
+  if (from && !reduced() && cat && node) {
+    const b = G.pos(cur);
+    const steps = Array.from({ length: (cur - from) * 8 + 1 }, (_, i) => G.pos(from + i / 8));
     node.classList.add('wait');
-    sc.scrollTop = Math.max(0, a.y - sc.clientHeight * 0.6);
-    void cat.offsetWidth;
-    setTimeout(() => {
-      if (!cat.isConnected) return;
-      const b = G.pos(cur);
-      cat.style.transition = '';
-      cat.classList.add('hop');
-      cat.style.left = b.x + 'px';
-      cat.style.top = b.y + 'px';
-      sc.scrollTo({ top: target(cur), behavior: 'smooth' });
-      setTimeout(() => { if (node.isConnected) { node.classList.remove('wait'); node.classList.add('pop'); } cat.classList.remove('hop'); }, 700);
-    }, 450);
-  }
+    cat.classList.add('walk');
+    cat.classList.toggle('back', steps[0].x > b.x);
+    sc.scrollTop = Math.max(0, steps[0].y - sc.clientHeight * 0.6);
+    mount();
+    const w = cat.animate({ translate: steps.map((p) => `${(p.x - b.x).toFixed(1)}px ${(p.y - b.y).toFixed(1)}px`) }, { duration: 850 * (cur - from), delay: 450, fill: 'backwards' });
+    setTimeout(() => { if (cat.isConnected) sc.scrollTo({ top: rest, behavior: 'smooth' }); }, 450 + 380 * (cur - from)); // the view follows once the cat is on its way
+    w.onfinish = () => { node.classList.remove('wait'); node.classList.add('pop'); cat.classList.remove('walk', 'back'); };
+  } else queueMicrotask(settle); // the Records button (iq.js) joins the rail after this: rest again before the first paint
 }
 
 function hideMap() {
@@ -473,6 +536,7 @@ ${Lv && Lv.goals && Lv.goals.length ? `<h4>${t('hsGoals')}</h4><div class="hsgoa
 
 // the panels follow the column: a sheet opening or a screen change re-checks whether they can be tapped
 new MutationObserver(() => {
+  document.querySelector('#cafe .hubmap')?.classList.toggle('still', !live()); // the map's small life rests under a sheet
   if (!wideOn) return;
   const off = !live();
   document.querySelectorAll('.hubside').forEach((a) => a.classList.toggle('off', off));
