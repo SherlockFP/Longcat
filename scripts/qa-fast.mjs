@@ -1750,6 +1750,25 @@ try {
     must(await inView('#puzzles .pzboards .mtile:last-child'), 'the two-line caption leaves the picker on screen');
     await shot('r26-street-prize');
   });
+  // ---- R28: the weekly mystery. The day's Daily clear reveals a clue on the win card; the case opens from the Daily sheet,
+  // fits a 375x667 phone in both languages with 5 clues, and a right accusation pays and shows the ending ----
+  await step('r28-mystery', async () => {
+    const { CASES } = await import('../data/mystery.js'); const { dayOf, weekOf } = await import('../src/game/econ.js');
+    const w = weekOf(dayOf(Date.now())); const c = CASES[w % CASES.length];
+    const click = async (sel) => { await ev(`document.querySelector(${JSON.stringify(sel)}).click()`); await sleep(500); };
+    await put(20, { lg: 'tr' }); await boot(); await qa('daily()'); await sleep(900); await qa('slow(5)'); await qa('winNow()'); await winCard();
+    must(await ev('!!document.querySelector("#modal .myswin")') && await inView('#modal .myswin') && await inView('#modal [data-act=next]'), 'the Daily win card shows the clue line and keeps Next');
+    await shot('r28-mystery-win');
+    for (const lg of ['tr', 'en']) {
+      await put(20, { lg, extra: `mystery: { w: ${w}, d: 0, n: 5 }` }); await boot();
+      await qa('act("dailysheet")'); await sleep(500); await shot('r28-mystery-daily-' + lg);
+      must(await inView('#sheet .mys-card'), 'the Daily sheet carries the case card ' + lg);
+      await click('#sheet .mys-card'); await shot('r28-mystery-case-' + lg);
+      must(await inView('#sheet .mys-go') && await inView('#sheet .mys-booklink'), 'the whole case fits ' + lg);
+      await click('#sheet .mys-go'); await click(`#sheet [data-who=${c.culprit}]`); await sleep(900); await shot('r28-mystery-end-' + lg);
+      must(await ev('JSON.parse(localStorage.lco_save).mystery.done === 5') && await inView('#sheet .mys-end'), 'the right accusation shows the ending ' + lg);
+    }
+  });
   const secs = ((Date.now() - T0) / 1000).toFixed(1);
   console.log(`\nqa-fast: ${secs}s, ${fails.length} failure(s), ${errs.length} console error(s)`);
   for (const f of fails) console.log('  FAIL ' + f);
