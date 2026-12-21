@@ -51,6 +51,8 @@ addStrings({
     packHostLocked: 'Finish the pack to meet the host',
     packProgress: '{a}/{b} levels',
     packHostHome: 'Lives in your café',
+    packEnd: 'The End',
+    packCatch: '{n} new friends moved into your café!',
   },
   tr: {
     tutSpring: 'Yaylı kediler (yay rozetli) yolundaki TEK engelin üstünden atlar.',
@@ -96,5 +98,7 @@ addStrings({
     packHostLocked: 'Ev sahibiyle tanışmak için paketi bitir',
     packProgress: '{a}/{b} seviye',
     packHostHome: 'Kafende yaşıyor',
+    packEnd: 'Son',
+    packCatch: 'Kafene {n} yeni arkadaş taşındı!',
   },
 });

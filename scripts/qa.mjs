@@ -1968,7 +1968,7 @@ try {
       if (!c) return 'no current node'; const r = c.getBoundingClientRect(); if (!(c.getAttribute('aria-label') || '').includes('27. Seviye')) return 'label ' + c.getAttribute('aria-label'); // R11 pres: the node is a level marker, its name in aria-label
       if (r.top < top.bottom || r.bottom > room.bottom - 40) return 'current node off view ' + Math.round(r.top) + '..' + Math.round(r.bottom);
       if (p.bottom > innerHeight || p.top < room.bottom) return 'Play hidden'; if (!document.querySelector('.tabbar .hmtab.on')) return 'map tab';
-      if (document.querySelectorAll('.hmn.lock').length !== 3) return 'locked nodes ' + document.querySelectorAll('.hmn.lock').length; return ''; })()`);
+      const lk = [...document.querySelectorAll('.hmn.lock')].map((e) => +e.dataset.lv).sort((a, b) => a - b); if (lk.length < 3 || lk.some((n, i) => n !== 28 + i)) return 'locked nodes ' + lk; return ''; })()`); // R27: every mounted level past the current one is locked
     if (mapOk) throw new Error('hub map: ' + mapOk);
     await shot('r10-hub-map-375-tr');
     await ev('document.querySelector(".hmn.cur").click()');
@@ -2708,7 +2708,7 @@ try {
         if (thr && (thr.clip || thr.out)) throw new Error(`pres ${w} ${lg}: the resident line on the build card is clipped: ${JSON.stringify(thr)}`);
         if (!(await ev('[...document.querySelectorAll("#cafe .goal.feat .gt b")].every((e) => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1)'))) throw new Error(`pres ${w} ${lg}: featured goal text clipped`);
         // R11 fix round 1: the map fades out under the top bar, so no node sits half-hidden behind a pill
-        if (await ev('getComputedStyle(document.querySelector("#cafe .hmscroll")).maskImage === "none" && getComputedStyle(document.querySelector("#cafe .hmscroll")).webkitMaskImage === "none"')) throw new Error(`pres ${w} ${lg}: the map should keep a safe band under the top bar`);
+        if (!(await ev('(() => { const h = document.querySelector("#cafe .hmhaze")?.getBoundingClientRect(), t = document.querySelector("#cafe .cafe-top").getBoundingClientRect(); return !!h && h.top <= t.top && h.bottom >= t.bottom; })()'))) throw new Error(`pres ${w} ${lg}: the map should keep a safe band under the top bar`);
         // R11 fix round 2 (sol-r12-2 presentation): the goal strip keeps Mochi's wins, the build card says what the piece needs
         const dup = await ev('(() => { const a = document.querySelector("#cafe .goal.feat .gt b")?.textContent || "", b = document.querySelector("#cafe .nbcard small.thread")?.textContent || ""; return { a, b, cost: !!document.querySelector("#cafe .nbcard small.tcost") }; })()');
         if (!dup.cost || dup.a === dup.b) throw new Error(`pres ${w} ${lg}: the build card should name the piece's cost, not repeat the goal strip: ${JSON.stringify(dup)}`);
@@ -2771,7 +2771,7 @@ try {
       await ev(lookSave(12)); await boot(); await qa('home()'); await sleep(1200);
       const l2 = await ev(LAYERS);
       if (!l2.some((c) => c.includes('t-garden')) || !l2.some((c) => c.includes('t-autumn') && c.includes('fade'))) throw new Error(`look ${tag}: L12 should show the garden fading into the autumn park: ${JSON.stringify(l2)}`);
-      if (!(await ev('!!document.querySelector("#cafe .hmprop.t-autumn, #cafe .hmprop.t-garden")'))) throw new Error(`look ${tag}: the road props should carry their chapter theme`);
+      if (!(await ev('/map_02/.test(document.querySelector("#cafe .lookch.t-autumn .hmplate")?.src || "")'))) throw new Error(`look ${tag}: chapter 2 should stand on its own painted plate`);
       if ((await ev(TOEDGE)) < 0) throw new Error(`look ${tag}: no chapter boundary to scroll to`);
       await sleep(500);
       await shot(`r11x-look-map-edge-${tag}`);

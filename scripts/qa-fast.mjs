@@ -665,7 +665,7 @@ try {
     const m = await ev(`(() => { const vis = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
       const badges = [...document.querySelectorAll('#cafe .dot:not([hidden]), #cafe .tab .otag')].filter(vis).length;
       const loops = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getTiming().iterations === Infinity && a.effect.target && vis(a.effect.target))
-        .map((a) => a.effect.target).filter((t) => !t.closest('.cafe-play, .hmcat, .bmface')).map((t) => (t.className.baseVal ?? t.className).slice(0, 30));
+        .map((a) => a.effect.target).filter((t) => !t.closest('.cafe-play, .hmcat, .bmface, .hmlife')).map((t) => (t.className.baseVal ?? t.className).slice(0, 30));
       return { badges, loops }; })()`);
     must(m.badges <= 1, 'the map shows one red badge at most: ' + m.badges);
     must(!m.loops.length, 'only Play pulses on the map: ' + JSON.stringify(m.loops));
@@ -1591,6 +1591,30 @@ try {
       n.classList.add('wait'); const during = getComputedStyle(c).marginLeft; n.classList.remove('wait'); return { during, after: getComputedStyle(c).marginLeft }; })()`);
     must(m.during === '0px' && Math.abs(parseFloat(m.after)) === 58, 'no side offset while the hop runs: ' + JSON.stringify(m));
     await size(375, 667);
+  });
+  await step('r27-map', async () => {
+    // the painted road: at rest no sign, node, chest bubble or cat touches another one, a side button or the goals strip;
+    // only the chapters near the view are in the DOM; every level of the road can be scrolled to
+    for (const [w, h] of [[375, 667], [390, 844]]) for (const lg of ['en', 'tr']) {
+      await size(w, h);
+      for (const lv of [9, 11, 23, 40, 60, 71, 87, 120, 260]) {
+        await put(lv, { lg, extra: `boss: { last: ${lv - 1}, q: [] }` }); await boot(); await home(); await sleep(300);
+        const r = await ev(`(() => { const all = (s) => [...document.querySelectorAll('#cafe ' + s)].filter((e) => e.getClientRects().length); const R = (e) => { const r = e.getBoundingClientRect(); return { l: r.left + 1, r: r.right - 1, t: r.top + 1, b: r.bottom - 1 }; };
+          const ov = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b; const vis = R(document.querySelector('#cafe .hmscroll')); const seen = (e) => { const r = R(e); return r.b > 60 && r.t < vis.b; };
+          const signs = all('.hmsign').filter(seen), nodes = all('.hmn').filter(seen), pill = all('.bmpill'), cur = all('.hmn.cur'), cat = all('.hmcat'); const ui = [...all('.rrail .rr'), ...all('.bkslot'), ...all('.sptag'), ...all('.goals')];
+          const bad = []; const chk = (n, A, B) => A.forEach((a) => B.forEach((b) => { if (a !== b && ov(R(a), R(b))) bad.push(n + ' ' + (b.dataset.lv || b.className) + JSON.stringify([R(a), R(b)].map((r) => [r.l, r.r, r.t, r.b].map(Math.round)))); }));
+          chk('sign/node', signs, nodes); chk('sign/pill', signs, pill); chk('sign/ui', signs, ui); chk('pill/node', pill, nodes); chk('pill/ui', pill, ui); chk('cur/ui', cur, ui); chk('cur/node', cur, nodes); chk('cat/ui', cat, ui);
+          return { bad, chapters: all('.hmch').length, plates: all('.hmplate').length }; })()`);
+        must(!r.bad.length, `L${lv} ${w} ${lg}: ` + r.bad.join(', '));
+        must(r.chapters >= 1 && r.chapters <= 4 && r.plates === r.chapters, `L${lv}: only nearby chapters mounted ` + JSON.stringify(r));
+        if (lg === 'tr') await shot(`r27-map-${lv}-${w}`);
+      }
+    }
+    await size(375, 667);
+    const far = await ev(`(async () => { const sc = document.querySelector('#cafe .hmscroll'); sc.scrollTop = sc.scrollHeight; await new Promise((r) => setTimeout(r, 300)); return { one: !!document.querySelector('.hmn.done[data-lv="1"]'), cur: !!document.querySelector('.hmn.cur'), n: document.querySelectorAll('.hmch').length }; })()`);
+    must(far.one && !far.cur && far.n <= 3, 'the road scrolls back to level 1 and drops the far chapters ' + JSON.stringify(far));
+    await qa('screen("settings")'); await sleep(500);
+    must(await ev(`[...document.querySelectorAll('.hmlife i')].every((e) => getComputedStyle(e).animationPlayState === 'paused')`), 'the small life on the map rests under a card');
   });
   await step('r26-map-empty-beds', async () => {
     // owner (f54fbc4): with no basket at all the three empty beds still show on the map

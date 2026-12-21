@@ -10,3 +10,4 @@ qa/**/*.png
 qa/**/*.jpg
 dist-crazygames
 dist-crazygames.zip
+__pycache__

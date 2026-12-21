@@ -23,6 +23,7 @@ import './r20-ui.css';
 import './town.css'; // TOWN: the Cat Street panorama
 import '../i18n-r20.js';
 import { accNav, pillHtml as accPill, collectionHtml as accPage, claimSet as accClaim } from './acc-ui.js'; // R23 accessories: the Collection page of the Residents tab
+import { HOSTS } from '../../data/content.js';
 
 const root = document.getElementById('ui');
 let actions = {};
@@ -54,6 +55,7 @@ const SHARE_ROUND = () => `<button class="round share" data-act="share" aria-lab
 const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const r7c = (name, cls = '') => `<img class="${cls} cfb" src="${assetUrl('r7/' + name + '.webp')}" alt="" draggable="false">`;
 const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+const visCat = (id) => `<img class="gimg cfb" src="${assetUrl((HOSTS[id]?.dir || 'r7') + '/vis7_' + id + '.webp')}" alt="" draggable="false">`; // season visitors and pack hosts
 // local view state (not game state): hub view, shop tab, residents page, an open "More help" on the fail sheet
 let cafeView = 'room';
 let shopTab = 'coins';
@@ -854,9 +856,9 @@ export const ui = {
       const nooks = here.slice(0, NK.length).map((x, j) => {
         const p = NK[j];
         const gift = v && v.id === x.id && v.gift;
-        return `<div class="nook7" style="left:${p[0] * 100}%;top:${p[1] * 100}%;width:${p[2] * 100}%;z-index:${Math.round(p[1] * 100)}">${r7c('nook_' + x.set, 'nkbed')}</div><button class="guest g7 visitor idle7 ${j ? 'b' : ''}" data-act="visitor" data-id="${x.id}" aria-label="${x.name}" style="left:${p[0] * 100}%;top:${(p[1] - p[2] * 0.18) * 100}%;width:${p[2] * 0.8 * 100}%;z-index:${Math.round(p[1] * 100) + 1}">${r7c('vis7_' + x.id, 'gimg')}${gift ? '<i class="pheart gift">+</i>' : ''}<i class="gbub ${p[0] > 0.6 ? 'l' : 'r'}">${loc(x.line)}</i></button>`;
+        return `<div class="nook7" style="left:${p[0] * 100}%;top:${p[1] * 100}%;width:${p[2] * 100}%;z-index:${Math.round(p[1] * 100)}">${r7c('nook_' + x.set, 'nkbed')}</div><button class="guest g7 visitor idle7 ${j ? 'b' : ''}" data-act="visitor" data-id="${x.id}" aria-label="${x.name}" style="left:${p[0] * 100}%;top:${(p[1] - p[2] * 0.18) * 100}%;width:${p[2] * 0.8 * 100}%;z-index:${Math.round(p[1] * 100) + 1}">${visCat(x.id)}${gift ? '<i class="pheart gift">+</i>' : ''}<i class="gbub ${p[0] > 0.6 ? 'l' : 'r'}">${loc(x.line)}</i></button>`;
       }).join('');
-      const vis = v && !here.some((x) => x.id === v.id) ? `<button class="guest g7 visitor" data-act="visitor" data-id="${v.id}" aria-label="${v.name}" style="left:28%;top:99%;width:17%;z-index:99">${r7c('vis7_' + v.id, 'gimg')}${v.gift ? '<i class="pheart gift">+</i>' : ''}<i class="gbub r">${loc(v.line)}</i></button>` : '';
+      const vis = v && !here.some((x) => x.id === v.id) ? `<button class="guest g7 visitor" data-act="visitor" data-id="${v.id}" aria-label="${v.name}" style="left:28%;top:99%;width:17%;z-index:99">${visCat(v.id)}${v.gift ? '<i class="pheart gift">+</i>' : ''}<i class="gbub r">${loc(v.line)}</i></button>` : '';
       // the tip jar is a real jar on the café counter: tap to collect
       const J = L && L.jar;
       const jar = J && J.on && area.id === 'counter' && isBuilt('counter_counter') ? `<button class="jar7 ${J.pct >= 1 ? 'full' : ''} ${sp.k === 'jar' ? 'spot' : ''}" data-act="jartap" aria-label="${t('tipJar')}" style="left:47%;top:50.5%;width:10%;z-index:70">${r7c('tipjar_' + J.stage)}<i class="jtag">${J.pct >= 1 ? t('tipsReady') : J.coins > 0 ? '+' + J.coins : fmtShort(J.fullMs)}</i></button>` : '';

@@ -20,6 +20,7 @@ import * as SH from '../game/shop.js';
 import { drawHead } from '../game/render.js';
 import { drawHat, drawCarrierSkin, drawSkinCat } from '../game/shop-look.js';
 import { LOOKS } from '../../data/shop.js';
+import { CHAPTER_LEN } from '../../data/hub.js';
 import { IMG, artDone, allArt } from '../game/assets.js';
 import { bonusOf } from '../game/orders.js';
 import * as N from './notice.js'; // R20 director: a boss line is priority 'boss'
@@ -659,28 +660,31 @@ function shower(src, pill, pb, from, add) {
 }
 
 // ---------------- the map (hub.js calls this after each render) ----------------
-export function decorateMap(m, geo, curLv) {
-  const path = m.querySelector('.hmpath');
-  if (!path) return;
-  const d = save.data;
-  const bst = B.state(d);
-  for (const node of path.querySelectorAll('.hmn.boss')) {
+export function decorateChapter(el, geo, curLv, lo, hi) {
+  for (const node of el.querySelectorAll('.hmn.boss')) {
     const lv = +node.dataset.lv;
     const b = B.bossOf(lv);
     if (!b) continue;
-    node.insertAdjacentHTML('afterbegin', img('map_castle', 'bmcastle'));
+    node.insertAdjacentHTML('afterbegin', `<img class="bmcastle" src="${assetUrl('r27/castle.webp')}" alt="" draggable="false">`);
     node.insertAdjacentHTML('beforeend', portrait(b, 'bmface'));
     node.classList.toggle('beaten', lv < curLv);
     node.setAttribute('aria-label', `${t('mapLevel', { n: lv })} · ${t('bossTag')} ${bossName(b)}`);
   }
   const html = [];
-  for (let lv = geo.first; lv <= geo.lastLv; lv++) {
-    if (lv % 5 || lv === curLv - 1) continue; // the chest just earned sits under the pill: left out
-    const p = geo.pos(lv + 0.5);
+  for (let lv = Math.ceil(lo / 5) * 5; lv <= hi; lv += 5) {
     const gold = B.isBoss(lv);
+    if (lv === curLv && !gold) continue; // the cat stands there, and the bubble under the node shows this chest
+    const p = geo.pos(lv);
     const open = lv < curLv;
-    html.push(`<i class="bmchest${gold ? ' gold' : ''}${open ? ' open' : ''}" style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px">${img(gold ? (open ? 'chest_gold_open' : 'chest_gold') : open ? 'chest_wood_open' : 'chest_wood')}</i>`);
+    const side = (p.x > geo.mid + 1 ? -1 : 1) * (gold ? -1 : 1); // the roomy side; beside a castle the other one (the cat's place is the roomy side)
+    html.push(`<i class="bmchest${gold ? ' gold' : ''}${open ? ' open' : ''}" style="left:${(p.x + side * (gold ? 74 : 52) * geo.k).toFixed(1)}px;top:${(p.y + (gold ? 14 : 2) * geo.k).toFixed(1)}px">${img(gold ? (open ? 'chest_gold_open' : 'chest_gold') : open ? 'chest_wood_open' : 'chest_wood')}</i>`);
   }
+  el.insertAdjacentHTML('beforeend', html.join(''));
+}
+export function decorateMap(m, geo, curLv) {
+  const path = m.querySelector('.hmpath');
+  if (!path) return;
+  const bst = B.state(save.data);
   // the pill under the current node: the next chest, or one to open
   const pc = geo.pos(curLv);
   const nx = B.nextChest(curLv);
@@ -691,8 +695,8 @@ export function decorateMap(m, geo, curLv) {
     ? `<button class="bmopen" data-bx="open">${img(bst.q[0].t === 'boss' ? 'chest_gold' : 'chest_wood')}<b>${t('chTapOpen')}</b></button>`
     : `<span class="bmnext${boss ? ' boss' : ''}">${img(boss ? 'chest_gold' : 'chest_wood')}<b>${label}</b><i class="bmleft">${nx.left}</i></span>`;
   const W = path.clientWidth || 360;
-  html.push(`<div class="bmpill" data-x="${pc.x.toFixed(1)}" data-y="${pc.y.toFixed(1)}" style="left:${clamp(pc.x, 112, W - 112).toFixed(1)}px;top:${(pc.y + 50).toFixed(1)}px">${right}</div>`);
-  path.insertAdjacentHTML('beforeend', html.join(''));
+  const at = `left:${clamp(pc.x, 112, W - 112).toFixed(1)}px;top:${(pc.y + 41 * geo.k).toFixed(1)}px`;
+  path.insertAdjacentHTML('beforeend', `<div class="bmpill" data-at="${at}" data-first="${curLv % CHAPTER_LEN === 1 ? 1 : ''}" data-x="${pc.x.toFixed(1)}" data-y="${pc.y.toFixed(1)}" style="${at}">${right}</div>`);
   bask.rail(m);
 }
 
@@ -704,17 +708,19 @@ export function dockPill(m, top) {
   const sc = m.querySelector('.hmscroll');
   const path = m.querySelector('.hmpath');
   if (!pill || !sc || !path) return;
+  pill.classList.remove('side');
+  pill.style.cssText = pill.dataset.at; // its own place under the node, whatever an earlier call did
   const strip = [...document.querySelectorAll('#cafe .goals')].find((e) => e.getBoundingClientRect().height > 0);
   const vis = Math.min(sc.clientHeight, strip ? strip.getBoundingClientRect().top - sc.getBoundingClientRect().top : sc.clientHeight);
   const x = +pill.dataset.x;
   const y = +pill.dataset.y;
-  const side = !pill.querySelector('.bmopen') && y + 50 + pill.offsetHeight + 4 > top + vis;
-  pill.classList.toggle('side', side);
+  const side = !pill.querySelector('.bmopen') && (!!pill.dataset.first || pill.offsetTop + pill.offsetHeight + 4 > top + vis); // or when the chapter's sign hangs right under the node
   if (!side) return;
+  pill.classList.add('side');
   const W = path.clientWidth || 360;
   const w = pill.offsetWidth;
   const R = 50; // the current node's half width + air
-  const cx = x + R + w <= W - 6 || x - R - w < 6 ? x + R + w / 2 : x - R - w / 2;
+  const cx = x > W / 2 + 6 && x + R + w <= W - 6 ? x + R + w / 2 : x - R - w / 2; // the outer side: the cat has the inner one
   pill.style.left = clamp(cx, w / 2 + 6, W - w / 2 - 6).toFixed(1) + 'px';
   pill.style.top = (y - pill.offsetHeight / 2).toFixed(1) + 'px';
 }
