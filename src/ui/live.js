@@ -8,6 +8,7 @@ import { openSheet } from './ui.js';
 import { SNACKS } from '../../data/live.js';
 import './live.css';
 import { popCard, friendsTab } from './r10.js';
+import { caseCard } from './mystery.js';
 
 const r7 = (name, cls = '') => `<img class="${cls}" src="${assetUrl('r7/' + name + '.webp')}" alt="" draggable="false">`;
 const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
@@ -129,6 +130,7 @@ function dailyBody(info) {
   const shield = `<div class="shieldchip ${info.shield ? 'on' : 'used'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/><path class="ck" d="m8 12 3 3 5-6"/></svg>${t(info.shield ? 'shieldReady' : 'shieldUsed')}</div>`;
   return `<div class="streakhead">${r7('hud_medal', 'flame')}<b>${t('streakDays', { n: info.streak })}</b>${shield}<small>${t('streakRule')}</small></div>
 <div class="sdays">${boxes}</div>
+${caseCard()}
 ${info.drec ? `<div class="drecbar">${info.drec.next ? r7(info.drec.next.art, 'drart sil') : ''}<span><b>${info.drec.next ? t('drecProg', { n: info.drec.n, at: info.drec.next.at }) : t('drecTotal', { n: info.drec.n })}</b><small>${info.drec.next ? t('drecNext', { name: info.drec.next.name }) : t('drecAll')}</small></span>${info.drec.next ? bar(info.drec.n, info.drec.next.at, '') : ''}</div>` : ''}
 ${info.done ? `<div class="lnote">${t('dailyDoneTil', { t: fmtLong(info.ms) })}</div>` : `<button class="btn green sm" data-act="dailyplay">${t('play')}</button><div class="lnote small">${t('dailyEnds', { t: fmtLong(info.ms) })}</div>`}`;
 }

@@ -1,4 +1,5 @@
 // DOM overlay screens. Pure view: main.js owns the state and passes info in.
+import { caseMarker } from './mystery.js';
 import { t, LANGS, lang } from '../i18n.js';
 import { assetUrl } from '../game/breeds.js';
 import { save } from '../kit/save.js';
@@ -350,7 +351,7 @@ function streetHtml(St, fresh, noArea) {
     if (nb) row.push(gap(nb - 1, true));
     // the shopkeeper's puzzle chapter opens from a tag on the shop's first house (its own button inside the talk tile)
     const pz = first && PZ_SHOPS.includes(h.id) ? `<button class="pztag" data-act="puzzles" data-shop="${h.id}" aria-label="${t('pzTitle')}">${t('pzBadge')}</button>` : '';
-    row.push(`<div class="sh ${cls} ${first ? 'own' : ''} ${wip && fresh ? 'fresh' : ''}" data-act="shoptalk" role="button" tabindex="0" aria-label="${escHtml(loc(h.name))}">${body}${r7c((h.lap === 1 ? 'appr_' : 'keeper_') + h.id, h.lap === 1 ? 'appr' : 'keeper')}${wip ? tag + puffs : ''}<span>${name}</span>${pz}${said}</div>`);
+    row.push(`<div class="sh ${cls} ${first ? 'own' : ''} ${wip && fresh ? 'fresh' : ''}" data-act="shoptalk" role="button" tabindex="0" aria-label="${escHtml(loc(h.name))}">${body}${r7c((h.lap === 1 ? 'appr_' : 'keeper_') + h.id, h.lap === 1 ? 'appr' : 'keeper')}${wip ? tag + puffs : ''}<span>${name}</span>${pz}${first ? caseMarker(h.id) : ''}${said}</div>`);
     nb++;
   }
   if (nb) row.push(gap(nb - 1, false));

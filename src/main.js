@@ -33,6 +33,7 @@ import { makeShareClip, planClip, shareFile, canRecord } from './kit/clip.js';
 import { houseCard } from './kit/card.js';
 import * as dare from './kit/dare.js';
 import './i18n-dare.js';
+import * as myst from './ui/mystery.js'; // weekly mystery (inside the Daily)
 import { appealBoard } from './game/r11-appeal.js'; // R11 appeal: the shaped-body showcase board (dev QA)
 import * as live from './game/live.js';
 import * as street from './game/street.js';
@@ -972,6 +973,7 @@ function onWin(stars) {
   ui.win({ campaign: !S.daily, stars, score, title, cheer: { winTitle: 'cheer3', winTitle2: 'cheer2', winTitle1: 'cheer1' }[title], res: res && res.id, coins: reward, coinsBefore: d.coins - reward, pay, peek: peekColor(), cafeStars, canBuild, buildMain, cafeNext, purr: chest ? [t('streakChest', { n: d.daily.streak }), purr].filter(Boolean).join(' · ') : purr, drec: drecNew ? drecInfo(drecNew) : null, ach, ...shareOn() });
   const wins = rtg.winDay(d, dayNum());
   if (S.daily) rret.winCard(wins, rtg.tomorrow(d, { day: dayNum(), res: resOwned(), dailyDone: d.daily.doneDay === todayKey(), streak: streak() }));
+  myst.onWin({ daily: S.dailyFirst ? +dayKey : 0, campaign: first });
   save.commit();
   const wonAttempt = game.state;
   for (let i = 0; i < score.paws; i++) setTimeout(() => {
@@ -1382,6 +1384,7 @@ function giveClue(n, st) {
 
 // ---- actions ----
 const actions = {
+  ...myst.actions,
   // R24: 5 taps on the Settings credits line switch the playtest log; Export downloads it (no network)
   ptap() {
     const n = now();

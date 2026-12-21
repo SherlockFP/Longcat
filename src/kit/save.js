@@ -10,6 +10,7 @@ const defaults = () => ({
   level: 1,
   coins: 50,
   bestStars: {},
+  mystery: {}, // weekly mystery (src/game/mystery.js)
   cafeLife: { names: {}, since: {}, fav: {}, rx: {}, acc: {} }, // R19 café life (src/ui/cafe-life.js): resident rename, move-in day, favourite-spot toast shown, pet rotation
   perf: { gpu: false }, // renderer preference, opt-in through the beta switch
   settings: { sound: true, music: true, haptics: true, lang: guessLang(), notify: false, big: false, chatter: true }, // music: older saves get it on through the defaults merge
@@ -264,6 +265,7 @@ function load() {
       if (isObj(m.show) && isObj(m.show.marks)) d.show.marks = m.show.marks;
       if (isObj(m.show) && isObj(m.show.goals)) d.show.goals = m.show.goals;
       if (isObj(m.vis)) d.vis = m.vis;
+      if (isObj(m.mystery)) d.mystery = m.mystery; // weekly mystery: free-form, sanitised in src/game/mystery.js
       if (isObj(m.orders)) d.orders = m.orders; // adoption orders: free-form, sanitised in src/game/orders.js
       if (isObj(m.acc)) d.acc = m.acc; // R23 accessories (sanitised in src/game/acc.js state())
       if (isObj(m.cafeLife)) d.cafeLife = m.cafeLife; // free-form, sanitised in src/ui/cafe-life.js life()
