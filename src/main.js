@@ -726,10 +726,10 @@ function startLevel(n, daily = false, show = false) {
   // a friend's challenge: the one rule a recipient needs, with the front carrier and a cushion ringed until the first tap
   // R11: a curated board (core/curated.js) names its idea on the first try and the way through on a retry: on the card
   // under a 7-row board, as a toast on an 8-row one (a card there would sit on the bottom row of a 667px phone)
-  const curLine = !special && board.meta.cur ? t((tries > 1 ? 'curTry_' : 'curIdea_') + board.meta.cur) : '';
+  const curLine = !special && board.meta.cur && (tries > 1 || !isBoss(n)) ? t((tries > 1 ? 'curTry_' : 'curIdea_') + board.meta.cur) : '';
   // R11 fix round 2 (sol-r12-2 pres): every curated board (7 or 8 rows, L9 included) gets the card: since fix round 1 the
   // board keeps a measured slot for it, so L9's full rule reads on two lines instead of an ellipsised toast
-  if (curLine && !curCard(board)) perks.push(curLine);
+  if (curLine && !curCard(board)) perks.unshift(curLine);
   const shapeTip = advancing && sui.inlineTip(board);
   const tut = puzzle ? ruleOf(puzzle) : memory ? t(memory.goal.kind === 'seats' ? 'memSeats' : 'memChain', memory.goal) :
     friend ? t('dareTeach') : !special && TUT_KEY[n] ? t(TUT_KEY[n]) : curCard(board) && curLine ? curLine : shapeTip || '';
@@ -764,7 +764,7 @@ function startLevel(n, daily = false, show = false) {
   if (losses >= 2) setTimeout(() => giveClue(n, attempt), 700);
   if (!special && n === 4) funnel('l4_start');
   if (!special && n === 10) funnel('l10_reach');
-  if (!advancing) perks.forEach((p, i) => setTimeout(() => {
+  (advancing ? perks.filter((p) => p === curLine) : perks).forEach((p, i) => setTimeout(() => { // R27: a set piece names its idea on the fast path too
     if (game.state === attempt && !game.over && attempt.aliveCount > 0) ui.toast(p, '', p === curLine ? notice.PRI.crit : notice.PRI.flav);
   }, 500 + i * 1500));
 }
@@ -1091,7 +1091,7 @@ function makeClip(bg) { // bg (R11 vir): started by the win card, not a tap
 const srcName = (k, n) => (k === 'd' ? t('dailyLevel') : k === 's' ? t('showBoard') : k === 'r' ? t('rush') : t('level', { n }));
 const boardName = () => (S.show ? (S.show.kind === 'friend' ? srcName(S.show.k, S.n) : S.show.kind === 'rush' ? t('rush') : t('showBoardN', { k: S.show.k.toUpperCase() })) : S.daily ? t('dailyLevel') : t('level', { n: S.n }));
 const cur = () => (game.board && game.board.meta.cur) || ''; // a curated campaign board's idea (core/curated.js)
-const curCard = (b) => b.h <= 8; // R11 fix round 2: a curated board's line sits on the teaching card (its own slot under the board)
+const curCard = (b) => b.h <= 8 || (b.h <= 10 && innerHeight >= 740); // R11 fix round 2: a curated board's line sits on the teaching card (its own slot under the board)
 const timed = () => !!S.show && (S.show.kind === 'rush' || (S.show.kind === 'friend' && S.show.m === 'time'));
 // "Ana's" / "Ana'nın"; no name: "your friend's" / "Arkadaşının"
 const whoOf = (nm) => (nm ? (save.data.settings.lang === 'tr' ? dare.trGenitive(nm) : nm + "'s") : t('dareWho'));
