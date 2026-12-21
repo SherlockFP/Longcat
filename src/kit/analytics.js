@@ -4,10 +4,13 @@ import { now } from './clock.js';
 import { playtest } from './playtest.js';
 import { dayOf } from '../game/econ.js';
 
+const NOW = /^(iap|shop_(pack|bundle|deal|cosmetic)|level_win|funnel_|retention_|street_|task_done|puzzle_clear|rush_win|show_board_win|memory_clear|resident_arrive|login_claim|life_)/;
+
 export function track(name, props = {}) {
   const c = save.data.counters;
   c[name] = (c[name] || 0) + 1;
-  save.commit();
+  // R27 perf: a commit stringifies the whole save; counters batch, money / wins / progression write at once
+  if (NOW.test(name)) save.commit(); else save.commitSoon();
   playtest.rec(name, props); // R24: a no-op unless the opt-in playtest log is on
   if (import.meta.env?.DEV) console.log('[an]', name, JSON.stringify(props));
 }

@@ -306,3 +306,5 @@ export const save = {
   },
 };
 if (typeof addEventListener === 'function') addEventListener('pagehide', () => { if (save.soon) save.commit(); });
+// a phone may kill a backgrounded tab without pagehide
+if (typeof document !== 'undefined') document.addEventListener?.('visibilitychange', () => { if (document.hidden && save.soon) save.commit(); });

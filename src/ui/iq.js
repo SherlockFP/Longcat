@@ -1,4 +1,4 @@
-// R10 "iq" lane UI: the level clock in the play HUD, Record Run (5 boards on one clock)
+// R10 "iq" lane UI: the silent level clock (R27: never on screen, the game rewards thinking), Record Run (5 boards on one clock)
 // and the Records sheet (Levels with time medals + replay, Run, Stats with Cat IQ, Rank list). It hooks in from one
 // init() call in main.js: it wraps game.load / game.on.free / game.on.win, adds its own actions, and puts a Records
 // button on the café's right rail. The rules live in src/game/iq.js; state under save.data.iq.
@@ -71,7 +71,6 @@ export function init(ctx) {
       clk.done = true;
       if (clk.acc > 0) rec = iq.recordClear(save.data, clk.n, clk.acc, clk.par, clk.kind);
     }
-    document.getElementById('iqclk')?.remove(); // records stay available on the hub
     win(stars); // main.js commits the save
     save.commit();
     if (rec) track('iq_time', { n: clk.n, ms: rec.ms, medal: rec.medal, best: rec.best ? 1 : 0 });
@@ -99,13 +98,9 @@ export function init(ctx) {
       if (run.bc.t0 && isWon(game.state)) stopC(run.bc);
       let el = document.getElementById('iqrunclk');
       if (!el && C.ui.screen === 'play') el = hudRun();
-      if (el) el.textContent = iq.fmt(run.ms + elapsed(run.bc), true);
-    } else if (clk) {
-      if (clk.t0 && isWon(game.state)) { stopC(clk); clk.done = true; }
-      let el = document.getElementById('iqclk');
-      if (!el && !clk.done && C.ui.screen === 'play') el = hudClock();
-      if (el) { el.querySelector('b').textContent = iq.fmt(elapsed(clk)); dock(el); }
-    }
+      const txt = el && iq.fmt(run.ms + elapsed(run.bc), true);
+      if (el && el.textContent !== txt) el.textContent = txt;
+    } else if (clk && clk.t0 && isWon(game.state)) { stopC(clk); clk.done = true; }
   }, 100);
   if (import.meta.env.DEV) {
     window.__iq = {
@@ -131,37 +126,8 @@ function onLoad(board, o) {
   }
   run = null; // any other board ends a run
   clk = !S.show && !S.daily ? { n: S.n, par: parOf(board), kind: board.meta.kind || 'normal', acc: 0, t0: 0, done: false } : null;
-  if (clk) queueMicrotask(hudClock);
 }
 
-// the HUD clock: small, top left under the Home button (clear of the carriers); the icon is this level's time medal so
-// far (the stopwatch before one)
-function hudClock() {
-  const hud = document.getElementById('hud');
-  if (!hud || !clk) return null;
-  hud.querySelector('.iqclk')?.remove();
-  hud.insertAdjacentHTML('beforeend', `<div class="iqclk" id="iqclk" aria-hidden="true">${medalImg(iq.medalAt(save.data, clk.n, clk.kind), 'iqci')}<b>${iq.fmt(elapsed(clk))}</b></div>`);
-  const el = document.getElementById('iqclk');
-  dock(el);
-  return el;
-}
-// the adoption order's keeper (orders lane) sits under the Home button too: the clock docks on the right end of its
-// n/N pill, so the count and the clock read as one order row (R11: the old stack under the pill crowded the bench)
-function dock(el) {
-  if (!el || !el.offsetParent) return;
-  const strip = document.querySelector('#ordstrip:not([hidden])');
-  const pill = strip && strip.querySelector('.oscount');
-  if (!pill) { if (el.classList.contains('dock')) { el.classList.remove('dock'); el.style.left = el.style.top = ''; } return; }
-  strip.classList.add('withclk');
-  const p = pill.getBoundingClientRect();
-  const h = el.offsetParent.getBoundingClientRect();
-  el.style.setProperty('--rowh', Math.round(p.height) + 'px');
-  const left = Math.round(p.right - h.left) + 'px';
-  const top = Math.round(p.top + p.height / 2 - h.top - el.offsetHeight / 2) + 'px';
-  el.classList.add('dock');
-  if (el.style.left !== left) el.style.left = left;
-  if (el.style.top !== top) el.style.top = top;
-}
 function hudRun() {
   const hud = document.getElementById('hud');
   if (!hud || !run) return null;

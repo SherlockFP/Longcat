@@ -554,13 +554,18 @@ export const ui = {
     Object.assign(cur.info, info);
     const i = cur.info;
     const c = document.getElementById('coins');
-    if (c) c.textContent = i.coins;
+    if (c && c.textContent !== String(i.coins)) c.textContent = i.coins; // R27 perf: write only what changed (polled every 250 ms)
     const hl = document.getElementById('hud-lives');
-    if (hl) { hl.hidden = i.lives == null; const hb = hl.querySelector('b'); if (hb) hb.textContent = i.lives; }
+    if (hl) {
+      const off = i.lives == null;
+      if (hl.hidden !== off) hl.hidden = off;
+      const hb = hl.querySelector('b');
+      if (hb && hb.textContent !== String(i.lives)) hb.textContent = i.lives;
+    }
     const gp = document.getElementById('goalpill');
     if (gp) {
-      gp.hidden = !i.goal;
-      if (i.goal) { const gb = gp.querySelector('b'); if (gb.textContent !== i.goal.text) gb.textContent = i.goal.text; gp.dataset.st = i.goal.state; }
+      if (gp.hidden === !!i.goal) gp.hidden = !i.goal;
+      if (i.goal) { const gb = gp.querySelector('b'); if (gb.textContent !== i.goal.text) gb.textContent = i.goal.text; if (gp.dataset.st !== i.goal.state) gp.dataset.st = i.goal.state; }
     }
     for (const k of ['hint', 'scoop', 'undo']) {
       const b = document.getElementById('b-' + k);
@@ -1129,11 +1134,10 @@ ${info.practice ? `<div class="pracrow"><button class="round sm" data-act="pracs
   // live timers: lives pill and the out-of-lives countdown
   setLives(l) {
     const n = document.getElementById('lives-n');
-    if (n) n.textContent = l.n;
-    const tm = document.getElementById('lives-t');
-    if (tm) tm.textContent = l.n >= 5 ? '' : fmtMs(l.ms);
-    const lt = document.getElementById('life-t');
-    if (lt && sheetName === 'nolives') lt.textContent = fmtMs(l.ms);
+    const put = (el, v) => { if (el && el.textContent !== String(v)) el.textContent = v; }; // R27 perf: no DOM write when unchanged
+    put(n, l.n);
+    put(document.getElementById('lives-t'), l.n >= 5 ? '' : fmtMs(l.ms));
+    if (sheetName === 'nolives') put(document.getElementById('life-t'), fmtMs(l.ms));
   },
 
   setDots(d) {
