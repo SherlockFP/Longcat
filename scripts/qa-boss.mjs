@@ -4,7 +4,7 @@
 export async function bossQA(h) {
   const { send, ev, qa, shot, boot, sleep, waitFor } = h;
   const cfg = (lg) => `settings: { lang: '${lg}', sound: false, music: false, haptics: false }`;
-  const put = (lv, lg = 'en', extra = '') => ev(`localStorage.setItem("lco_save", JSON.stringify({ v: 9, level: ${lv}, coins: 400, meta: { sessions: 4 }, cafe: { stars: 0, built: {} }, ${cfg(lg)}${extra ? ', ' + extra : ''} }))`);
+  const put = (lv, lg = 'en', extra = '') => ev(`window.__qa?.drop?.(); localStorage.setItem("lco_save", JSON.stringify({ v: 9, level: ${lv}, coins: 400, meta: { sessions: 4 }, cafe: { stars: 0, built: {} }, ${cfg(lg)}${extra ? ', ' + extra : ''} }))`);
   const inView = (sel) => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.top >= -1 && r.bottom <= innerHeight + 1 && r.left >= -1 && r.right <= document.body.getBoundingClientRect().right + 1; })()`);
   const winCard = async () => { await waitFor('window.__qa.state().screen === "win"', 40000); await waitFor('!!document.querySelector("#modal .card.win")', 15000); await sleep(1200); };
   const openChest = async (tag) => {

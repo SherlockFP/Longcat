@@ -52,6 +52,7 @@ try {
   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
 
   const ev = async (expr) => {
+    if (expr.includes('setItem("lco_save"')) expr = 'window.__qa?.drop?.(); ' + expr; // a pending commitSoon must not write over an injected save
     const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
     if (r.exceptionDetails) throw new Error('eval: ' + (r.exceptionDetails.exception?.description || r.exceptionDetails.text).split('\n')[0]);
     return r.result.value;
@@ -1835,7 +1836,7 @@ try {
     await qa('level(31)'); await sleep(900);
     await shot('r10-orders-desktop');
   }
-  // ---- R10 iq lane: level clock + time medals, replay from the Records sheet, Record Run, Stats (Cat IQ), Rank list ----
+  // ---- R10 iq lane: silent level times + medals, replay from the Records sheet, Record Run, Stats (Cat IQ), Rank list ----
   if (!process.env.QA_SKIP_IQ) {
     await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 2, mobile: true });
     await ev('localStorage.setItem("lco_save", JSON.stringify({ v: 9, level: 24, coins: 300, meta: { sessions: 3, bestChain: 3 }, cafe: { stars: 4, built: { counter_counter: 1, counter_pastry: 1 } }, iq: { t: { 4: 9000, 5: 30000, 6: 61000, 12: 14000 }, p: { 4: 5, 5: 12, 6: 14, 12: 16 }, cats: 210, perfect: 3, clears: 30, play: 2400000 } }))');
@@ -1849,11 +1850,11 @@ try {
     if (!(iqv >= 80 && iqv <= 160)) throw new Error('iq: Cat IQ out of range ' + iqv);
     await ev('window.__iq.open("rank")'); await sleep(300);
     if (!(await ev('[...document.querySelectorAll(".iqrow.bot")].every((r) => /BOT/.test(r.textContent))'))) throw new Error('iq: every bot row must say BOT');
-    // a level replayed from the Levels grid runs the clock; the win card names the time and the medal
+    // a level replayed from the Levels grid is timed silently (see the check below)
     await ev('window.__iq.open("levels")'); await sleep(300); await qa('act("iqpage", { p: 0 })'); await sleep(300);
     await ev('document.querySelector(".iqlv[data-n=\\"7\\"]").click()'); await sleep(700);
     if ((await qa('state()')).level !== 7) throw new Error('iq: tapping level 7 should replay it');
-    if (!(await ev('!!document.getElementById("iqclk")'))) throw new Error('iq: the HUD clock is missing');
+    if (await ev('!!document.getElementById("iqclk")') || !(await ev('!!window.__iq.state().clk'))) throw new Error('iq: a campaign level times silently, no HUD clock');
     await shot('r10-iq-clock');
     await qa('winNow()'); await waitFor('window.__qa.state().screen === "win"', 30000); await sleep(1200);
     if (!(await ev(`!!document.querySelector("#modal .iqwin, #modal .iqchip")`))) throw new Error("iq: the win card has no time row");
@@ -2032,22 +2033,22 @@ try {
     const R = (sel) => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; })()`);
     const saveImg = (name, url) => writeFileSync(join(OUT, name), Buffer.from(url.split(',')[1], 'base64'));
     const lib = (named) => ({ last: 14 + named, shops: { library: { cats: 15 * named, named, sets: 0, cur: Array.from({ length: named }, (_, i) => [15 + i, 3 + i, i % 8]), done: [] } } });
-    // presentation: one order row (door, then count + clock as one capsule) and an ordinary intro as a bubble beside it
+    // presentation: one order row (door, then the count) and an ordinary intro as a bubble beside it
     for (const [lg, n] of [['en', 13], ['tr', 14]]) { // R16: L1-12 are lessons (no order bubble)
       await ev(`localStorage.setItem("lco_save", JSON.stringify({ v: 9, level: ${n}, coins: 300, meta: { sessions: 3 }, cafe: { stars: 1, built: { counter_counter: 1 } }, settings: { lang: '${lg}', sound: false, music: false, haptics: false } }))`);
       await boot(); await qa(`level(${n})`); await sleep(900);
       const L = await qa('layout()');
       const bub = await R('.ordintro.tuck');
       const pill = await R('#ordstrip .oscount');
-      const clk = await R('#iqclk.dock');
+      const clk = await R('#iqclk'); // R27: campaign levels show no stopwatch
       const txt = await ev('document.querySelector(".ordintro.tuck")?.textContent || ""');
       if (!bub) throw new Error(`r11 ${lg}: an ordinary order should open with the tucked bubble`);
       if (!(lg === 'en' ? /needs \d+ cats!/ : /\d+ kedi lazım!/).test(txt)) throw new Error(`r11 ${lg} bubble text: ${txt}`);
       if (bub.b > L.oy - 2) throw new Error(`r11 ${lg}: the bubble reaches the board (${Math.round(bub.b)} > ${Math.round(L.oy)})`);
       if (bub.r > 375 + 1) throw new Error(`r11 ${lg}: the bubble runs off the screen`);
       if (!(await ev('(() => { const b = document.querySelector(".ordintro.tuck b"); return b.scrollWidth <= b.clientWidth + 1; })()'))) throw new Error(`r11 ${lg}: the bubble text is clipped`);
-      if (!pill || !clk || Math.abs((pill.t + pill.b) / 2 - (clk.t + clk.b) / 2) > 2 || clk.l < pill.r - 3) throw new Error(`r11 ${lg}: the clock should sit on the order row's right end ${JSON.stringify({ pill, clk })}`);
-      if (clk.b > L.benchY - L.bw * 0.35) console.log(`  note: r11 ${lg} order row bottom ${Math.round(clk.b)} vs cushion top ${Math.round(L.benchY - L.bw * 0.35)}`);
+      if (!pill || clk) throw new Error(`r11 ${lg}: the order row should show the count and no clock ${JSON.stringify({ pill, clk })}`);
+      if (pill.b > L.benchY - L.bw * 0.35) console.log(`  note: r11 ${lg} order row bottom ${Math.round(pill.b)} vs cushion top ${Math.round(L.benchY - L.bw * 0.35)}`);
       await shot(`r11-order-row-${lg}`);
       await sleep(2400);
       if (await ev('!!document.querySelector(".ordintro")')) throw new Error(`r11 ${lg}: the bubble should fly into the strip`);

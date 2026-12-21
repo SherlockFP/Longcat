@@ -37,11 +37,10 @@
 .ordintro .ostag { position: static; flex: none; transform: none; margin: 0; font-size: 11px; }
 .ordintro.fade { transition: opacity .25s; opacity: 0; }
 @keyframes oitin { from { transform: translate(-50%, 8px) scale(.9); opacity: 0; } to { transform: translate(-50%, 0) scale(1); opacity: 1; } }
-/* R11: the order row (count, then the docked level clock as one capsule) and the Urgent / VIP icon on the door */
+/* R11: the order row (the count) and the Urgent / VIP icon on the door */
 .ordstrip .osdoor .ostag { left: auto; right: -9px; bottom: auto; top: -7px; padding: 0; border-width: 1.5px; transform: rotate(8deg); }
 .ordstrip .osdoor .ostag b { display: none; }
 .ordstrip .osdoor .ostag img { width: 16px; height: 16px; margin: 0; }
-.ordstrip.withclk .oscount { border-radius: 999px 0 0 999px; padding-right: 3px; border-right-width: 1px; }
 /* R11: an ordinary first clear names the adopted cat on the win card (no ceremony in front of it) */
 .ordwin { display: flex; align-items: center; gap: 7px; margin: 2px 0; padding: 4px 8px 4px 4px; border-radius: 14px; background: #fff6e5; border: 2px solid #c9a57a; text-align: left; animation: ocpop .35s .25s cubic-bezier(.2,1.6,.4,1) both; }
 .ordwin .owcat { flex: none; width: 34px; height: 34px; }

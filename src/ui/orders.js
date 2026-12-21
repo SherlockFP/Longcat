@@ -111,8 +111,8 @@ export function startOrder(n, board, special, lesson = false) {
   strip.className = `ordstrip k-${o.kind}`;
   strip.dataset.mood = '';
   strip.setAttribute('role', 'status');
-  // the keeper's door, then one order row under it: the delivered count (the level clock docks on its right end,
-  // src/ui/iq.js) and an Urgent / VIP icon on the door (its word is on the intro card)
+  // the keeper's door, then one order row under it: the delivered count
+  // and an Urgent / VIP icon on the door (its word is on the intro card)
   strip.innerHTML = `<div class="osdoor" style="--sh:url('${url('street_' + o.shop)}')"><i class="osawn"></i><div class="osface" style="background-image:url('${url('keeper_' + o.shop)}')"></div><i class="osmood">${HEART}${DROP}</i>${tagHtml(o)}</div><b class="oscount">${r7(head(board.carriers && board.carriers.length ? board.carriers[0].color : 0), 'osc')}<span>0/${total}</span></b>`;
   strip.setAttribute('aria-label', `${orderTitle(o, total)} ${t('ordStrip', { a: 0, b: total })}`);
   place();

@@ -73,4 +73,18 @@ assert.deepEqual(legacy.meta.recov, { 14: '20800' });
 assert.equal(legacy.fr.list[0].rev, 9);
 assert.deepEqual(legacy.fr.list[0].th, [{ nm: 'x', v: 2 }]);
 assert.equal(legacy.fr.list[0].x, undefined);
+// R27 perf: noncritical analytics counters batch (one write after the burst); wins and purchases write at once
+{
+  const { track } = await import('../src/kit/analytics.js');
+  let writes = 0;
+  const set = localStorage.setItem;
+  localStorage.setItem = (k, v) => { writes++; set(k, v); };
+  for (let i = 0; i < 20; i++) track('pet');
+  assert.equal(writes, 0);
+  track('level_win');
+  track('iap_purchase');
+  assert.equal(writes, 2);
+  assert.equal(JSON.parse(stored).counters.pet >= 20, true); // the immediate commit carried the batched counters
+  localStorage.setItem = set;
+}
 console.log('Persistence checks passed (campaign recovery, café request, friend rematches and migration).');
