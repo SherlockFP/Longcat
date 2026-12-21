@@ -470,22 +470,26 @@ def music(img, rng):
 
 ROOMS = {'snow': snowday, 'seaside': seaside, 'library': library, 'lantern': lantern, 'blossom': blossom, 'kite': kite, 'harvest': harvest, 'music': music}
 
-# ---- hosts: a painted cat with a new coat and an accessory cut from another painted cat (384px, like the other vis7) ----
-def cat(name):  # untrimmed, so the cut coordinates below are the art's own
+# ---- hosts: a painted cat in a new coat with other markings, eyes and prop, mostly mirrored (384px, like the other vis7).
+# Every fur pixel is repainted (all minus what is kept), so no hue selection can leave patches of the old coat behind.
+def cat(name):  # untrimmed, so the coordinates below are the art's own
     return np.asarray(Image.open(os.path.join(A, 'r7', name + '.webp')).convert('RGBA').resize((384, 384), Image.LANCZOS), np.float32) / 255
 
 
-def area(pts=None, e=None, blur=1.2):
-    if e:
-        cx, cy, rx, ry = e
-        return mask(lambda d, k: d.ellipse([(cx - rx) * k, (cy - ry) * k, (cx + rx) * k, (cy + ry) * k], fill=255), 384, 384, blur=blur)
+def P(*pts, blur=.8):  # polygon
     return mask(lambda d, k: d.polygon([(x * k, y * k) for x, y in pts], fill=255), 384, 384, blur=blur)
 
 
-def hue_in(a, h0, h1, smin=.0, smax=1.01, vmin=0., vmax=1.01):  # soft selection
-    h, s, v = hsv(a[..., :3])
-    hm = sm(h0 - 4, h0 + 4, h) * (1 - sm(h1 - 4, h1 + 4, h)) if h0 <= h1 else 1 - sm(h1 - 4, h1 + 4, h) * (1 - sm(h0 - 4, h0 + 4, h))
-    return hm * sm(smin - .05, smin + .05, s) * (1 - sm(smax - .05, smax + .05, s)) * sm(vmin - .05, vmin + .05, v) * (1 - sm(vmax - .05, vmax + .05, v))
+def E(cx, cy, rx, ry, blur=.8):  # ellipse
+    return mask(lambda d, k: d.ellipse([(cx - rx) * k, (cy - ry) * k, (cx + rx) * k, (cy + ry) * k], fill=255), 384, 384, blur=blur)
+
+
+def U(*m):
+    return np.maximum.reduce(m)
+
+
+def stripe(x0, y0, x1, y1, w, blur=2.2):
+    return mask(lambda d, k: d.line([x0 * k, y0 * k, x1 * k, y1 * k], fill=255, width=int(w * k)), 384, 384, blur=blur)
 
 
 def ramp(a, m, stops):  # luminance -> [(lum, colour)], so the fur's painted shading stays
@@ -495,6 +499,23 @@ def ramp(a, m, stops):  # luminance -> [(lum, colour)], so the fur's painted sha
     out = np.dstack([np.interp(lum, x, col[:, i]) for i in range(3)])
     a = a.copy()
     a[..., :3] = lerp(a[..., :3], out, np.clip(m, 0, 1)[..., None])
+    return a
+
+
+def shade(a, m, col, k=1.):  # a marking: multiply the colour in, the fur's texture stays
+    a[..., :3] = lerp(a[..., :3], a[..., :3] * rgb(col), (np.clip(m, 0, 1) * k)[..., None])
+    return a
+
+
+def eyes(a, col, *spots):  # a coloured iris round the dark pupil, the catch light stays
+    yy, xx = np.mgrid[0:384, 0:384].astype(np.float32)
+    lum = a[..., :3] @ np.array([.3, .59, .11], np.float32)
+    for cx, cy, rx, ry in spots:
+        q = np.hypot((xx - cx) / rx, (yy - cy) / ry)
+        m = sm(.36, .6, q) * (1 - sm(.86, 1.04, q)) * (1 - sm(.6, .8, lum))
+        low = sm(-.5, .7, (yy - cy) / ry)
+        c = rgb(col) * (.45 + .75 * low)[..., None]
+        a[..., :3] = lerp(a[..., :3], c.clip(0, 1), (m * (.55 + .45 * low))[..., None])
     return a
 
 
@@ -520,108 +541,225 @@ def wear(a, acc, cx, cy, w, ang=0, shade=True):
     over(a, b, x, foot)
 
 
-def h_tofu():  # snow: the toy keeper, silver-blue coat, a red winter set
+RED = [(0, '#3c0d12'), (.3, '#8f2630'), (.55, '#d5474a'), (.8, '#f58a7c'), (1, '#ffd9d0')]
+
+
+def h_tofu():  # snow: tofu-white with a slate ear patch and tail, blue eyes, a red winter set, the toy mouse
     a = cat('keeper_toy')
-    green = hue_in(a, 62, 175, .08)
-    coat = hue_in(a, 8, 44, .34) * (1 - green) * (1 - area(e=(232, 232, 40, 38)))  # (the mouse keeps its own colour)
-    a = ramp(a, coat, [(0, '#2c3446'), (.35, '#5d6c85'), (.6, '#96a6bd'), (.82, '#cdd8e6'), (1, '#f4f8ff')])
-    return ramp(a, green, [(0, '#3c0d12'), (.3, '#8f2630'), (.55, '#d5474a'), (.8, '#f58a7c'), (1, '#ffd9d0')])
+    hat = P((110, 40), (118, 16), (150, 8), (180, 18), (190, 40), (225, 44), (245, 52), (270, 72), (290, 86), (303, 102), (305, 118), (285, 112), (260, 97), (225, 93),
+            (192, 101), (164, 118), (140, 140), (124, 165), (118, 178), (104, 170), (100, 148), (104, 122), (112, 92), (122, 72), (112, 55))
+    scarf = P((119, 197), (160, 194), (222, 197), (262, 192), (298, 190), (303, 212), (300, 228), (278, 228), (262, 214), (245, 206), (222, 202), (213, 212), (216, 228),
+              (222, 235), (200, 240), (170, 240), (166, 260), (158, 290), (152, 308), (150, 334), (118, 330), (100, 312), (110, 292), (122, 265), (128, 242), (124, 215))
+    mouse = U(E(232, 213, 17, 17), E(278, 229, 17, 17), E(249, 240, 27, 24), P((230, 250), (262, 250), (266, 285), (254, 295), (246, 312), (232, 308), (214, 302), (222, 285), (232, 275)),
+              stripe(255, 298, 250, 320, 7, .8), stripe(250, 320, 235, 332, 7, .8), stripe(235, 332, 238, 340, 7, .8))
+    h, sa, v = hsv(a[..., :3])
+    mouse = mouse * (1 - sm(.56, .66, sa) * sm(20, 26, h) * (1 - sm(44, 50, h)))  # the orange paws beside the toy are fur
+    mouse = U(mouse, E(248, 240, 25, 22), E(250, 265, 13, 24))
+    olive = sm(40, 50, h) * (1 - sm(150, 170, h)) * sm(.1, .2, sa) * U(E(232, 213, 20, 20), E(278, 229, 20, 20), scarf)  # scarf showing round the toy's ears
+    fur = (1 - U(hat, scarf, mouse, E(192, 143, 11, 12), E(265, 132, 10, 11), E(235, 144, 8, 6)))
+    a = ramp(a, fur, [(.1, '#4a3c48'), (.35, '#8d8590'), (.55, '#d9d3d6'), (.7, '#f4f0ec'), (1, '#ffffff')])
+    slate = U(P((236, 80), (240, 40), (262, 38), (286, 44), (292, 84), (270, 78), blur=2), P((50, 240), (112, 240), (116, 300), (112, 330), (125, 360), (60, 355), blur=3),
+              E(280, 120, 26, 22, 4) * (1 - E(265, 132, 14, 15, 2))) * fur
+    a = shade(a, slate, '#76809a')
+    a = eyes(a, '#4aa8ee', (192, 143, 11, 12), (265, 132, 10, 11))
+    cloth = U(U(hat, scarf) * (1 - mouse), olive)
+    lum = a[..., :3] @ np.array([.3, .59, .11], np.float32)
+    a = ramp(a, cloth * (1 - sm(.66, .78, lum)), RED)
+    return flip(a)
 
 
-def h_marlin():  # seaside: the cream cat, a sandy brown coat, a sun hat and a sea-blue collar
+def h_marlin():  # seaside: a sea-grey tabby in a yellow sou'wester, navy collar and bell, with its catch
     a = cat('res7_mochi_idle')
-    red = hue_in(a, 345, 16, .55) * area([(120, 190), (384, 190), (384, 300), (120, 300)])
-    coat = (1 - red) * (1 - hue_in(a, 30, 52, .6, vmin=.55)) * hue_in(a, 0, 50, .08, .62, .45)
-    coat *= 1 - area(e=(262, 104, 50, 20)) * .8  # eyes and nose stay
-    coat *= 1 - area(e=(302, 123, 24, 22))
-    a = ramp(a, coat, [(.2, '#4a2c1c'), (.55, '#a8714a'), (.75, '#d9a875'), (.9, '#f3d9b0'), (1, '#fff3dc')])
-    a = ramp(a, red, [(0, '#062a3a'), (.3, '#1b6f8f'), (.55, '#2fa3bd'), (1, '#c8f4f8')])
-    s = cat('res7_pepper_idle')
-    straw = np.maximum(hue_in(s, 24, 56, .3, vmin=.45), hue_in(s, 58, 150, .12, vmin=.2))
-    brim = area([(66, 118), (72, 62), (120, 16), (210, 6), (300, 28), (338, 50), (330, 92), (292, 86), (240, 66), (170, 80), (130, 122), (112, 168), (78, 166)])
-    m = ndi.gaussian_filter(np.clip(ndi.binary_closing(straw * brim > .4, iterations=3).astype(np.float32), 0, 1), .8)
-    hat = cut(s, m, (60, 0, 344, 176))
-    g = hue_in(hat, 58, 150, .1)
-    hat = ramp(hat, g, [(0, '#082c40'), (.4, '#1f7fa0'), (.7, '#56c0d0'), (1, '#d8fbff')])
-    wear(a, hat, 236, 52, 206, -10)
-    return a
+    collar = P((131, 187), (142, 189), (165, 198), (200, 205), (235, 209), (265, 210), (270, 205), (282, 206), (282, 209), (305, 202), (322, 192), (327, 207), (310, 217), (285, 223),
+               (235, 228), (195, 222), (165, 213), (140, 202))
+    bell = U(E(282, 242, 24, 23), E(273, 214, 9, 10))
+    keep = U(collar, bell, E(232, 112, 22, 18), E(302, 101, 15, 18), E(281, 114, 10, 8), P((258, 130), (275, 138), (296, 126), (293, 145), (282, 157), (270, 150)))
+    fur = 1 - keep
+    a = ramp(a, fur, [(.15, '#1d242c'), (.45, '#46525e'), (.65, '#71808c'), (.8, '#97a5ae'), (.95, '#d3dde0')])
+    white = U(E(284, 134, 36, 22, 6), E(262, 165, 58, 27, 8), E(262, 290, 46, 68, 10), E(222, 345, 28, 22, 4), E(285, 345, 30, 22, 4), E(165, 345, 30, 20, 4), E(35, 200, 34, 30, 8)) * fur
+    a = ramp(a, white, [(.15, '#56606a'), (.45, '#a9b4ba'), (.65, '#e4e8e8'), (.82, '#fbfaf6'), (1, '#ffffff')])
+    lines = [(228, 56, 233, 76, 5), (246, 50, 248, 78, 6), (263, 56, 261, 74, 5), (126, 132, 158, 140, 5), (129, 154, 158, 155, 5)]
+    lines += [(12, 228, 60, 224, 8), (18, 262, 68, 250, 9), (34, 298, 80, 276, 9), (112, 232, 140, 268, 9), (92, 262, 122, 298, 9)]
+    dark = U(*[stripe(*q, blur=2.6) for q in lines]) * fur * (1 - white)
+    a = shade(a, dark, '#56626f', .85)
+    a = ramp(a, collar * (1 - bell), [(0, '#05102a'), (.3, '#173a78'), (.55, '#2c62b8'), (1, '#bfd8ff')])
+    a = eyes(a, '#35c6b0', (232, 112, 21, 17), (302, 101, 14, 17))
+    f = cat('keeper_fish')
+    fish = U(P((216, 209), (232, 208), (243, 212), (250, 198), (262, 188), (272, 193), (290, 187), (305, 191), (316, 198), (317, 205), (306, 214), (297, 222), (292, 243), (278, 252), (287, 256),
+               (276, 259), (266, 248), (252, 255), (238, 254), (247, 265), (247, 276), (236, 281), (225, 277), (221, 267), (229, 257), (243, 236), (240, 222), (222, 216), blur=.6))
+    # its own paws were in front of the fish: paint those two bites closed with the fish's colours
+    bite = U(E(218, 232, 27, 27), E(318, 232, 24, 26)) * fish
+    soft = ndi.gaussian_filter(f[..., :3] * (fish * (1 - bite))[..., None], (7, 7, 0)) / np.maximum(ndi.gaussian_filter(fish * (1 - bite), 7), 1e-3)[..., None]
+    f[..., :3] = lerp(f[..., :3], soft, bite[..., None])
+    wear(a, cut(f, fish, (205, 180, 325, 285)), 122, 326, 122, -4)
+    hat = P((66, 154), (76, 130), (95, 102), (105, 86), (130, 72), (152, 58), (165, 30), (190, 18), (215, 17), (240, 26), (259, 45), (286, 57), (311, 74), (324, 96), (321, 112), (309, 122),
+            (298, 100), (280, 80), (255, 67), (228, 65), (200, 75), (172, 89), (145, 111), (118, 136), (101, 162), (96, 177), (80, 170), blur=.6)
+    wear(a, cut(cat('keeper_fish'), hat, (60, 10, 330, 185)), 208, 72, 214, -2)
+    return flip(a)
 
 
-def h_sage():  # library: the grey tabby in glasses, a chocolate coat and a navy waistcoat
+def h_sage():  # library: an old silver tabby in gold glasses, green eyes, a burgundy waistcoat, a teal book
     a = cat('keeper_library')
-    green = hue_in(a, 55, 170, .12)
-    coat = np.maximum(hue_in(a, 0, 360, 0, .30, .2, .93), hue_in(a, 10, 45, .05, .50, .15, .8)) * (1 - green)
-    coat = ndi.gaussian_filter(coat, 1.0)
-    coat *= 1 - area([(108, 232), (140, 190), (200, 206), (262, 190), (268, 248), (212, 272), (140, 262)])
-    a = ramp(a, coat, [(.1, '#1c0f0a'), (.4, '#4e2f20'), (.62, '#7d523a'), (.8, '#c19a78'), (.95, '#f6e6d0')])
-    return ramp(a, green, [(0, '#0a1230'), (.3, '#233a72'), (.55, '#3f63a8'), (1, '#c6d6ff')])
+    ring = lambda cx, cy, r: E(cx, cy, r + 2.5, r + 2.5) * (1 - E(cx, cy, r - 4, r - 4))
+    gold = U(ring(198, 123, 29), ring(283, 110, 28), stripe(228, 112, 252, 108, 6, .8), stripe(148, 133, 170, 125, 6, .8), stripe(308, 106, 315, 104, 7, .8))
+    book = P((196, 228), (199, 206), (206, 198), (210, 190), (228, 192), (258, 208), (275, 192), (292, 182), (306, 184), (315, 194), (306, 232), (296, 260), (284, 265), (268, 276), (245, 277), (222, 270), (216, 240), blur=.6)
+    paws = U(E(197, 256, 29, 26), E(304, 250, 22, 25))
+    book = book * (1 - paws)
+    sleeve = P((122, 240), (128, 215), (145, 204), (165, 208), (180, 225), (200, 232), (188, 262), (185, 284), (165, 284), (140, 272), (125, 258))
+    sleeve = U(sleeve, P((304, 214), (320, 222), (336, 245), (333, 262), (320, 268), (326, 245), (315, 228)))
+    vest = P((125, 205), (140, 193), (165, 198), (195, 214), (215, 240), (230, 270), (290, 270), (322, 272), (322, 294), (298, 302), (270, 316), (258, 306), (240, 319), (222, 316),
+             (190, 304), (155, 296), (112, 284), (118, 262), (122, 240))
+    sleeve = sleeve * (1 - paws)
+    vest = vest * (1 - U(paws, sleeve, book))
+    fur = 1 - U(gold, book, sleeve, vest, E(198, 124, 13, 14), E(275, 113, 12, 13), E(243, 126, 10, 7))
+    a = ramp(a, fur, [(.15, '#3b3d46'), (.35, '#777b86'), (.55, '#b9bdc4'), (.72, '#e6e7e8'), (1, '#ffffff')])
+    a = ramp(a, sleeve, [(.3, '#7a6a66'), (.55, '#c4b6ac'), (.75, '#ece3d6'), (.9, '#fbf7ee'), (1, '#ffffff')])
+    a = ramp(a, vest, [(0, '#240812'), (.3, '#62182e'), (.55, '#9c2f4a'), (.8, '#d66a78'), (1, '#ffd0d0')])
+    a = ramp(a, book, [(0, '#04161a'), (.25, '#0f4a52'), (.45, '#1d7a80'), (.6, '#3fa39c'), (.8, '#f2e8cc'), (1, '#fffaea')])
+    a = eyes(a, '#6fbf3f', (198, 124, 13, 14), (275, 113, 12, 13))
+    return flip(a)
 
 
-def h_poppy():  # lantern: the cream sitter as a blue-grey, a gold blossom and a red paper lantern
+def h_poppy():  # lantern: a black velvet cat with a cream bib, green eyes, a red poppy and a red paper lantern
     a = cat('vis7_sakura')
-    flower = area(e=(232, 108, 50, 56)) * np.maximum(hue_in(a, 315, 12, .18), hue_in(a, 40, 160, .2))
-    coat = hue_in(a, 5, 52, .05, .92, .3) * (1 - flower) * (1 - area(e=(128, 137, 17, 13))) * (1 - area(e=(182, 148, 18, 13)) * .9)
-    a = ramp(a, coat, [(.3, '#232838'), (.6, '#4f5a74'), (.78, '#7d89a6'), (.9, '#aab6cf'), (1, '#e4ecfb')])
-    a = ramp(a, flower, [(.2, '#7a3a08'), (.6, '#e8931c'), (.8, '#ffc43d'), (1, '#fff2b8')])
+    flower = U(E(223, 78, 17, 17), E(207, 89, 17, 16), E(240, 90, 16, 18), E(214, 108, 16, 15), E(237, 107, 15, 15), E(225, 93, 20, 20),
+               P((245, 85), (262, 86), (276, 82), (280, 92), (268, 100), (281, 104), (270, 108), (270, 114), (250, 112)),
+               stripe(236, 120, 238, 150, 5, .8), stripe(242, 120, 251, 135, 5, .8), E(236, 166, 11, 12), E(254, 147, 10, 12))
+    iris = U(E(109, 115, 14, 15), E(174, 132, 21, 15))
+    fur = 1 - U(flower, iris, E(128, 137, 9, 7))
+    a = ramp(a, fur, [(.3, '#0d0b12'), (.55, '#231f2c'), (.72, '#37313f'), (.84, '#524959'), (.95, '#8b7f8e'), (1, '#c9bcc4')])
+    white = U(E(132, 150, 24, 15, 5), E(140, 222, 38, 40, 10), E(105, 352, 20, 12, 3), E(160, 355, 26, 14, 3), E(212, 352, 24, 13, 3), E(305, 222, 30, 22, 7)) * fur
+    a = ramp(a, white, [(.3, '#4a3e48'), (.6, '#a39299'), (.75, '#dccdc8'), (.86, '#f7ede3'), (1, '#ffffff')])
+    a = ramp(a, flower * sm(.0, .1, a[..., 0] - a[..., 1] + .02), [(.2, '#3f0308'), (.55, '#a80f16'), (.72, '#e32a22'), (.85, '#ff6440'), (1, '#ffd0a8')])
+    a = eyes(a, '#b5d93a', (109, 115, 13, 14), (174, 132, 19, 14))
     s = cat('vis7_maple')
-    lant = np.maximum(area(e=(73, 292, 42, 40)), area([(58, 236), (90, 236), (92, 258), (56, 258)]))
-    lant = np.maximum(lant, area([(48, 322), (98, 322), (92, 338), (54, 338)]))
-    l = cut(s, lant, (26, 230, 122, 344))
-    paper = hue_in(l, 20, 75, 0, .62, .6)
+    lant = U(E(71, 288, 45, 44), P((50, 236), (94, 236), (96, 252), (49, 252)), P((51, 322), (91, 322), (88, 337), (55, 337)))
+    l = cut(s, lant, (22, 196, 122, 342))
+    h, sa, v = hsv(l[..., :3])
+    paper = (1 - sm(.55, .68, sa)) * sm(.6, .75, v)
     l = ramp(l, paper, [(.4, '#8e1020'), (.65, '#d8323a'), (.82, '#ff6a4c'), (.95, '#ffd08a'), (1, '#fff0c0')])
-    wear(a, l, 78, 300, 96)
-    return a
+    wear(a, l, 72, 292, 100)
+    return flip(a)
 
 
-def h_peaches():  # blossom: the fluffy white cat, peach fur, a mint scarf and a flower behind the ear
+def h_peaches():  # blossom: a peach longhair with a white bib, hazel-green eyes, a blossom crown and a mint scarf
     a = cat('res7_noodle_idle')
-    blue = hue_in(a, 190, 250, .14) * (1 - area(e=(228, 100, 26, 24))) * (1 - area(e=(293, 108, 20, 22)))
-    coat = (1 - blue) * hue_in(a, 0, 360, 0, .34, .55)
-    coat *= (1 - area(e=(228, 100, 27, 27))) * (1 - area(e=(293, 108, 21, 24))) * (1 - area(e=(268, 138, 34, 24)) * .7)
-    a = ramp(a, coat, [(.45, '#a85a3c'), (.68, '#e59a70'), (.82, '#ffc29a'), (.93, '#ffe2c6'), (1, '#fff6ea')])
-    a = ramp(a, blue, [(0, '#0d3a30'), (.35, '#2f8a70'), (.6, '#69c7a4'), (.85, '#c4f2de'), (1, '#f0fff8')])
-    s = cat('vis7_sakura')
-    fl = area(e=(226, 92, 40, 38)) * hue_in(s, 318, 14, .2) + area(e=(226, 92, 15, 15))
-    fl = ndi.gaussian_filter(ndi.binary_closing(fl > .4, iterations=3).astype(np.float32), .8)
-    wear(a, cut(s, fl, (180, 48, 276, 138)), 150, 62, 82, 14)
-    return a
+    scarf = P((124, 196), (135, 186), (165, 182), (195, 189), (220, 191), (245, 193), (262, 187), (290, 186), (315, 181), (338, 170), (348, 186), (348, 212), (335, 226), (312, 232), (297, 232),
+              (293, 262), (289, 283), (291, 314), (280, 317), (240, 308), (212, 303), (202, 297), (212, 280), (214, 262), (222, 238), (226, 232), (200, 234), (170, 228), (145, 222), (128, 212), blur=.7)
+    iris = U(E(231, 108, 21, 17), E(299, 98, 13, 16))
+    fur = 1 - U(scarf, iris, E(279, 111, 10, 8), P((257, 126), (270, 134), (293, 124), (293, 142), (284, 150), (272, 146)))
+    a = ramp(a, fur, [(.4, '#8c3f22'), (.62, '#d97c48'), (.76, '#f5a66c'), (.88, '#ffc996'), (1, '#ffeacc')])
+    white = U(E(280, 132, 36, 22, 7), E(255, 165, 68, 24, 9), E(245, 285, 62, 60, 14), E(188, 355, 26, 18, 4), E(240, 355, 28, 18, 4), E(298, 350, 28, 20, 4), E(35, 215, 36, 34, 9)) * fur
+    a = ramp(a, white, [(.4, '#9a6a58'), (.62, '#d9b6a4'), (.76, '#f5e2d4'), (.88, '#fff6ee'), (1, '#ffffff')])
+    lum = a[..., :3] @ np.array([.3, .59, .11], np.float32)
+    a = ramp(a, scarf, [(0, '#0d3a30'), (.3, '#2f8a70'), (.45, '#55b595'), (.62, '#93d9bf'), (1, '#e8fff5')])
+    a = eyes(a, '#9bbf3a', (231, 108, 20, 16), (299, 98, 12, 15))
+    s = cat('res7_clover_idle')
+    h, sa, v = hsv(s[..., :3])
+    blooms = U(E(111, 93, 19, 23), E(155, 77, 26, 25), E(194, 50, 31, 25), E(243, 43, 20, 18), E(272, 46, 17, 17), E(295, 62, 14, 18))
+    leafy = U(E(90, 95, 14, 9), E(94, 118, 19, 12), E(103, 132, 13, 8), E(137, 110, 13, 21), E(123, 65, 11, 14), E(188, 82, 17, 12), E(234, 62, 14, 9), E(220, 28, 12, 11), E(313, 76, 11, 8), E(157, 47, 11, 9),
+              stripe(100, 100, 200, 50, 20, .8), stripe(200, 45, 300, 70, 14, .8))
+    green = sm(52, 64, h) * (1 - sm(150, 175, h))
+    crown = U(blooms, leafy * green)
+    c = cut(s, crown, (70, 16, 326, 142))
+    h, sa, v = hsv(c[..., :3])
+    red = (1 - sm(20, 30, h) * (1 - sm(340, 350, h))) * sm(.55, .66, sa)
+    c = ramp(c, red, [(.15, '#7a1d44'), (.4, '#e05a88'), (.6, '#ff93b4'), (.8, '#ffc6d6'), (1, '#fff0f4')])
+    wear(a, c, 218, 54, 190, -4)
+    return flip(a)
 
 
-def h_skipper():  # kite: the aviator, a ginger coat and a sky-blue scarf
-    a = cat('res7_captain_idle')
-    red = hue_in(a, 345, 16, .5, vmin=.35) * area([(150, 150), (384, 150), (384, 340), (150, 340)])
-    grey = hue_in(a, 0, 360, 0, .46, .12, .86) * (1 - red) * (1 - hue_in(a, 20, 55, .3, 1.01, .62))
-    grey *= (1 - area(e=(246, 108, 56, 24)) * .9) * (1 - area([(118, 0), (300, 0), (308, 60), (190, 80), (150, 170), (108, 160)]))
-    a = ramp(a, grey, [(.1, '#3a1604'), (.35, '#8d3f0e'), (.55, '#d06f1f'), (.72, '#f5a14a'), (.9, '#ffe0b4')])
-    return ramp(a, red, [(0, '#0a1c44'), (.3, '#2058a8'), (.55, '#3f8fe0'), (.85, '#bfe2ff')])
+def h_skipper():  # kite: a round-faced ginger captain: navy-and-white cap, sky-blue star scarf, spyglass (nothing of the pilot)
+    a = cat('vis7_comet')
+    scarf = P((113, 154), (135, 158), (160, 162), (200, 163), (232, 160), (265, 152), (303, 151), (309, 166), (304, 184), (290, 180), (268, 192), (240, 206), (200, 211), (170, 205), (138, 202),
+              (126, 208), (119, 235), (114, 260), (116, 290), (100, 290), (78, 280), (62, 272), (60, 248), (74, 224), (94, 195), (104, 180), (111, 166))
+    glass = P((167, 263), (176, 254), (193, 244), (201, 229), (221, 210), (239, 199), (261, 191), (269, 175), (286, 166), (303, 172), (313, 188), (315, 207), (307, 218), (292, 224), (272, 222),
+              (250, 233), (243, 245), (224, 259), (205, 268), (197, 278), (183, 285), (173, 278), blur=.6)
+    iris = U(E(177, 96, 18, 15), E(251, 93, 17, 15))
+    fur = 1 - U(scarf, glass, iris, E(217, 109, 10, 7))
+    a = ramp(a, fur, [(.04, '#4a1c04'), (.13, '#a8501a'), (.22, '#dc7a2a'), (.32, '#f39b45'), (.5, '#ffc47a'), (.8, '#ffe8c4'), (1, '#fff8ea')])
+    white = U(E(216, 126, 42, 24, 5), P((209, 58), (222, 60), (228, 104), (206, 104), blur=4), E(208, 258, 52, 66, 12), E(167, 354, 33, 20, 2), E(263, 354, 31, 20, 2)) * fur
+    a = ramp(a, white, [(.04, '#7a5a48'), (.13, '#cfae98'), (.22, '#f3ded0'), (.32, '#fdf2e6'), (.6, '#ffffff'), (1, '#ffffff')])
+    dark = U(stripe(190, 40, 196, 66, 7), stripe(216, 36, 216, 62, 7), stripe(242, 40, 236, 66, 7), stripe(120, 108, 148, 110, 8), stripe(284, 108, 312, 104, 8),
+             stripe(60, 318, 110, 308, 14), stripe(68, 345, 115, 322, 14), stripe(96, 250, 130, 262, 12), stripe(290, 290, 330, 278, 13), stripe(292, 325, 334, 318, 13)) * fur * (1 - white)
+    a = shade(a, dark, '#c2622a', .85)
+    h, sa, v = hsv(a[..., :3])
+    cloth = scarf * sm(180, 215, h)  # the gold stars stay
+    a = ramp(a, cloth, [(0, '#06264a'), (.15, '#12649a'), (.3, '#2294cc'), (.45, '#57bdea'), (.8, '#d4f4ff')])
+    s = cat('keeper_post')
+    cap = U(P((96, 52), (106, 39), (130, 24), (160, 14), (190, 13), (216, 22), (220, 40), (223, 50), (227, 59), (249, 68), (248, 77), (232, 73), (207, 69), (180, 74), (156, 87), (130, 97), (116, 93), (108, 80), (100, 64), blur=.6), E(117, 83, 10, 10))
+    c = cut(s, cap, (90, 8, 254, 102))
+    at = lambda m: m[8:102, 90:254]
+    crown = at(P((92, 52), (106, 36), (130, 20), (160, 10), (192, 9), (220, 20), (224, 40), (180, 42), (140, 54), (112, 68), (100, 66)))
+    strap = at(P((110, 72), (140, 56), (180, 44), (220, 42), (224, 55), (184, 58), (150, 70), (118, 88)))
+    c = ramp(c, 1 - np.maximum(crown, strap), [(0, '#050c22'), (.25, '#132350'), (.45, '#22397a'), (.8, '#6f86c8')])
+    c = ramp(c, crown, [(.1, '#9aa6c4'), (.3, '#e4e8f2'), (.5, '#ffffff'), (1, '#ffffff')])
+    c = ramp(c, strap, [(0, '#5a3404'), (.3, '#c4881a'), (.5, '#f2bc3a'), (.8, '#ffe59a')])
+    wear(a, c, 214, 41, 138, -3)
+    return flip(a)
 
 
-def h_nutmeg():  # harvest: the tuxedo tea cat, a dark ginger coat, a forest waistcoat, a pumpkin-orange bow and a beret
+def h_nutmeg():  # harvest: a cinnamon tabby with a cream muzzle, straw hat, forest waistcoat, pumpkin-orange bow
     a = cat('keeper_tea')
-    vest = hue_in(a, 345, 22, .55, vmin=.3) * area([(100, 195), (300, 195), (300, 340), (100, 340)])
-    bow = hue_in(a, 50, 160, .15) * area([(140, 180), (260, 180), (260, 240), (140, 240)])
-    dark = hue_in(a, 0, 360, 0, .75, 0, .5) * (1 - vest)
-    dark *= (1 - area(e=(151, 133, 17, 17))) * (1 - area(e=(222, 135, 17, 17)))
-    a = ramp(a, dark, [(0, '#3a1604'), (.12, '#7c3710'), (.25, '#aa5a1e'), (.4, '#c97a30'), (.55, '#e3a15a')])
+    cup = U(P((213, 213), (222, 209), (253, 207), (283, 211), (292, 217), (303, 216), (310, 224), (309, 233), (297, 244), (285, 250), (278, 262), (270, 270), (274, 273), (262, 277), (241, 276), (232, 271), (228, 262), (223, 248), (213, 232), (199, 226), (205, 221), (214, 224), blur=.6))
+    bow = P((195, 186), (203, 182), (218, 186), (230, 190), (246, 183), (264, 178), (275, 179), (276, 195), (275, 208), (262, 209), (250, 205), (240, 206), (226, 210), (212, 220), (200, 219), (196, 205), (184, 197)) * (1 - cup)
+    paws = U(E(204, 252, 22, 25), E(294, 263, 18, 17))
+    sleeve = U(P((126, 238), (132, 212), (148, 199), (164, 203), (184, 222), (197, 228), (184, 250), (180, 280), (160, 279), (140, 272), (128, 258)),
+               P((288, 196), (300, 205), (318, 232), (325, 258), (318, 268), (306, 275), (312, 245), (300, 226)))
+    vest = P((132, 200), (150, 192), (175, 194), (195, 188), (275, 184), (288, 196), (300, 222), (306, 275), (308, 285), (290, 297), (265, 314), (250, 303), (235, 298), (222, 314), (206, 311), (180, 296), (150, 287), (120, 280), (124, 260))
+    vest = vest * (1 - U(cup, bow, paws, sleeve))
+    fur = 1 - U(cup, bow, sleeve, vest, E(187, 123, 12, 13), E(266, 110, 11, 12), E(235, 123, 9, 6))
+    a = ramp(a, fur, [(.04, '#35130a'), (.14, '#7a3216'), (.25, '#a34a20'), (.4, '#c2662c'), (.55, '#dc8c48'), (.75, '#ffd3a0'), (1, '#fff1da')])
+    white = U(E(237, 143, 40, 24, 6), E(234, 340, 26, 30, 7), E(198, 352, 33, 22, 3), E(274, 348, 32, 21, 3), E(82, 250, 30, 24, 4)) * fur
+    a = ramp(a, white, [(.04, '#6a4a3c'), (.2, '#a98870'), (.45, '#d9bea0'), (.65, '#f2dfc2'), (.85, '#fdf1da'), (1, '#fff8ea')])
+    dark = U(stripe(186, 52, 194, 78, 8), stripe(212, 46, 214, 80, 8), stripe(240, 48, 232, 72, 8), stripe(105, 120, 135, 126, 8), stripe(108, 148, 134, 148, 7),
+             stripe(55, 290, 100, 280, 14), stripe(68, 325, 112, 308, 14), stripe(122, 320, 160, 322, 12), stripe(124, 345, 158, 344, 11), stripe(280, 318, 314, 310, 11)) * fur * (1 - white)
+    a = shade(a, dark, '#a8532e', .85)
     a = ramp(a, vest, [(0, '#0c2414'), (.3, '#2c5c38'), (.55, '#4f8a55'), (.9, '#d4f0c8')])
-    a = ramp(a, bow, [(0, '#4a1c02'), (.3, '#a8480c'), (.55, '#ee7c1c'), (.9, '#ffd9a0')])
-    s = cat('vis7_hazel')
-    beret = area([(130, 40), (180, 12), (228, 8), (240, 30), (276, 54), (288, 96), (270, 120), (232, 100), (180, 70), (134, 62)])
-    beret *= np.maximum(hue_in(s, 22, 48, .72, vmin=.5), area(e=(222, 70, 28, 26)))
-    b = ndi.gaussian_filter(ndi.binary_closing(beret > .4, iterations=2).astype(np.float32), .8)
-    wear(a, cut(s, b, (120, 0, 300, 130)), 150, 62, 134, 16)
-    return a
+    a = ramp(a, bow, [(0, '#4a1c02'), (.25, '#b4520c'), (.45, '#f08418'), (.62, '#ffa838'), (.9, '#ffe0a8')])
+    a = eyes(a, '#e0a020', (187, 123, 12, 13), (266, 110, 11, 12))
+    s = cat('res7_pepper_idle')
+    hat = P((67, 166), (70, 149), (81, 134), (100, 116), (106, 94), (102, 76), (108, 56), (125, 35), (155, 17), (186, 11), (214, 18), (236, 34), (245, 36), (262, 32), (295, 37), (325, 48), (340, 70),
+            (339, 89), (326, 106), (308, 110), (298, 96), (282, 80), (262, 66), (236, 62), (205, 70), (175, 85), (150, 101), (130, 118), (119, 135), (115, 160), (119, 189), (100, 193), (81, 183), blur=.6)
+    c = cut(s, hat, (60, 8, 344, 196))
+    h, sa, v = hsv(c[..., :3])
+    band = sm(55, 66, h) * (1 - sm(150, 170, h))
+    c = ramp(c, band, [(0, '#3a0c04'), (.25, '#8e2a12'), (.45, '#c4461e'), (.8, '#ffb070')])
+    wear(a, c, 207, 74, 206, 2)
+    return flip(a)
 
 
-def h_viola():  # music: the siamese violinist as a blue point, a plum bow tie
+def h_viola():  # music: a white cat with lilac ears, tail and cap, violet eyes and blossom, a plum velvet jacket, gold bow tie
     a = cat('keeper_music')
-    violin = area([(228, 196), (270, 176), (290, 130), (330, 150), (322, 190), (300, 196), (296, 250), (266, 320), (196, 334), (186, 304), (206, 270), (150, 250), (160, 232), (214, 250)])
-    violin *= np.maximum(hue_in(a, 8, 48, .66, vmin=.22), area([(262, 190), (330, 135), (326, 190), (298, 196), (290, 250), (262, 316), (196, 330), (190, 306), (214, 268), (156, 248), (164, 236), (218, 250)]) * hue_in(a, 8, 48, .3, vmin=.15))
-    bow = hue_in(a, 345, 16, .55, vmin=.35) * area([(150, 180), (260, 180), (260, 250), (150, 250)])
-    body = (1 - violin) * (1 - bow) * (1 - area(e=(179, 127, 13, 14))) * (1 - area(e=(257, 114, 11, 13)))
-    fur = body * hue_in(a, 0, 360, 0, 1.01)
-    a = ramp(a, fur, [(.04, '#10142a'), (.2, '#323d66'), (.36, '#5b6b96'), (.56, '#97a3c4'), (.74, '#d3d9ea'), (.9, '#f7f8ff')])
-    return ramp(a, bow, [(0, '#240a36'), (.3, '#5d2384'), (.55, '#9a4cc4'), (.9, '#ecd0ff')])
+    violin = P((217, 289), (228, 270), (245, 255), (255, 232), (270, 218), (282, 196), (286, 182), (273, 184), (271, 172), (283, 167), (290, 172), (295, 160), (296, 154), (311, 151), (321, 160), (320, 171),
+               (329, 179), (323, 186), (318, 197), (307, 195), (297, 215), (290, 232), (298, 252), (300, 266), (291, 270), (292, 285), (294, 296), (287, 312), (270, 324), (250, 326), (233, 320), (220, 306), blur=.6)
+    bowstick = U(stripe(174, 308, 266, 204, 9, .6))
+    tie = P((176, 190), (186, 186), (212, 196), (235, 195), (255, 181), (266, 184), (266, 205), (258, 210), (235, 213), (216, 213), (196, 229), (184, 228), (178, 210), blur=.6)
+    paws = U(E(184, 277, 32, 26), E(301, 236, 22, 23))
+    feet = U(E(196, 352, 31, 20), E(281, 348, 29, 19))
+    jacket = P((105, 262), (116, 236), (135, 212), (150, 199), (176, 196), (200, 213), (240, 212), (285, 192), (300, 200), (322, 230), (338, 248), (334, 264), (318, 272), (328, 290), (332, 320),
+               (318, 366), (285, 368), (262, 366), (235, 368), (212, 366), (190, 366), (160, 366), (122, 362), (104, 320), (108, 292), (127, 283)) * a[..., 3]
+    prop = U(violin, bowstick * (1 - paws), tie)
+    jacket = jacket * (1 - U(prop, paws, feet))
+    fur = 1 - U(prop, jacket, E(181, 126, 11, 12), E(258, 112, 10, 11))
+    a = ramp(a, fur, [(.08, '#3b2a4a'), (.22, '#8a76a4'), (.34, '#c9bcd8'), (.46, '#eee8f0'), (.65, '#fbf8f6'), (1, '#ffffff')])
+    lilac = U(E(215, 62, 80, 30, 9), P((40, 230), (115, 230), (112, 300), (125, 360), (50, 360), blur=3), E(120, 75, 36, 55, 3), E(262, 55, 30, 46, 3)) * fur
+    a = shade(a, lilac, '#b9a2d4')
+    for q in (stripe(194, 50, 200, 76, 7), stripe(218, 46, 219, 78, 7), stripe(243, 48, 236, 72, 7), stripe(55, 290, 100, 280, 14), stripe(68, 325, 112, 308, 14)):
+        a = shade(a, q * fur, '#a98cc8', .9)
+    a = ramp(a, jacket, [(.3, '#1e0828'), (.5, '#451a58'), (.68, '#6e2f86'), (.82, '#8f48a6'), (1, '#d8a4e4')])
+    a = shade(a, ndi.gaussian_filter(np.roll(U(violin, paws), (6, -5), (0, 1)), 4) * jacket, '#4a2a60', .7)
+    for q in (stripe(152, 200, 214, 250, 6, .7), stripe(214, 250, 256, 205, 6, .7)):  # satin lapels
+        a = ramp(a, q * jacket, [(.1, '#8a5a10'), (.4, '#e8b23c'), (.8, '#ffe08a')])
+    a = ramp(a, tie, [(0, '#3a2002'), (.25, '#a66c08'), (.45, '#efb520'), (.62, '#ffd65a'), (.9, '#fff3c0')])
+    a = eyes(a, '#9a6cf0', (181, 126, 11, 12), (258, 112, 10, 11))
+    s = cat('vis7_sakura')
+    h, sa, v = hsv(s[..., :3])
+    fl = U(E(223, 78, 17, 17), E(207, 89, 17, 16), E(240, 90, 16, 18), E(214, 108, 16, 15), E(237, 107, 15, 15), E(225, 93, 20, 20))
+    c = cut(s, fl, (188, 58, 260, 126))
+    c = ramp(c, c[..., 3] * sm(.0, .1, c[..., 0] - c[..., 1]), [(.3, '#3a1060'), (.6, '#8c4fd0'), (.75, '#b383ee'), (.88, '#dcc2ff'), (1, '#f8f0ff')])
+    wear(a, c, 141, 71, 62, 12)
+    return flip(a)
 
 
 HOSTS = {'tofu': h_tofu, 'marlin': h_marlin, 'sage': h_sage, 'poppy': h_poppy, 'peaches': h_peaches, 'skipper': h_skipper, 'nutmeg': h_nutmeg, 'viola': h_viola}

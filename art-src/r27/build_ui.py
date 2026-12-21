@@ -1,6 +1,6 @@
 # R27 map lane: level nodes, the big boss castle and the chapter sign -> public/assets/r27/. Same sprites, richer builds.
 from paint import *
-from PIL import ImageFilter
+from PIL import ImageDraw, ImageFilter
 
 OUT = os.path.join(A, 'r27')
 
@@ -85,13 +85,25 @@ save(trim(c), 'castle')
 p = load('plaque_wood')
 sg = load('map_sign')
 print('plaque', p.shape, 'sign', sg.shape)
-W_, H_ = 600, 226
+W_, H_ = 600, 250
 g = np.zeros((H_, W_, 4), np.float32)
 hh, ww = sg.shape[:2]
-earL = crop(sg, r=.36, b=.21)
-earR = crop(sg, l=.64, b=.21)
-over(g, up(earL, 150), 44, 74)
-over(g, up(earR, 150), W_ - 44 - 150, 74)
+
+
+def ear(pts):  # the whole pointed ear, cut along its own outline (its foot hides behind the board)
+    k = 4
+    m = Image.new('L', (ww * k, hh * k), 0)
+    ImageDraw.Draw(m).polygon([(x * k, y * k) for x, y in pts], fill=255)
+    e = sg.copy()
+    e[..., 3] *= np.asarray(m.resize((ww, hh), Image.LANCZOS), np.float32) / 255
+    return trim(e)
+
+
+left = [(22, 46), (22, 31), (25, 20), (40, -2), (54, -2), (81, 32), (78, 46)]
+e = up(ear(left), 136)
+over(g, e, 34, 86 + 18)
+e = up(ear([(133, 46), (134, 34), (160, 6), (169, -2), (181, -2), (189, 12), (194, 31), (193, 46)]), 136)
+over(g, e, W_ - 34 - e.shape[1], 86 + 18)
 b = p
 hb = int(150)
 cap = int(b.shape[1] * .12)
@@ -102,9 +114,9 @@ R = im.crop((im.width - cap, 0, im.width, im.height)).resize((int(cap * sc), hb)
 M = im.crop((cap, 0, im.width - cap, im.height)).resize((W_ - 24 - 2 * L.width, hb), Image.LANCZOS)
 bd = Image.new('RGBA', (W_ - 24, hb))
 bd.paste(L, (0, 0)); bd.paste(M, (L.width, 0)); bd.paste(R, (L.width + M.width, 0))
-over(g, np.asarray(bd, np.float32) / 255, 12, 62 + hb)
+over(g, np.asarray(bd, np.float32) / 255, 12, 86 + hb)
 bush = load('map_prop_bush')
-for x, y, w in [(2, 222, 76), (52, 226, 52), (W_ - 78, 222, 76), (W_ - 104, 226, 52)]:
+for x, y, w in [(2, 246, 76), (52, 250, 52), (W_ - 78, 246, 76), (W_ - 104, 250, 52)]:
     over(g, size(bush, w), x, y)
 save(g, 'sign')
 
