@@ -110,7 +110,7 @@ try {
     await waitFor('!!navigator.serviceWorker.controller', 30000);
     await sleep(500);
     await shot('production-first');
-    for (const [x,y] of [[108,310],[148,310],[188,310],[228,310],[268,310],[108,430],[108,470],[268,470]]) {
+    for (const [x,y] of [[89,318],[138,318],[187,318],[236,318],[286,318],[89,462],[89,510],[286,510]]) {
       await send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[{x,y}] });
       await send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] });
       await sleep(220);
@@ -1506,6 +1506,7 @@ try {
     await put(15,{ lg:'tr', extra: 'settings:{lang:"tr",sound:false,music:false,big:true},bestStars:{6:1},meta:{lossLevel:15,lossCount:2,sessions:4}' });
     await boot();
     const sel = '#cafe .hmn.done[data-lv="6"]';
+    await waitFor(`!!document.querySelector('${sel}')`, 3000); // a chapter out of view mounts 0.7 s after the map
     await ev(`document.querySelector('${sel}').click()`); await sleep(600);
     must((await qa('state()')).level===6,'map replay');
     await qa('tap('+await qa('blockedId()')+')');
