@@ -15,13 +15,21 @@
 #puzzles .mphoto.solo .a0 { left: 52%; width: 44%; height: 70% }
 #puzzles .mnum { font-size: 14px; padding: 4px 9px }
 #puzzles .pzrule { font: 700 14px/1.15 var(--font); color: #7a4a1c; background: #fff0cf; border-radius: 12px; padding: 4px 9px }
-#puzzles nav { display: grid; grid-template-rows: repeat(3, 1fr); grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px 6px }
-#puzzles .mtile { height: clamp(34px, 5.4dvh, 48px); overflow: hidden; background: #fff1d2; box-shadow: 0 3px #b29165 }
-#puzzles .mtile.mlock { background: #8a4a35; box-shadow: 0 3px #4a2016 }
-#puzzles .mtile.mlock .pzk { filter: brightness(0) opacity(.35) }
-#puzzles .mtile.printed { background: #fff }
-#puzzles .pzk { position: absolute; left: -4px; bottom: -6px; height: 115%; width: auto; object-fit: contain }
-#puzzles .mtile b { position: absolute; right: 5px; top: 2px; font: 700 15px/1 var(--font); color: var(--ink-m) }
+#puzzles nav { display: grid; gap: 8px }
+#puzzles .pzchips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px }
+#puzzles .pzchip { position: relative; width: calc((100% - 24px) / 5); height: clamp(40px, 6dvh, 54px); border: 0; padding: 0; border-radius: 14px; background: #fff1d2; box-shadow: 0 3px #b29165 }
+#puzzles .pzchip[aria-pressed="true"] { background: #fff; outline: 3px solid #ffd257 }
+#puzzles .pzchip.mlock { background: #8a4a35; box-shadow: 0 3px #4a2016 }
+#puzzles .pzchip.mlock .pzk { filter: brightness(0) opacity(.35) }
+#puzzles .pzk { position: absolute; left: 0; right: 0; margin: auto; bottom: 0; height: 108%; width: 100%; object-fit: contain }
+#puzzles .pzchip i { position: absolute; right: -2px; bottom: -2px; font: 700 11px/1 var(--font); padding: 2px 4px; border-radius: 8px; background: #b0532a; color: #fff5dc }
+#puzzles .pzchip .seal { position: absolute; right: -3px; bottom: -3px; width: 20px; height: 20px }
+#puzzles .pzboards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px }
+#puzzles .pzboards .mtile { height: auto; min-height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 3px 4px; background: #fff1d2; box-shadow: 0 3px #b29165 }
+#puzzles .pzboards .mtile b { font: 700 15px/1 var(--font); color: var(--ink-m) }
+#puzzles .pzboards .mtile span { font: 700 11px/1.1 var(--font); color: #714329 }
+#puzzles .pzboards .mtile[aria-pressed="true"] { background: #fff; outline: 3px solid #ffd257 }
+#puzzles .pzboards .mtile.mlock { opacity: .6 }
 @media (max-height: 650px) {
   #puzzles { gap: 6px; padding-inline: 12px }
   #puzzles .pzrule { font-size: 12px }

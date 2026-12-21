@@ -1633,6 +1633,12 @@ try {
     await qa('act("puzzles", { id: "thaw1" })'); await sleep(700);
     must(await inView('[data-act=pzplay][data-id=thaw1]'), 'Solve it fits on screen');
     await shot('r26-street-puzzles');
+    // R27: nine keeper chips + the chosen chapter's three boards; a chip opens its chapter
+    must(await ev('document.querySelectorAll("#puzzles .pzchip").length === 9 && document.querySelectorAll("#puzzles .pzboards .mtile").length === 3'), 'the picker is 9 keepers + 3 boards');
+    must(await inView('#puzzles .pzchip[data-shop=yarn]') && await inView('#puzzles .pzboards .mtile:last-child'), 'the picker fits on screen');
+    await ev('document.querySelector("#puzzles .pzchip[data-shop=yarn]").click()'); await sleep(500);
+    must(await ev('!!document.querySelector("#puzzles .pzboards [data-id=knit1][aria-pressed=true]")'), 'the yarn chip opens the yarn chapter');
+    await qa('act("puzzles", { id: "thaw1" })'); await sleep(500);
     await qa('act("pzplay", { id: "thaw1" })'); await waitFor('window.__qa.state().screen === "play"', 20000); await sleep(900);
     // R27: the gold target is a live HUD pill, as on a Memory (thaw1 gold: 2 seats)
     must(await ev('(() => { const g = document.getElementById("goalpill"); return !!g && !g.hidden && /0\\/2/.test(g.textContent); })()'), 'the puzzle HUD shows the gold pill 0/2');

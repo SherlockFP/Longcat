@@ -11,7 +11,8 @@ import { SHOPS, SHOPS_NEW } from '../data/street.js';
 import { validateBoard, COLORS } from '../src/core/board.js';
 import { createState, tap, undo, canExit, isWon } from '../src/core/rules.js';
 import { solve, replay } from '../src/core/solver.js';
-import { springHop } from '../src/core/content-mech.js';
+import { springHop, exitDirNow } from '../src/core/content-mech.js';
+import { compile, Sim } from '../src/core/search.js';
 
 const verbose = process.argv.includes('--v');
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
@@ -24,8 +25,13 @@ export const TWISTS = {
   domino: (r) => r.events.filter((e) => e.type === 'depart').length >= 2 && r.events.some((e) => e.type === 'gate'), // one tap: a departure opens a gate, a bench chain departs again
   page2: (r) => r.events.filter((e) => e.type === 'unfold').length >= 2, // one tap opens two flaps
   hurdle: (r, st, pre) => pre, // a spring cat hops a whole mother + kitten
+  duet: (r, st) => r.events.filter((e) => e.type === 'load' && st.board.cats[e.id].mech === 'twin').length >= 2, // a twin pair rides one carrier together
+  knock: (r) => r.events.some((e) => e.type === 'knock'), // a passing cat rolls a ball of yarn out of the way
+  unlock: (r) => r.events.some((e) => e.type === 'unlock' && e.ids.length >= 2), // the key cat leaves and two padlocks open at once
+  swivel: (r, st, pre) => pre, // a swivel bed's cat leaves by a side it was not facing at the start
 };
 export const preOf = {
+  swivel: (st, id) => st.board.cats[id].mech === 'swivel' && exitDirNow(st, id) !== st.board.cats[id].dir,
   hurdle: (st, id) => { const c = springHop(st, id); return !!c && fam(st.board.cats, st.grid[c[1] * st.w + c[0]]); },
 };
 
@@ -84,12 +90,13 @@ export function draw(b) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
 function main() {
   const keeperIds = new Set([...SHOPS, ...SHOPS_NEW].map((s) => s.id));
-  assert(CHAPTERS.length >= 4, 'at least four chapters');
+  assert.equal(CHAPTERS.length, SHOPS.length + SHOPS_NEW.length, 'R27: every keeper has a chapter');
   assert.equal(new Set(PUZZLES.map((p) => p.id)).size, PUZZLES.length);
   for (const shop of CHAPTERS) {
     assert(keeperIds.has(shop), shop);
     assert.equal(PUZZLES.filter((p) => p.shop === shop).length, 3, shop + ' has three boards');
   }
+  let losses = 0;
   for (const p of PUZZLES) {
     if (only && p.id !== only) continue;
     const b = puzzleBoard(p);
@@ -118,10 +125,18 @@ function main() {
     const open = roots(b).filter((id) => canExit(st, id));
     const good = open.filter((id) => { const r = tap(st, id); const ok = r.ok && !r.failed && !!search(b, null, null, st); undo(st, true); return ok; });
     const g = greedy(b);
+    if (!g) losses++;
     console.log(`${p.id.padEnd(8)} ${p.shop.padEnd(8)} ${p.twist.padEnd(6)} ${strict ? 'every clear' : 'gold only '} seats ${p.seats} gold ${p.gold} cats ${b.cats.length} · opening taps that win ${good.length}/${open.length} · greedy ${g ? 'wins' : 'LOSES'} · solver ${s.order.join(',')}`);
     if (verbose) console.log(draw(b) + '\n  queue ' + b.carriers.map((c) => COLORS[c.color] + (c.cap < 3 ? ':' + c.cap : '')).join(' ') + '\n');
   }
 
+  if (!only) {
+    assert(losses >= PUZZLES.length / 2, `R27: at least half the boards defeat the greedy policy (${losses}/${PUZZLES.length})`);
+    // R27: the Bakery's board 2 is a bridge: a player who never looks ahead still wins it about half the time
+    const bridge = (id) => { const b = puzzleBoard(PUZZLES.find((p) => p.id === id)); const sim = new Sim(compile(b), b.meta.benchSize), memo = new Map(); const go = () => { if (!sim.left) return 1; const k = sim.key(); if (memo.has(k)) return memo.get(k); let w = 0, n = 0; for (const u of sim.free()) { if (sim.apply(u)) { w += go(); n++; } sim.undo(); } const r = n ? w / n : 0; memo.set(k, r); return r; }; return go(); };
+    const [b1, b2, b3] = ['thaw1', 'thaw2', 'thaw3'].map(bridge);
+    assert(b1 > b2 && b2 > b3 && b2 >= 0.3 && b2 <= 0.7, `R27: thaw2 is a bridge (random play ${[b1, b2, b3].map((x) => Math.round(x * 100)).join('/')}%)`);
+  }
   // unlocks follow the keepers, rewards are paid once, gold upgrades the stamp
   const d = { coins: 0, cafe: { stars: 0, street: 0 }, cafeLife: { puzzles: 'bad save' } };
   assert(!puzzleOpen(d, PUZZLES[0]));
