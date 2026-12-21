@@ -5,6 +5,7 @@ import { createState, tap, scoop as rulesScoop, undo as rulesUndo, canUndo, addS
 import * as m3 from './mech3.js'; // R13: padlock / key badges, colour gates, twin ribbons
 import { hint as solverHint } from '../core/solver.js';
 import { DIRS } from '../core/board.js';
+import { pushNote, drawNote } from './note.js';
 import { LOOKS } from '../../data/shop.js';
 import { IMG, artFor } from './assets.js';
 import * as content from './content.js'; // spring cats, swivel beds, pack themes (content lane)
@@ -1001,7 +1002,9 @@ export class Game {
     vc.popT = this.clock;
     this.sparks(this.slotX(0), this.beltY - this.cs * 0.5, COLOR_PAL[vc.color].base, 7);
     this.hearts(this.slotX(0), this.beltY - this.cs * 0.55, 3); // R19: a few hearts float out of the mouth
-    if (this.on.land) this.on.land({ kind: 'carrier', fill: vc.fill, cap: vc.cap });
+    if (this.on.land) this.on.land({ kind: 'carrier', fill: vc.fill, cap: vc.cap, color: vc.color });
+    // the sung note floats up (off with reduced motion, and in the share clip, which has noStamp)
+    if (!this.calm && !this.demo && !this.noStamp) pushNote(this.parts, this.slotX(0), this.beltY - this.cs * 0.6, this.cs, vc.color, this.clock);
   }
 
   visBench(e) {
@@ -1440,6 +1443,8 @@ export class Game {
         ctx.fillStyle = p.color;
         ctx.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * 0.66);
         ctx.restore();
+      } else if (p.kind === 'note') {
+        drawNote(ctx, p);
       } else if (p.kind === 'dust') {
         const u = 1 - p.life / p.max;
         ctx.save();

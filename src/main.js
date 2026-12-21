@@ -12,6 +12,7 @@ import { ui } from './ui/ui.js';
 import { t } from './i18n.js';
 import { save } from './kit/save.js';
 import { audio } from './kit/audio.js';
+import { CHAPTER_LEN } from '../data/hub.js';
 import { haptics } from './kit/haptics.js';
 import { landBuzz } from './ui/r11-juice.js'; // R11 juice: the chain's last landing buzz
 import { ads } from './kit/ads.js';
@@ -753,6 +754,7 @@ function startLevel(n, daily = false, show = false) {
   // slot fits the taller of the rule and the cue that may replace it mid-level (the pair parked / every seat full)
   const tbs = tut ? [tut, ...(!friend && !special && !TUT_KEY[n] && board.meta.cur ? [t(board.meta.cur === 'pair' ? 'curPairPark' : 'curFull')] : [])].map(tutBox) : [];
   const tb = tbs.length ? tbs.reduce((x, y) => (y.h > x.h ? y : x)) : null;
+  audio.tune(Math.ceil((n || 1) / CHAPTER_LEN));
   game.load(board, { instantWin: !special && !isBoss(n), extraBottom: tut ? 64 : 0, tipExtra: tb ? tb.extra : 0, tutH: tb ? tb.h : 0 });
   game.rulesTeach = friend;
   game.waitTags = !special && (n === 4 || (!!board.meta.cur && tries >= 3)); // L4's clue: the free cats show how many carriers they would wait on a cushion (R11 fun: a curated lesson's 3rd try brings it back)
@@ -2178,16 +2180,16 @@ async function boot() {
   game.on.bonk = onBonk;
   game.on.mech = (e) => { if (game.demo) return; if (e.type === 'wake' || e.type === 'thaw') audio.pop(); else if (e.type === 'knock' || e.type === 'reveal') audio.land(); };
   game.on.win = onWin;
-  game.on.finale = () => { document.querySelectorAll('#hud .combo').forEach((x) => x.remove()); notice.reset(); notice.hold(2500, notice.PRI.crit); }; // R20: no board message during the finale; the win card follows
+  game.on.finale = () => { document.querySelectorAll('#hud .combo').forEach((x) => x.remove()); notice.reset(); notice.hold(2500, notice.PRI.crit); audio.finish(); }; // R20: no board message during the finale; the win card follows
   cui.init({ game, audio });
   sui.init({ game, audio, toast: (s) => ui.toast(s, '', notice.PRI.flav) });
   clip = makeShareClip();
   game.on.fail = onFail;
-  game.on.depart = ({ chain, carrier }) => { if (game.demo) return; audio.depart(chain - 1); haptics.success(); if (live.credit(S.credCars, [carrier]).length) quest('carrier'); };
+  game.on.depart = ({ chain, carrier }) => { if (game.demo) return; audio.depart(); haptics.success(); if (live.credit(S.credCars, [carrier]).length) quest('carrier'); };
   // a bench chain (2+ parked cats hop in from one tap): the share clip keeps the best one of the level
   game.on.chain = ({ n }) => { if (game.demo) return; S.chainBest = Math.max(S.chainBest || 0, n); track('chain', { n, lv: S.n }); if (!S.show) funnel('first_chain'); };
-  game.on.hop = ({ k }) => { if (game.demo) return; audio.chain(k - 1); haptics.light(); };
-  game.on.chainLand = ({ k, last }) => { if (game.demo || !last) return; audio.star(Math.min(3, k)); if (!landBuzz()) haptics.success(); }; // the chain's last landing: the big accent (R11 juice: one short firm buzz)
+  game.on.hop = ({ k }) => { if (game.demo) return; haptics.light(); };
+  game.on.chainLand = ({ last }) => { if (game.demo || !last) return; audio.meow(); if (!landBuzz()) haptics.success(); }; // the chain's last landing: the big accent (R11 juice: one short firm buzz)
   game.on.land = (e) => { if (game.demo) return; audio.land(e, game.vis.bench.every(id => id >= 0)); if (e && e.kind === 'carrier') haptics.light(); };
   game.on.scoopCan = () => canPayBooster('scoop', SCOOP_COST) || (ui.toast(t('noCoins')), false);
   game.on.scoop = () => { payBooster('scoop', SCOOP_COST); ui.setTut(''); ui.setHud(hudInfo()); track('scoop'); };

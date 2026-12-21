@@ -8,7 +8,8 @@ Fredoka and Nunito are bundled locally via Fontsource. The copyright notices and
 
 ## Sound effects and music
 
-Every sound in `public/sfx/` comes from OpenGameArt.org and is released under
+Except for the choir's harp and xylophone notes (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/,
+credited in Settings as the license asks), the sounds listed first come from OpenGameArt.org under
 **CC0 1.0** (public domain dedication, https://creativecommons.org/publicdomain/zero/1.0/).
 CC0 needs no attribution, but we credit the authors anyway (also shown in Settings).
 Each license was read on the asset page on 2026-11-23. The files were trimmed, faded,
@@ -25,10 +26,10 @@ loudness-matched (sfx about -16 dBFS active RMS, music -23 LUFS), downmixed to m
 | bonk.mp3 | blocked tap (soft boing under the mew) | https://opengameart.org/node/183317 "Boings" (bung_01.mp3) | EZduzziteh | CC0 |
 | pop1.mp3, pop2.mp3, pop3.mp3, pop4.mp3 | combo, dog wakes, thaw | https://opengameart.org/content/pop-sounds-0 (pop1, pop3, pop8, pop9) | EZduzziteh | CC0 |
 | tick1.mp3, tick2.mp3 | UI click | https://opengameart.org/content/pop-sounds-0 (pop7, pop2) | EZduzziteh | CC0 |
-| plink1.mp3, plink2.mp3 | bench cat hops into its carrier (pitch ladder) | https://opengameart.org/node/183317 "Boings" (bing_02.mp3, bing_01.mp3) | EZduzziteh | CC0 |
 | thump1.mp3, thump2.mp3 | cat lands on cushion, yarn knock | https://opengameart.org/node/183321 "Silly Sound Effects" (bloop.mp3, plup.mp3) | EZduzziteh | CC0 |
 | clack.mp3 | carrier door closes | https://opengameart.org/content/100-cc0-metal-and-wood-sfx (wood_close_01.ogg) | rubberduck | CC0 |
-| jingle.mp3 | carrier drives off (pitch climbs per consecutive carrier) | https://opengameart.org/content/pleasing-bell-sound-effect (pleasing-bell.wav) | Spring Spring | CC0 |
+| harp1.mp3, harp2.mp3, harp3.mp3, harp4.mp3, harp5.mp3 | cat choir: the tune (D4, F4, A4, C5, E5) | npm tonejs-instrument-harp-mp3 1.1.1, https://github.com/nbrosowsky/tonejs-instruments (trimmed, levelled) | Nicholaus Brosowsky and contributors | CC BY 3.0 |
+| xylo1.mp3, xylo2.mp3 | cat choir: the shine an octave up (G5, C6) | npm tonejs-instrument-xylophone-mp3 1.1.2, same project (trimmed, levelled) | Nicholaus Brosowsky and contributors | CC BY 3.0 |
 | star.mp3 | star / reward ding | https://opengameart.org/content/bell-dingschimes (bell_ding2.wav) | PWL | CC0 |
 | win.mp3 | level win, café build | https://opengameart.org/content/win-jingle (winjingle.zip, WinVibraphone) | Fupi | CC0 |
 | music.mp3 | background loop | https://opengameart.org/content/cozy-puzzle-title (cozy_puzzle_title_bpm95.ogg) | MintoDog | CC0 |
