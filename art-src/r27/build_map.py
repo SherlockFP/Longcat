@@ -257,6 +257,10 @@ def plate(n, seed, pal, hills, stone, build, fol, kind='cobble', snowy=0, ground
             s.litter(img, cnt, lambda r, a=a: size(a, r.uniform(w0, w1)), 6)
     # one dome of light and shade over the whole ground
     img *= (1 + sun * np.clip(fast_noise(H, W, 120, rng, 190), -1.6, 1.6) * .5)[..., None]
+    if n == 1:  # nothing below chapter 1: grass and road melt into the flat ground colour the page continues with
+        e = sm(0, 1, (yy / S - (H / S - 190) + fast_noise(H, W, 22, rng) * 14) / 165)
+        e = np.maximum(e, sm(H / S - 14, H / S - 2, yy / S))
+        img[...] = lerp(img, rgb(pal[1]), e[..., None])
     items = sorted(s.items, key=lambda i: i[2])
     far, near = cast(H, W, [(a, x, y) for a, x, y, g, sh in items if sh])
     shc = rgb('#2a2340') if not night else rgb('#050a20')
@@ -292,7 +296,10 @@ def plate(n, seed, pal, hills, stone, build, fol, kind='cobble', snowy=0, ground
     im = Image.fromarray((cv.clip(0, 1) * 255 + .5).astype(np.uint8), 'RGBA')
     os.makedirs(OUT, exist_ok=True)
     f = os.path.join(OUT, f'map_{n:02d}.webp')
-    im.save(f, 'WEBP', quality=74, alpha_quality=70, method=5)
+    for q in (74, 72, 70):
+        im.save(f, 'WEBP', quality=q, alpha_quality=100, method=5)
+        if os.path.getsize(f) <= 300 * 1024:
+            break
     print(n, im.size, os.path.getsize(f) // 1024, 'KB', flush=True)
 
 
