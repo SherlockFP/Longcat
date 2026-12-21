@@ -88,6 +88,7 @@ import { isBoss } from './game/boss.js'; // R17: CrazyGames happytime on boss cl
 import * as bossUi from './ui/boss.js'; // R11 boss lane: boss every 20 levels, chests (src/game/boss.js)
 import './ui/r19-ui.css'; // R19 ui lane: win stars, fail modal, map, settings, HUD fixes (last, so it wins ties)
 import './ui/r24-ui.css'; // campaign win card
+import './ui/r27-ui.css'; // R27 UI polish (last)
 import * as talk from './ui/talk.js'; // R16: talking cats (board bubbles, café guest lines, Settings > Cat chatter)
 
 const HINT_COST = 60;

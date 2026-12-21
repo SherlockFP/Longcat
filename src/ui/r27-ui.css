@@ -1,0 +1,78 @@
+/* R27 UI polish (imported last, so it wins ties) */
+
+/* ---- glossy pill buttons in pure CSS: the stretched 9-slice art showed seams and a ragged rim ---- */
+#cafe.r7hub .cafe-play, #menu .btn.play, .hsplay.btn.play, #memories .mcta .btn, #modal .arrive-wrap .btn, .nbcard .cost {
+  border: 2.5px solid #a8430b; border-image: none; border-radius: 999px; filter: none;
+  background: linear-gradient(#ffc340, #ff9d1c 48%, #ff8412 56%, #f4660c);
+  box-shadow: inset 0 2px 0 #ffe08a, inset 0 -5px 0 rgba(176,56,0,.34), 0 5px 0 #9c3c08, 0 9px 12px rgba(40,20,5,.35);
+}
+/* the shine: its own rounded pill, so it follows the button's curve */
+#cafe.r7hub .cafe-play::before, #menu .btn.play::before, .hsplay.btn.play::before, #memories .mcta .btn::before, #modal .arrive-wrap .btn::before, .nbcard .cost::before {
+  content: ''; position: absolute; left: 14px; right: 14px; top: 3px; height: 30%; border-radius: 999px; pointer-events: none;
+  background: linear-gradient(rgba(255,255,255,.55), rgba(255,255,255,.08));
+}
+.nbcard .cost::before { left: 8px; right: 8px; }
+#cafe.r7hub .cafe-play:active, #menu .btn.play:active, .hsplay.btn.play:active, #memories .mcta .btn:active, #modal .arrive-wrap .btn:active {
+  translate: 0 3px; box-shadow: inset 0 2px 0 #ffe08a, inset 0 -3px 0 rgba(176,56,0,.34), 0 2px 0 #9c3c08, 0 3px 6px rgba(40,20,5,.35);
+}
+.nbcard .cost { border-color: #216140; box-shadow: inset 0 2px 0 #c4f3b8, inset 0 -4px 0 rgba(10,70,35,.32), 0 4px 0 #216140;
+  position: relative; background: linear-gradient(#8ade8c, #55bd6e 50%, #3e9f6a); }
+.nbcard .trow:active .cost { translate: 0 3px; box-shadow: inset 0 2px 0 #c4f3b8, 0 1px 0 #216140; }
+
+/* ---- hub bottom block: compact, the scene gets the room (targets stay >= 44px) ---- */
+.r7hub .nbcard { margin-top: 6px; padding: 2px 6px; border-radius: 18px; }
+.r7hub .nbcard .trow { height: 50px; }
+.r7hub .nbcard .ticon { width: 44px; height: 44px; }
+.r7hub .nbcard .cost { height: 44px; }
+#cafe.r7hub .cafe-play { height: clamp(54px, 8dvh, 70px); margin-top: 9px; }
+#cafe.r7hub .cafe-play b { font-size: clamp(29px, 4.8dvh, 40px); line-height: 1; }
+#cafe.r7hub .cafe-play small { font-size: 13px; line-height: 1.1; }
+.r7hub .tabbar { margin-top: 9px; }
+.r7hub .tab { height: 48px; }
+.r7hub .tab img { width: 28px; height: 28px; }
+
+/* ---- house view: the building fills the scene (the Home tab already names it) ---- */
+.r7hub.vhouse .fname { display: none; }
+.r7hub .room.house .tower { bottom: 3%; width: min(56cqw, calc((100cqh - 82px) / var(--u, 3))); }
+.r7hub .room.house.goaled .tower { left: 46%; bottom: 54px; width: min(46cqw, calc((100cqh - 126px) / var(--u, 3))); }
+.hf.roof.gable .hnext { top: 0; }
+.hnext small { font-size: 11px; }
+
+/* ---- residents: perk text and lock pips readable ---- */
+#resi .rcard .rperk { font-size: 12px; }
+#resi .rcard > small { font-size: 11px; }
+#resi .rcard .wo { width: 32px; height: 32px; }
+#resi .wo.wlk img { width: 13px; height: 13px; }
+#resi .wo.wlk b { font-size: 11px; bottom: 2px; }
+#resi .rcard .love { font-size: 13px; }
+#resi .ward { gap: 2px; margin-left: 3px; }
+@media (max-width: 359px) { #resi .rcard .wo { width: 28px; height: 28px; } }
+
+/* ---- one card family: radius, rim, shadow, title ---- */
+.card, .panel, .card.r7fail, .card.win.compact, .card.cpk { border-radius: var(--pr-r-card); }
+
+/* ---- settings: titled card, grouped rows, credits behind a link ---- */
+.card.settings { max-height: calc(100dvh - 20px); overflow-y: auto; padding: 14px 14px 12px; gap: 10px; }
+.card.settings .title { padding: 0 40px; }
+.card.settings .round.x { position: absolute; right: 10px; top: 10px; width: 44px; height: 44px; }
+.setgroup, .card.settings .setgrid { display: flex; flex-direction: column; gap: 0; flex: none; padding: 0 12px; background: #fff3dd; border: 2.5px solid var(--cream7-d); border-radius: var(--pr-r-row); }
+.card.settings .setrow, .card.settings .setgrid .setrow, .bigtext .card.settings .setgrid .setrow { flex: none; flex-direction: row; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0; border: 0; border-radius: 0; background: none; font-size: 17px; text-align: left; }
+.card.settings .setrow + .setrow { border-top: 1.5px solid var(--cream7-d); }
+.card.settings .setgrid .setrow > span { min-height: 0; justify-content: flex-start; text-align: left; font-size: 17px; }
+.card.settings .toggle { flex: none; }
+.card.settings details { font: 600 12px/1.4 var(--body); color: var(--oak-d); text-align: center; }
+.card.settings summary { display: inline-block; list-style: none; cursor: pointer; text-decoration: underline; padding: 6px 12px; }
+.card.settings summary::-webkit-details-marker { display: none; }
+.card.settings details p { margin: 0; }
+.card.settings .madeby { font: 800 12px var(--font); letter-spacing: .04em; color: var(--oak-d); margin-top: -8px; }
+.card.settings > * { flex-shrink: 0; }
+
+/* ---- enter transitions: short, transform/opacity only ---- */
+.card, .panel, .card.cpk { animation: rise .22s cubic-bezier(.2,.9,.3,1.15); }
+.card.r7fail, .card.win.compact { animation: sheetUp .22s cubic-bezier(.2,1,.4,1); }
+.backdrop.re, .backdrop.re > .card, .backdrop.re > .panel { animation: none; }
+.backdrop.tabin .pbody, .screen.enter, .room.enter { animation: fade .18s ease-out; }
+@keyframes rise { from { transform: translateY(24px) scale(.97); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .card, .panel, .card.cpk, .card.r7fail, .card.win.compact, .backdrop, .backdrop.tabin .pbody, .screen.enter, .room.enter { animation: none !important; }
+}

@@ -100,9 +100,14 @@ function jobsHtml(J) {
   };
   return `<div class="qsec">${t('jobsTitle')}<small>${J.paid ? '' : t('jobsRule')}</small></div><div class="jobs">${J.list.map(tile).join('')}</div>`;
 }
+let mounted = '';
 function mount(html) {
   N.reset(); // a new screen: no message carries over
   root.innerHTML = html;
+  const el = root.firstElementChild;
+  const key = `${el?.id} ${el?.id === 'cafe' ? cafeView : ''}`; // only a real screen / hub view change fades in
+  if (el && key !== mounted) (key.split(' ')[0] === mounted.split(' ')[0] ? el.querySelector('.room') : el)?.classList.add('enter');
+  mounted = key;
   sheetName = '';
 }
 
@@ -170,6 +175,9 @@ export const openSheet = (...a) => sheet(...a); // retention sheets (ui/live.js)
 function sheet(name, cls, title, body) {
   const old = document.getElementById('sheet');
   const keep = old && sheetName === name ? old.querySelector('.pbody').scrollTop : 0; // re-render in place keeps the scroll
+  const tabOf = (el) => el?.querySelector('.stab.on')?.textContent;
+  const re = old && sheetName === name; // a re-render in place does not replay the entrance
+  const oldTab = tabOf(old);
   if (old) old.remove();
   sheetName = name;
   root.insertAdjacentHTML('beforeend', `
@@ -178,6 +186,7 @@ function sheet(name, cls, title, body) {
   <div class="pbody">${body}</div>
 </div></div>`);
   if (keep) document.querySelector('#sheet .pbody').scrollTop = keep;
+  if (re) { const el = document.getElementById('sheet'); el.classList.add('re'); if (tabOf(el) !== oldTab) el.classList.add('tabin'); }
 }
 
 // win card: a few coins fly from the card's top edge (above its text) into the HUD coin pill and fade out on its icon;
@@ -245,7 +254,7 @@ function houseHtml(curFloor, ai, St = {}) {
   const roof = rs
     ? `<button class="hf roof ${rs} ${roofI === ai ? 'sel' : ''}" data-act="cafearea" data-d="${roofI - ai}" data-view="room" aria-label="${loc(AREAS[roofI].name)}">${r7('roof_terrace')}${rs === 'cur' ? `<i class="hcost">${r7('hud_star')}<b>${starsLeft(roofI)}</b></i>${r7('crane', 'crane')}` : ''}</button>`
     : `<div class="hf roof gable">${r7('roof_gable')}${curFloor === roofI - 1 ? nextTag(roofI) : ''}</div>`;
-  const units = fl.length * 0.5 + (rs ? 0.52 : 0.56) + (curFloor >= 0 && curFloor < roofI ? 0.25 : 0); // room for the next-floor tag
+  const units = fl.length * 0.5 + (rs ? 0.52 : 0.56); // tower height in tower widths
   const sign = `<button class="streetbtn ${St.open ? 'open' : ''}" data-act="cafeview" data-view="street">${r7('street_bakery', 'sbimg')}<b>${t('streetTitle')}</b><small>${St.open ? t('streetShops', { n: St.shops ?? St.done }) : t('streetLocked')}</small></button>`;
   return `${r7('building_base', 'hbg')}<div class="tower" style="--u:${units.toFixed(2)}">${roof}${fl.reverse().join('')}</div>${sign}`;
 }
@@ -720,7 +729,7 @@ export const ui = {
     const more = info.practice ? [] : [retryOpt, scoop, seat, ad].filter(Boolean);
     root.insertAdjacentHTML('beforeend', `
 <div class="backdrop offerb" id="modal">${tag}<div class="card cream offer slim r7fail">
-  <h2 class="title navy">${t('offerTitle')}</h2>
+  <h2 class="title yellow sm">${t('offerTitle')}</h2>
   <div class="why">${info.why || t('offerSub')}</div>
   ${info.lifeLost ? `<div class="lifeline">&#9829; ${t('lifeLost')}</div>` : ''}
   ${info.tip ? `<div class="tip">${info.tip}</div>` : ''}
@@ -750,17 +759,19 @@ export const ui = {
     const tog = (k, label) => `<div class="setrow"><span>${label}</span><button class="toggle ${s[k] ? 'on' : ''}" data-act="toggle" data-k="${k}"><i></i><b>${s[k] ? t('on') : t('off')}</b></button></div>`;
     const langs = LANGS.map((l) => `<button class="seg ${lang() === l ? 'on' : ''}" data-act="lang" data-l="${l}">${l.toUpperCase()}</button>`).join('');
     const m = document.getElementById('modal');
+    const re = !!m?.querySelector('.card.settings');
     if (m) m.remove();
     root.insertAdjacentHTML('beforeend', `
-<div class="backdrop" id="modal"><div class="card cream settings">
-  <h2 class="title navy">${t('settings')}</h2>
+<div class="backdrop ${re ? 're' : ''}" id="modal"><div class="card cream settings">
+  <h2 class="title yellow sm">${t('settings')}</h2><button class="round x" data-act="close" aria-label="${t('close')}">${xSvg}</button>
   <div class="setgrid">${tog('sound', t('sound'))}${tog('music', t('music'))}${tog('haptics', t('haptics'))}${tog('big', t('bigText'))}${tog('chatter', t('chatter'))}${info.notifyOk ? tog('notify', t('notifications')) : ''}</div>
-  <div class="setrow"><span>${t('language')}</span><div class="segs">${langs}</div></div>${gpuRow()}${info.playtest ? `<div class="setrow"><span>${t('playtestLog')}</span><button class="seg wide" data-act="ptexport">${t('export')}</button></div>` : ''}
+  <div class="setgroup"><div class="setrow"><span>${t('language')}</span><div class="segs">${langs}</div></div>${gpuRow()}${info.playtest ? `<div class="setrow"><span>${t('playtestLog')}</span><button class="seg wide" data-act="ptexport">${t('export')}</button></div>` : ''}
   ${info.canInstall ? `<div class="setrow"><span>${t('installApp')}</span><button class="seg wide" data-act="install">${t('install')}</button></div>` : ''}
   ${info.store === false && !info.removeAds ? '' : `<div class="setrow"><span>${t('removeAds')}</span>${info.removeAds ? `<b class="owned">${t('owned')}</b>` : `<button class="seg wide" data-act="shop">${t('shop')}</button>`}</div>`}
   ${info.store === false ? '' : `<div class="setrow"><button class="link" data-act="restore">${t('restore')}</button></div>`}
-  <p class="credits" data-act="ptap" style="margin:4px 0 6px;font-size:12px;line-height:1.35;opacity:.7;text-align:center">${t('credits')}: IgnasD, Kerzoven, AntumDeluge, Traceletz, EZduzziteh, rubberduck, PWL, Spring Spring, Fupi, MintoDog (CC0, OpenGameArt.org), Zeno Studio (UI)<b class="madeby" style="display:block;margin-top:2px;font-weight:800;letter-spacing:.04em">Made by Sher</b></p>
-  <button class="btn teal" data-act="close">${t('close')}</button>
+  </div>
+  <details><summary>${t('credits')}</summary><p data-act="ptap">IgnasD, Kerzoven, AntumDeluge, Traceletz, EZduzziteh, rubberduck, PWL, Spring Spring, Fupi, MintoDog (CC0, OpenGameArt.org), Zeno Studio (UI)</p></details>
+  <b class="madeby">Made by Sher</b>
 </div></div>`);
   },
 
