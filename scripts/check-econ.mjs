@@ -55,6 +55,22 @@ const PACE = (() => {
   return { tasks, cafeAt, streetAt, built, streetBy: (lv) => streetAt.filter((x) => x < lv).length };
 })();
 
+// ---------------- R27: simplified assistance ----------------
+{
+  eq([E.LIFE_FROM, E.lifeGateAt(15), E.lifeGateAt(16)], [16, false, true], 'lives gate from a fixed level, not from residents');
+  const all = { streak: true, cushion: true, perk: true };
+  eq(E.autoSeat(all), { seat: 'streak', perkHint: true }, 'all three sources: one seat, the perk becomes a Hint');
+  eq(E.autoSeat({ cushion: true, perk: true }).seat, 'cushion', 'cushion beats the perk');
+  eq(E.autoSeat({ perk: true }), { seat: 'perk', perkHint: false }, 'the perk alone keeps its seat');
+  eq(E.autoSeat({ ...all, authored: true }), { seat: null, perkHint: false }, 'authored boards get no automatic seat');
+  const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  ok(!/lifeGate = \(\) => cafe/.test(src) && src.includes('econ.lifeGateAt'), 'lifeGate no longer reads residents');
+  ok(!src.includes('benchUsed >= 4') && !/tut4c'\)/.test(src), 'tutorial seat counts are dynamic');
+  const SH = await import('../src/game/shop.js');
+  const d = fresh(); d.level = 20; d.shop.cush = 1;
+  ok(SH.cushionReady(d, 20) && d.shop.cush === 1, 'cushionReady does not consume');
+}
+
 // ---------------- lives ----------------
 {
   const d = fresh();
