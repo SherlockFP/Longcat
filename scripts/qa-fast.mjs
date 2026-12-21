@@ -1716,6 +1716,13 @@ try {
     // R27: the gold target is a live HUD pill, as on a Memory (thaw1 gold: 2 seats)
     must(await ev('(() => { const g = document.getElementById("goalpill"); return !!g && !g.hidden && /0\\/2/.test(g.textContent); })()'), 'the puzzle HUD shows the gold pill 0/2');
     await shot('r26-street-puzzle-board');
+    // R27: the chapter's last first solve says the prize is now on the shop
+    await qa('save({ cafeLife: { puzzles: { page1: 1, page2: 1 } } })'); await qa('act("pzplay", { id: "page3" })');
+    await waitFor('window.__qa.state().screen === "play"', 20000); await sleep(900);
+    for (let i = 0; i < 60 && !(await ev('!!document.querySelector("#puzzles.reveal")')); i++) { await qa('solveStep()'); await sleep(400); }
+    must(await ev('/(rosette|rozet)/.test(document.querySelector("#puzzles .mcaption")?.textContent || "")'), 'R27: finishing a chapter announces its prize');
+    must(await inView('#puzzles .pzboards .mtile:last-child'), 'the two-line caption leaves the picker on screen');
+    await shot('r26-street-prize');
   });
   const secs = ((Date.now() - T0) / 1000).toFixed(1);
   console.log(`\nqa-fast: ${secs}s, ${fails.length} failure(s), ${errs.length} console error(s)`);

@@ -763,7 +763,9 @@ export const ui = {
     const tog = (k, label) => `<div class="setrow"><span>${label}</span><button class="toggle ${s[k] ? 'on' : ''}" data-act="toggle" data-k="${k}"><i></i><b>${s[k] ? t('on') : t('off')}</b></button></div>`;
     const langs = LANGS.map((l) => `<button class="seg ${lang() === l ? 'on' : ''}" data-act="lang" data-l="${l}">${l.toUpperCase()}</button>`).join('');
     const m = document.getElementById('modal');
-    const re = !!m?.querySelector('.card.settings');
+    const old = m?.querySelector('.card.settings');
+    const re = !!old;
+    const keep = old?.scrollTop, unfolded = old?.querySelector('details').open; // a toggle rebuilds the card: stay where the finger was
     if (m) m.remove();
     root.insertAdjacentHTML('beforeend', `
 <div class="backdrop ${re ? 're' : ''}" id="modal"><div class="card cream settings">
@@ -777,6 +779,10 @@ export const ui = {
   <details><summary>${t('credits')}</summary><p data-act="ptap">IgnasD, Kerzoven, AntumDeluge, Traceletz, EZduzziteh, rubberduck, PWL, Spring Spring, Fupi, MintoDog (CC0, OpenGameArt.org), Zeno Studio (UI)</p></details>
   <b class="madeby">Made by Sher</b>
 </div></div>`);
+    if (!re) return;
+    const card = document.querySelector('#modal .card.settings');
+    card.querySelector('details').open = unfolded;
+    card.scrollTop = keep;
   },
 
   // ---- Cat Café hub: the growing house (r7 mock-hub-room / mock-hub-building) ----

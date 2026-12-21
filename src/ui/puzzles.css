@@ -30,6 +30,7 @@
 #puzzles .pzboards .mtile span { font: 700 11px/1.1 var(--font); color: #714329 }
 #puzzles .pzboards .mtile[aria-pressed="true"] { background: #fff; outline: 3px solid #ffd257 }
 #puzzles .pzboards .mtile.mlock { opacity: .6 }
+#puzzles .pzboards .mtile :is(.seal, i) { top: 1px; bottom: auto; right: 2px } /* top corner: the title fills the bottom */
 @media (max-height: 650px) {
   #puzzles { gap: 6px; padding-inline: 12px }
   #puzzles .pzrule { font-size: 12px }

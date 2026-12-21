@@ -119,6 +119,8 @@ function main() {
     assert.equal(search(tight, tw, preOf[p.twist]), null, p.id + ': a gold clear without the twist');
     const shows = (order) => { const st = createState(b); return order.some((id) => { const pre = preOf[p.twist]?.(st, id); return tw(tap(st, id), st, pre); }); };
     assert(shows(gl), p.id + ': the gold line shows the twist');
+    // R27: these two stories say the key cat is in a fix, so it must be (the unlock twist alone passes a free key)
+    if (p.id === 'mail2' || p.id === 'mail3') assert(!canExit(createState(b), b.cats.find((c) => c.mech === 'key').id), p.id + ': the key cat starts blocked');
     const strict = !search(b, tw, preOf[p.twist]); // every clear on the real bench shows it too
     assert.equal(p.loose, !strict, p.id + ': loose (the payoff waits for gold) exactly when a clear can skip the twist'); // R27
     const st = createState(b);
@@ -157,6 +159,7 @@ function main() {
   for (const p of PUZZLES) assert.match(ui, new RegExp(`\\n  ${p.id}: \\[\\['[^']+', '[^']+', '[^']+'\\],\\n    \\['[^']+', '[^']+', '[^']+'\\]\\],`), p.id + ' story EN + TR');
   for (const tw of new Set(PUZZLES.map((p) => p.twist))) assert.equal(ui.split(`pzRule_${tw}:`).length, 3, tw + ' rule EN + TR');
   assert.equal(ui.split('pzLoose:').length, 3, 'R27: the loose clear line EN + TR');
+  assert.equal(ui.split('pzPrize:').length, 3, 'R27: the chapter prize line EN + TR');
   assert.match(ui, /mark === 2 \|\| \(mark && !p\.loose\) \? payoff : mark \? t\('pzLoose'/, 'R27: a loose board tells its payoff on gold only');
   const uiJs = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');

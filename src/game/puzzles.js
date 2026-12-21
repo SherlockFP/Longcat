@@ -53,10 +53,10 @@ export const PUZZLES = [
   pz('dock1', 'fish', 'knock', 3, 2, '0 2 1', [5, 5], '024L 030R 012L 103D 133DR 100R 232U 220DL 241DD', { objs: 'y01' }),
   pz('dock2', 'fish', 'knock', 4, 3, '2 1 0', [6, 5], '041UR 001DR 011U 113DL 124R 152D 230L 222UR 232RD', { objs: 'y44 y51' }),
   pz('dock3', 'fish', 'knock', 4, 3, '3 2 1 0', [6, 6], '021D 055U 001U 104DR 144D 114R 231U 234D 211UR 313U 343R 303U', { objs: 'y25 y33 d5242' }),
-  // ---- Stamp's Post Office: the master key (the gold-collar cat leaves and every padlock pops at once) ----
+  // ---- Stamp's Post Office: the master key (the key cat leaves and every padlock pops at once) ----
   pz('mail1', 'post', 'unlock', 3, 2, '1 2 0', [5, 5], '003R 014Ll 033Dy 141L 120RR 132LLl 244UU 201RU 223D'),
-  pz('mail2', 'post', 'unlock', 4, 3, '2 0 1', [6, 5], '043L 022RU 042RUl 114LU 112Ll 110DL 230RRy 234R 224UL'),
-  pz('mail3', 'post', 'unlock', 3, 2, '0 3 1 2', [6, 6], '011U 013Uk 045LL 141R 155Ul 152DLl 205RUl 220DD 233DL 332U 303D 302Uy'),
+  pz('mail2', 'post', 'unlock', 4, 3, '2 0 1', [6, 5], '233R 022RU 042RUl 214LU 112Ll 110DL 050LLy 134R 224UL'),
+  pz('mail3', 'post', 'unlock', 3, 2, '0 3 1 2', [6, 6], '011U 013Uk 245LL 141R 155Ul 152DLl 005RUl 222UU 233DL 332U 303D 350Ly'),
   // ---- Purl's Yarn Shop: the swivel chair (a bed that turns each time a neighbour leaves and opens a new way out) ----
   pz('knit1', 'yarn', 'swivel', 3, 2, '0 1 2', [5, 5], '011D 023U 002DRw 141L 134LL 120LL 242LD 244U 240L'),
   pz('knit2', 'yarn', 'swivel', 4, 3, '0 1 2', [6, 5], '052U 044U 014RU 112DL 130Lw 134UUw 221LU 200DD 231RU'),
