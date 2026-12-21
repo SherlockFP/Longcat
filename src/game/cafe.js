@@ -49,7 +49,7 @@ export function nextStep() {
   // the resident is the task right after this one (the hub bar is counting down to it)
   const nx = ct && ALL_TASKS.filter((t) => !isBuilt(t.id))[1];
   const toResident = !!nx && nx.area === ct.area && !!nx.resident;
-  return streetFirst(save.data, ct && { ...ct, toResident }, past) ? { street: true, task: streetNext(save.data) } : { street: false, task: ct };
+  return streetFirst(save.data, ct && { ...ct, toResident, r: RESIDENTS.filter((x) => isBuilt(x.task.id)).length }, past) ? { street: true, task: streetNext(save.data) } : { street: false, task: ct };
 }
 export function hostParty() {
   if (!partyOpen() || stars() < PARTY_COST) return false;

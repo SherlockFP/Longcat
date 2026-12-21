@@ -35,6 +35,10 @@ html:not(.hubwide) .vstreet .room.goaled { --g: 76px; } /* wide screens move the
 .street .sh .appr { left: auto; right: -6%; bottom: -4px; width: 36%; }
 .street .sh .apnext .appr { width: 40px; }
 .street .sh .sguest { bottom: -4px; }
+/* a finished puzzle chapter's prize: the display beside the door (in front of an upgrade sign), the rosette by the roof */
+.street .sh .ov-prize { left: -16%; bottom: -3px; width: 48%; z-index: 3; filter: drop-shadow(-3px 4px 3px rgba(40,20,5,.35)); }
+.street .sh .ov-prize-library, .street .sh .ov-prize-toy { width: 38%; left: -10%; }
+.street .sh .ov-rosette { right: 0; top: 24%; width: 24%; z-index: 4; filter: drop-shadow(-2px 3px 2px rgba(40,20,5,.35)); }
 .street .sh .crane { right: -30%; }
 .street .sh .ordstep { bottom: 2px; left: 8%; }
 /* the gaps between shops: props standing a step in front of the shops' feet, sized from the shop width (width-based,

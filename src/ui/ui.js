@@ -14,7 +14,7 @@ import { gpuRow } from './perf.js';
 import { hubAfter } from './hub.js'; // hub lane: level map, resident layout, wide-screen panels, keys
 import { memoryPage } from './memories.js';
 import { puzzlePage } from './puzzles.js';
-import { CHAPTERS as PZ_SHOPS, PUZZLES, puzzlesSolved } from '../game/puzzles.js';
+import { CHAPTERS as PZ_SHOPS, PUZZLES, puzzlesSolved, puzzleStamp } from '../game/puzzles.js';
 import { nameOf } from './cafe-life.js';
 import { coinCount, coinLand } from './r11-juice.js'; // R11 juice: more coins by payout, a tick + burst on arrival
 import { cardBtn } from './r11-vir.js'; // R11 vir: Share QR card beside Dare a friend
@@ -275,6 +275,9 @@ function nextTag(i) {
 // (a tileable backdrop for the local time, slower than the row: parallax) and the road (tileable, under the row) are
 // public/assets/town; lit windows and lamps after dark.
 const UPDECO = { bunting: 'up_bunting', planter: 'up_planter', lights: 'up_lights' };
+// R27: a finished puzzle chapter leaves its shop a prize for good: a rosette by the roof and a display beside the door
+const PRIZE = { bakery: 'decor_counter_pastry', library: 'decor_window_bookshelf', florist: 'decor_patio_planters', tea: 'decor_patio_tables', toy: 'decor_window_cattree', music: 'decor_cushion_pile', fish: 'decor_roof_lemon', post: 'map_prop_mailbox', yarn: 'map_prop_basket' };
+const chapterDone = (id) => { const c = PUZZLES.filter((p) => p.shop === id); return c.length > 0 && c.every((p) => puzzleStamp(save.data, p)); };
 // the upper windows of each façade (left x %, right x %, y %) for the lit windows after dark
 const WIN = { bakery: [30, 70, 29], library: [30, 70, 33], florist: [30, 70, 30], tea: [31, 67, 36], toy: [29, 68, 37], music: [31, 68, 37], fish: [39, 74, 33], post: [28, 73, 34], yarn: [29, 72, 33] };
 const town = (n, cls = '') => img(`town/town_${n}.webp`, cls);
@@ -292,6 +295,7 @@ function facade(id, look, o = {}) {
   if (ups.includes('sign') || ghost === 'sign') ov.push(r7c('up_' + id, `ovl ov-sign ${ghost === 'sign' ? 'gh' : ''}`));
   const deco = th && o.deco !== false ? th.deco : '';
   if (deco) ov.push(r7c(UPDECO[deco] || deco, `ovl ov-deco ov-${UPDECO[deco] ? deco : 'garland'} ${o.ghostDeco ? 'gh' : ''}`));
+  if (look && look.prize) ov.push(r7c(PRIZE[id], `ovl ov-prize ov-prize-${id}`), r7c('hud_rosette', 'ovl ov-rosette'));
   const guest = look && look.guest && o.guest !== false ? r7c(look.guest.art, `sguest ${o.ghostGuest ? 'sil' : ''}`) : '';
   const w = o.lit && WIN[id];
   const lit = w ? `<i class="wl" style="left:${w[0]}%;top:${w[2]}%"></i><i class="wl" style="left:${w[1]}%;top:${w[2]}%"></i>` : '';
@@ -323,7 +327,7 @@ function streetHtml(St, fresh, noArea) {
     if (h.kind !== 'build') continue;
     const first = h.lap !== 1; // a lap-2 house is the shop's second one (its apprentice's); the first carries the look
     const wip = first && wipHere && cur.id === h.id;
-    const lk = first ? looks[h.id] : null;
+    const lk = first && chapterDone(h.id) ? { ups: [], ...looks[h.id], prize: true } : first ? looks[h.id] : null;
     let body;
     let cls = 'b';
     let name = loc(h.name);
