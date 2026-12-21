@@ -4,6 +4,17 @@ import { EVENT_THEMES } from '../../data/events.js';
 import { hashSeed } from '../core/rng.js';
 
 export const MAX_LIVES = 5;
+// R27: lives gate from a fixed level, never from café actions (a player who welcomes Mochi is never worse off than one who does not)
+export const LIFE_FROM = 16;
+export const lifeGateAt = (n) => n >= LIFE_FROM;
+// R27: automatic bench seats (Purr Streak, café perk, shop cushion) total at most +1 per level. Authored boards (tutorials,
+// curated set pieces) get none. Priority: the earned streak seat, the paid cushion (kept in stock when unused), the perk
+// (which turns into a free Hint once per level when another seat is on).
+export function autoSeat({ authored, streak, cushion, perk }) {
+  if (authored) return { seat: null, perkHint: false };
+  const seat = streak ? 'streak' : cushion ? 'cushion' : perk ? 'perk' : null;
+  return { seat, perkHint: !!perk && seat !== 'perk' };
+}
 export const REGEN_MS = 25 * 60 * 1000;
 export const DAY_MS = 86400000;
 export const INTERSTITIAL_GAP_MS = 3 * 60 * 1000;

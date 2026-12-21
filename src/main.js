@@ -157,7 +157,7 @@ const hintsUsed = () => (save.data.cafe.hintDay === todayKey() ? Math.max(1, sav
 const hintFree = () => cafe.perkLevel('hint') > hintsUsed();
 
 const hudInfo = () => ({
-  lives: !S.show && !S.daily && lifeGate() ? econ.lives(save.data, now()) : null,
+  lives: !S.show && !S.daily && lifeGate(S.n) ? econ.lives(save.data, now()) : null,
   hintFree: hintFree(),
   coins: save.data.coins,
   boost: { ...save.data.boosters },
@@ -204,7 +204,7 @@ function payBooster(k, cost) {
 const canPayBooster = (k, cost) => save.data.boosters[k] > 0 || save.data.coins >= cost;
 
 // ---- economy glue (rules live in game/econ.js; this file only wires them to the screens) ----
-const lifeGate = () => cafe.RESIDENTS.some((r) => cafe.isBuilt(r.task.id)); // lives only matter once the first resident has moved in
+const lifeGate = (n = save.data.level) => econ.lifeGateAt(n); // R27: lives start at a fixed level (econ.LIFE_FROM), unrelated to the café
 const livesInfo = () => ({ n: econ.lives(save.data, now()), ms: econ.livesMs(save.data, now()) });
 const dots = () => liveHub().dots; // the hub's badge budget (max 3 dots), see liveHub
 const syncCoins = () => { ui.setCoins(save.data.coins); if (S.mode === 'play' && game.state) ui.setHud(hudInfo()); };
@@ -560,7 +560,7 @@ function tryStart(n, daily = false, show = false) {
     save.commit();
     S.guidedNext = true;
     track('recovery_used', { n });
-  } else if (lifeGate() && econ.lives(save.data, now()) <= 0) {
+  } else if (lifeGate(n) && econ.lives(save.data, now()) <= 0) {
     ui.noLives(noLivesInfo());
     if (ads.available()) ads.offer('life');
     track('no_lives_gate', { n });
@@ -698,12 +698,19 @@ function startLevel(n, daily = false, show = false) {
       else perks.push(t(bonus));
     }
   }
-  if (!daily && !show && save.data.purr.seatLv === n) board.meta.benchSize++;
-  // perk: +1 bench seat on a hard level: the first try (Luna), every try once Noodle stacks on it
+  // R27: automatic seats (streak, café perk, shop cushion) total +1 per level at most; authored boards keep their design
   const seatLv = cafe.perkLevel('seat');
-  if (!special && board.meta.kind !== 'normal' && seatLv && (tries === 1 || seatLv >= 2)) {
-    board.meta.benchSize++;
-    perks.push(t('perkSeatToast', { name: cafe.perkOwner('seat').name }));
+  const authored = n <= 4 || !!board.meta.cur;
+  const perkOn = !special && board.meta.kind !== 'normal' && !!seatLv && (tries === 1 || seatLv >= 2);
+  const as = econ.autoSeat({ authored, streak: !special && save.data.purr.seatLv === n, cushion: !special && shopRules.cushionReady(save.data, n), perk: perkOn });
+  if (as.seat) board.meta.benchSize++;
+  if (as.seat === 'cushion') { shopRules.cushionAt(save.data, n); save.commit(); perks.push(t('shCushOn')); }
+  else if (as.seat === 'perk') perks.push(t('perkSeatToast', { name: cafe.perkOwner('seat').name }));
+  else if (as.perkHint && !authored && save.data.cafe.seatHintLv !== n) { // the perk's seat was capped: a free Hint instead, once per level
+    save.data.cafe.seatHintLv = n;
+    save.data.boosters.hint++;
+    save.commit();
+    perks.push(t('perkSeatHint', { name: cafe.perkOwner('seat').name }));
   }
   // perk: a free Scoop on every 5th level (Pudding), every 3rd once Captain stacks on it; once per level
   const scoopLv = cafe.perkLevel('scoop');
@@ -715,7 +722,6 @@ function startLevel(n, daily = false, show = false) {
     if (advancing) notice.defer('scoop', () => t('perkScoopToast', { name }));
     else perks.push(t('perkScoopToast', { name }));
   }
-  if (!special && shopRules.cushionAt(save.data, n)) { board.meta.benchSize++; save.commit(); perks.push(t('shCushOn')); } // shop Extra Cushion (src/game/shop.js)
   // a bench of a different size than last level is announced once (hard levels bring a smaller one)
   const bs = board.meta.benchSize;
   if (!special && n > 3 && S.lastBench && S.lastBench !== bs) perks.push(t('benchSeats', { n: bs }));
@@ -1334,7 +1340,7 @@ function onFail(silent = false) {
     econ.purrLoss(save.data);
     save.data.purr.lost = S.n;
     bossUi.onFail(S.n); // boss lane: the boss gloats over a lost boss board
-    S.lifeLost = lifeGate() && !S.guided && !fun.freeLoss(S.n) && econ.loseLife(save.data, now()); // R11 fun: the opening (L1-12) is practice
+    S.lifeLost = lifeGate(S.n) && !S.guided && !fun.freeLoss(S.n) && econ.loseLife(save.data, now()); // R11 fun: the opening (L1-12) is practice
   }
   save.commit();
   if (S.lifeLost) track('life_lost', { n: S.n });
@@ -2239,9 +2245,9 @@ async function boot() {
         S.scare = 3;
         ui.setTut(t('tut4b'));
         haptics.light();
-      } else if (S.scare === 1 && game.state.benchUsed >= 4) {
+      } else if (S.scare === 1 && game.state.benchUsed >= game.state.benchSize - 1) {
         S.scare = 2;
-        ui.setTut(t('tut4c'));
+        ui.setTut(t('tut4c', { u: game.state.benchUsed, n: game.state.benchSize }));
       }
     }
     // L3: the moment a mother + kitten pair parks, the card names what just happened (two seats taken until their
@@ -2264,7 +2270,7 @@ async function boot() {
       else if (!want && S.curCue) { S.curCue = ''; if (card) ui.setTut(''); } // the rules state frees seats at once
     }
     // the "4 of 5 seats" card never outlives the full bench: once seats free up it goes back to the level's rule
-    if (S.scare === 2 && game.state.benchUsed < 4 && !game.busy()) {
+    if (S.scare === 2 && game.state.benchUsed < game.state.benchSize - 1 && !game.busy()) {
       S.scare = 1;
       ui.setTut(S.tut);
     }

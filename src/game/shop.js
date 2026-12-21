@@ -120,6 +120,7 @@ export function adClaim(d, id, day) { // -> the gift, or null when none left tod
 }
 
 // ---- Extra Cushion: the next new level starts with +1 bench seat; the seat stays for every retry until it is cleared ----
+export const cushionReady = (d, n) => n === d.level && (ensure(d).cushLv === n || ensure(d).cush > 0); // non-consuming peek
 export function cushionAt(d, n) {
   const s = ensure(d);
   if (n !== d.level) return false; // replays of old levels never take one
