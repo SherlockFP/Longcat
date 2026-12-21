@@ -17,6 +17,10 @@ addStrings({
     pzRule_hurdle: 'A spring cat hops one thing. A mother + kitten are ONE thing, however long.',
     pzRule_split: 'A carrier with one place left takes the mother. Her kitten waits for the next.',
     pzRule_domino: 'A gate opens when its colour’s carrier leaves. Parked cats can chain through it.',
+    pzRule_duet: 'Twins move as one: both lanes must be clear, and they board the same carrier together.',
+    pzRule_knock: 'A cat that runs past a ball of yarn rolls it out of the way.',
+    pzRule_unlock: 'The gold-collar cat holds the key. When it leaves, every padlock pops open at once.',
+    pzRule_swivel: 'A swivel bed turns each time a neighbour leaves and opens a new way out.',
   },
   tr: {
     pzTitle: 'Esnafın Bulmacaları', pzShort: 'Bulmacalar', pzBadge: 'Bulmaca', pzHud: '{name} · bulmaca {n}', pzOpen: 'Çöz', pzReplay: 'Tekrar oyna',
@@ -29,6 +33,10 @@ addStrings({
     pzRule_hurdle: 'Yaylı kedi tek engelin üstünden atlar. Anne + yavru ne kadar uzun olsa da TEK engeldir.',
     pzRule_split: 'Tek yeri kalan taşıyıcı anneyi alır. Yavrusu bir sonrakini bekler.',
     pzRule_domino: 'Kapı, kendi rengindeki taşıyıcı gidince açılır. Bekleyen kediler zincirle geçer.',
+    pzRule_duet: 'İkizler tek hareket eder: iki yol da açık olmalı ve aynı taşıyıcıya birlikte binerler.',
+    pzRule_knock: 'Yün yumağının yanından koşan kedi onu yoldan yuvarlar.',
+    pzRule_unlock: 'Altın tasmalı kedi anahtarı taşır. Gidince bütün asma kilitler birden açılır.',
+    pzRule_swivel: 'Döner yatak, komşu her gidişinde döner ve yeni bir çıkış açar.',
   },
 });
 
@@ -65,6 +73,30 @@ const STORY = {
     ['Domino günü', 'Bobbin bin tane domino dizdi. Yani, on iki kedi.', 'Tık, tık, tak! Kapılar art arda açıldı.']],
   toy3: [['The big parcel', 'A mother and kitten came for the same toy mouse. Two gates stand in the way.', 'The chain rolled all the way to the door. The mouse squeaked. Bobbin checked.'],
     ['Büyük paket', 'Bir anne ile yavrusu aynı oyuncak fare için gelmiş. Önlerinde iki kapı var.', 'Zincir kapıya kadar yuvarlandı. Fare ciyakladı. Bobbin de kontrol etti.']],
+  duet1: [['Four paws on the piano', 'Forte’s little piano needs two players, and the twins only play together.', 'Two paws, one song. The twins stepped aboard together, still humming.'],
+    ['Piyanoda dört el', 'Forte’nin küçük piyanosuna iki çalgıcı lazım, ikizler de sadece birlikte çalar.', 'İki pati, tek şarkı. İkizler mırlayarak birlikte bindi.']],
+  duet2: [['Tuning day', 'The gramophone is out of tune. The twins hum in harmony and refuse to ride apart.', 'Perfect pitch! They took the same cart, in step.'],
+    ['Akort günü', 'Gramofon akortsuz. İkizler ahenkle mırlıyor ve ayrı gitmeyi reddediyor.', 'Tam perde! Aynı arabaya adım adım bindiler.']],
+  duet3: [['Frozen keys', 'A cold snap froze two keys, and the twins still sing as one.', 'The duet melted the frost. Forte asked for an encore.'],
+    ['Donmuş tuşlar', 'Soğuk iki tuşu dondurdu, ikizler hâlâ tek ses şarkı söylüyor.', 'Düet buzu eritti. Forte bir bis istedi.']],
+  dock1: [['The tangled twine', 'A ball of twine blocks the pier, and nobody dares touch it.', 'One cat dashed past and the twine rolled into the sea. Gill clapped.'],
+    ['Karışık ip', 'İskeleyi bir yün yumağı kapatmış, kimse dokunmaya cesaret edemiyor.', 'Bir kedi yanından koştu, yumak denize yuvarlandı. Gill alkışladı.']],
+  dock2: [['Two spools, one pier', 'Gill’s nets are tangled in two places. Who runs first?', 'Run past it and it rolls away. The pier was clear before the gulls noticed.'],
+    ['İki makara, bir iskele', 'Gill’in ağları iki yerde dolaşmış. Önce kim koşacak?', 'Yanından koş, yuvarlanıp gider. Martılar fark etmeden iskele boşaldı.']],
+  dock3: [['The dog on the dock', 'A sleepy dog and two balls of twine guard the last crate of fish.', 'The dog woke just in time to watch the twine roll away. Fish for everyone!'],
+    ['İskelede köpek', 'Uykulu bir köpek ve iki yün yumağı son balık sandığını bekliyor.', 'Köpek tam yumakların yuvarlandığını izlemek için uyandı. Herkese balık!']],
+  mail1: [['Registered mail', 'Two parcels are padlocked, and only the gold-collar cat carries the key.', 'The key cat left and both padlocks popped. Stamp stamped everything twice.'],
+    ['Taahhütlü posta', 'İki koli kilitli, anahtar sadece altın tasmalı kedide.', 'Anahtar kedi gitti, iki kilit birden açıldı. Stamp her şeyi iki kez damgaladı.']],
+  mail2: [['Special delivery', 'The key cat is stuck behind the very parcels it must unlock.', 'Key first, parcels after. Not one letter was late.'],
+    ['Özel teslimat', 'Anahtar kedi, açacağı kolilerin tam arkasında sıkışmış.', 'Önce anahtar, sonra koliler. Tek mektup bile gecikmedi.']],
+  mail3: [['Family parcel', 'A mother and her kitten wait in line, and the key hides at the back of the shop.', 'The key turned and the padlocks all fell open. The kitten stamped the last one.'],
+    ['Aile kolisi', 'Bir anne ile yavrusu sırada bekliyor, anahtar da dükkanın arkasında saklı.', 'Anahtar döndü, kilitler tek tek değil birden düştü. Son damgayı yavru vurdu.']],
+  knit1: [['The spinning chair', 'Purl’s knitting chair swivels whenever a neighbour leaves. Wait for it to face the door.', 'The chair swung round and its cat slipped out the side. Knit one, nap two.'],
+    ['Dönen koltuk', 'Purl’ün örgü koltuğu komşusu her gidişinde döner. Kapıya dönmesini bekle.', 'Koltuk döndü, kedi yandan sıvıştı. Bir ilmek ör, iki kere uyu.']],
+  knit2: [['Two chairs, one hallway', 'Two swivel chairs share a tangled hallway, and each turns for the other.', 'Round and round they went, and out. Not one stitch dropped.'],
+    ['İki koltuk, tek koridor', 'İki döner koltuk dolaşık bir koridoru paylaşıyor, biri öbürü için dönüyor.', 'Dönüp dönüp çıktılar. Tek ilmek bile kaçmadı.']],
+  knit3: [['The bouncy ball', 'A springy cat bounces through the knitting circle, past two swivel chairs.', 'The chairs turned, the spring hopped. Purl’s scarf got one metre longer.'],
+    ['Zıplayan yumak', 'Yaylı bir kedi örgü çemberinde, iki döner koltuğun arasında zıplıyor.', 'Koltuklar döndü, yay zıpladı. Purl’ün atkısı bir metre uzadı.']],
 };
 
 export const storyOf = (p) => STORY[p.id][lang() === 'tr' ? 1 : 0];
@@ -84,11 +116,18 @@ export function puzzlePage({ p, result }) {
   const open = puzzleOpen(d, p);
   const [title, setup, payoff] = storyOf(p);
   const next = result && nextPuzzle(d, p);
-  const tiles = CHAPTERS.map((id) => PUZZLES.filter((a) => a.shop === id).map((a, i) => {
+  // two short rows, never 27 thumbnails: the nine keepers (a chip opens that chapter), then this chapter's three boards
+  const chips = CHAPTERS.map((id) => {
+    const set = PUZZLES.filter((a) => a.shop === id);
+    const n = set.filter((a) => puzzleStamp(d, a)).length;
+    const lock = !puzzleOpen(d, set[0]);
+    const gold = set.every((a) => puzzleStamp(d, a) === 2);
+    return `<button data-act="puzzles" data-shop="${id}" class="pzchip ${lock ? 'mlock' : ''}" aria-pressed="${id === p.shop}" aria-label="${shopName(shopOf(set[0]))} ${n}/3">${pic('keeper_' + id, 'pzk')}${lock ? pic('icon_lock', 'seal') : gold ? pic('hud_star', 'seal') : n ? `<i>${n}/3</i>` : ''}</button>`;
+  }).join('');
+  const tiles = chapterOf(p).map((a, i) => {
     const done = puzzleStamp(d, a);
-    const lock = !puzzleOpen(d, a);
-    return `<button data-act="puzzles" data-id="${a.id}" class="mtile ${lock ? 'mlock' : ''} ${done ? 'printed' : ''}" aria-pressed="${a === p}" aria-label="${shopName(shopOf(a))} ${i + 1} · ${storyOf(a)[0]}">${pic('keeper_' + id, 'pzk')}<b>${i + 1}</b>${done === 2 ? pic('hud_star', 'seal') : done ? '<i>✓</i>' : lock ? pic('icon_lock', 'seal') : ''}</button>`;
-  }).join('')).join('');
+    return `<button data-act="puzzles" data-id="${a.id}" class="mtile ${open ? '' : 'mlock'} ${done ? 'printed' : ''}" aria-pressed="${a === p}"><b>${i + 1}</b><span>${storyOf(a)[0]}</span>${done === 2 ? pic('hud_star', 'seal') : done ? '<i>✓</i>' : ''}</button>`;
+  }).join('');
   const caption = !open ? '' : result ? (result.first ? t('pzPaid', { c: PUZZLE_REWARD.coins, s: PUZZLE_REWARD.stars }) : t('pzPeak', { p: result.peak }))
     : mark ? t('pzWon') : t('pzReward', { c: PUZZLE_REWARD.coins, s: PUZZLE_REWARD.stars });
   const cta = !open ? `<button class="btn" data-act="pzstreet">${t('pzToStreet')}</button>`
@@ -110,6 +149,6 @@ export function puzzlePage({ p, result }) {
     </section>
     <small class="mcaption">${caption}</small>
     <div class="mcta">${cta}</div>
-    <nav aria-label="${t('pzTitle')}">${tiles}</nav>
+    <nav aria-label="${t('pzTitle')}"><div class="pzchips">${chips}</div><div class="pzboards">${tiles}</div></nav>
   </div>`;
 }
