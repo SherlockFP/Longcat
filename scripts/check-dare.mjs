@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { encode, encodeV1, decode, judge, cleanName, trGenitive, shortCode, qrCode, codeOf } from '../src/kit/dare.js';
 import { qrMatrix } from '../src/kit/qr.js';
-import { boardOf, linkRev, R13, R14, R21, R25 } from '../src/core/curated.js';
+import { boardOf, linkRev, R13, R14, R21, R25, R27 } from '../src/core/curated.js';
 import { generate, levelKind } from '../src/core/generate.js';
 
 const bad = [];
@@ -76,7 +76,7 @@ must(decode('4l34-4-c3', bb)?.b === 4 && sha(boardOf(34, 4)) === OLD34, 'a token
   // below L15 both schedules deal the same boards, so linkRev keeps those links on their old digit
   const strip = (b) => { const m = { ...b.meta }; delete m.shape; delete m.folds; return JSON.stringify({ ...b, meta: m }); };
   for (let n = 1; n < 15; n++) must(strip(generate(n, 1)) === strip(generate(n, 2)), `L${n} is the same board on both schedules`);
-  for (let n = 1; n < 15; n++) must(linkRev(n) === (R25[n] ? 10 : R21[n] ? 9 : R14[n] ? 8 : R13[n] ? 7 : 3), `L${n} link prefix ${linkRev(n)}`);
+  for (let n = 1; n < 15; n++) must(linkRev(n) === (R27[n] ? 11 : R25[n] ? 10 : R21[n] ? 9 : R14[n] ? 8 : R13[n] ? 7 : 3), `L${n} link prefix ${linkRev(n)}`);
   // R12: the teaching pair took L9 and the old L9 moved to L10. A token 3-5 L9 link still opens the old L9 (a 2 the
   // generated one), a token 3-5 L10 link the generated L10; a new 6 link opens the new boards
   const OL9 = JSON.stringify({ ...boardOf(10, 6), meta: { ...boardOf(10, 6).meta, n: 9 } });
@@ -134,7 +134,7 @@ must(decode('4l34-4-c3', bb)?.b === 4 && sha(boardOf(34, 4)) === OLD34, 'a token
     must(d && sha(boardOf(n, d.rev || 2)) === (n === 14 ? OLD14_S1 : OLD21[n]), `old token ${old} L${n} opens the board it was made on`); // L14: a token 3 link is the schedule-1 board, which differs from the rev-8 one in its meta
     if (n === 14) for (const r of [5, 7]) must(sha(boardOf(14, r)) === OLD21[14], `old token ${r} L14 opens the rev-8 board`);
     must(sha(boardOf(n, 8)) === OLD21[n], `L${n}: a rev-8 link opens the rev-8 board`);
-    const code = shortCode({ n, b: 5, k: 'l', m: 'chain', g: 3, rev: R25[n] ? 9 : linkRev(n) });
+    const code = shortCode({ n, b: 5, k: 'l', m: 'chain', g: 3, rev: R25[n] || R27[n] ? 9 : linkRev(n) });
     const d9 = decode(code, bb);
     must(code === `9l${n}-5-c3` && d9?.rev === 9 && JSON.stringify(boardOf(n, d9.rev)) === JSON.stringify(R21[n]()) && sha(boardOf(n, 9)) !== OLD21[n], `a new L${n} link (token 9) opens the R21 board: ${code}`);
   }
@@ -152,23 +152,26 @@ must(decode('4l34-4-c3', bb)?.b === 4 && sha(boardOf(34, 4)) === OLD34, 'a token
     const old = boardOf(n, d.rev);
     before.push([n, d.rev, old]);
     const rev = linkRev(n);
-    must(rev === (R25[n] ? 10 : d.rev), `L${n} share revision ${rev}`);
+    must(rev === (R27[n] ? 11 : R25[n] ? 10 : d.rev), `L${n} share revision ${rev}`);
     const board = boardOf(n);
     // L8 and L12 still share rev 3, which predates the shape and fold fields in meta.
     const previous = n === 8 || n === 12 ? boardOf(n, 9) : old;
-    must((sha(board) !== sha(previous)) === !!R25[n], `L${n} change list`);
-    if (!R25[n]) continue;
+    must((sha(board) !== sha(previous)) === !!(R25[n] || R27[n]), `L${n} change list`);
+    if (rev < 10) continue;
     const spec = { n, b: 5, k: 'l', m: 'chain', g: 3, rev, i: 'abc123', r: 'xyz987', pg: 2, nm: 'Deniz' };
     const qr = qrCode(spec);
-    must(shortCode(spec) === `10l${n}-5-c3-abc123`, `L${n} two-digit short code`);
+    must(shortCode(spec) === `${rev}l${n}-5-c3-abc123`, `L${n} two-digit short code`);
     must(qrMatrix('https://longcat-746.pages.dev/?c=' + qr).version <= 4, `L${n} compact reply QR`);
     for (const code of [encode(spec), qr.toUpperCase()]) {
       const current = decode(code, bb);
-      must(current?.rev === 10 && current.r === spec.r && current.pg === 2 && sha(boardOf(current.n, current.rev)) === sha(board), `L${n} rev 10 reply`);
+      must(current?.rev === rev && current.r === spec.r && current.pg === 2 && sha(boardOf(current.n, current.rev)) === sha(board), `L${n} rev ${rev} reply`);
     }
   }
   must(sha(before) === '85d1f2ef4bed21b1f62b9147092538ea258bfd10f0b049a64199002f56d9dec7', 'pre-R25 campaign links keep all 100 boards');
-  for (const prefix of ['0', '01', '09', '010', '11', '99', '100']) {
+  // R27: the rev 10 boards (every link made before the set pieces) and the set pieces themselves, byte for byte
+  must(sha(Array.from({ length: 100 }, (_, i) => boardOf(i + 1, 10))) === '7198a37e65c70d3a5c25957f36d2d564842f11ac069e9c155a339e0800b3fc37', 'rev 10 links keep all 100 boards');
+  must(sha(Object.values(R27).map((f) => f())) === '5fe1aeb6e3c6269b4292eff74f3e83a208069322a56192f90645b9c19f298406', 'the R27 set pieces never change under a shared link');
+  for (const prefix of ['0', '01', '09', '010', '12', '99', '100']) {
     must(decode(prefix + 'l24-5-c3', base) === null, `reject invalid revision ${prefix}`);
   }
 }

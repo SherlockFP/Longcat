@@ -794,7 +794,7 @@ try {
   const money = () => qa('money()');
   const adWait = async () => { await sleep(500); await waitFor('!document.querySelector(".fake-ad")', 4000); await sleep(200); };
   await step('r17-money-seat', async () => {
-    await put(14); await boot(); await qa('closeLoss(true)'); await qa('level(14)'); await sleep(900); await closeCards();
+    await put(13); await boot(); await qa('closeLoss(true)'); await qa('level(13)'); await sleep(900); await closeCards(); // R27: L14's scripted loss needs two seats now
     await qa('failNow()'); await waitFor('window.__qa.state().screen === "fail"', 20000); await sleep(600);
     must((await money()).seatAd, 'a close loss offers +1 seat for an ad');
     await ev('document.querySelector("#modal [data-act=morehelp]")?.click()'); await sleep(300);
@@ -1044,14 +1044,14 @@ try {
   });
 
   await step('r19-juice-crouch', async () => {
-    await put(14); await boot(); await qa('level(14)'); await sleep(900); await closeCards();
+    await put(13); await boot(); await qa('level(13)'); await sleep(900); await closeCards(); // R27: L14 is a set piece now: no first tap boards there
     const id = await qa('matchId()');
     must(id != null && (await qa(`tap(${id})`)), 'a free matching cat taps');
     await qa('freezeAt(0.05)'); // inside the 0.1 s crouch
     await shot('r19-juice-crouch');
   });
   await step('r19-juice-carrier', async () => {
-    await put(14); await boot(); await qa('level(14)'); await sleep(900); await closeCards();
+    await put(13); await boot(); await qa('level(13)'); await sleep(900); await closeCards();
     must((await qa('tapColor(true)')) != null, 'a matching cat taps');
     for (let i = 0; i < 80 && !(await qa('hearts()')); i++) await qa('freezeAt(0.03)');
     must((await qa('hearts()')) > 0, 'hearts float out when the cat lands in the carrier');
@@ -1299,6 +1299,19 @@ try {
       await waitFor('!document.getElementById("bossintro")');
       must((await qa('state()')).screen === 'play', 'L' + n + ' opens to play');
       await shot('r25-boards-L' + n);
+    }
+  });
+
+  await step('r27-boards', async () => { // the set pieces open to play and name their idea; the bosses keep their own card
+    for (const n of [14, 18, 23, 26, 28, 30, 35, 38, 20, 40]) {
+      await put(n); await boot(); await qa('level(' + n + ')'); await sleep(900);
+      if (n % 20) {
+        const idea = await ev(`(async () => { const { t } = await import('/src/i18n.js'); const { boardOf } = await import('/src/core/curated.js'); return t('curIdea_' + boardOf(${n}).meta.cur); })()`);
+        await waitFor(`document.body.innerText.includes(${JSON.stringify(idea)})`, 4000);
+      }
+      await closeCards();
+      must((await qa('state()')).screen === 'play', 'L' + n + ' opens to play');
+      await shot('r27-boards-L' + n);
     }
   });
 

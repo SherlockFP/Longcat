@@ -2115,7 +2115,11 @@ export class Game {
     ctx.strokeStyle = NAVY;
     ctx.lineWidth = 2;
     ctx.stroke();
-    show.forEach((vc, k) => drawPatBadge(ctx, COLOR_PAL[vc.color], x, y0 + r * 1.4 + k * r * 2.25, r));
+    show.forEach((vc, k) => {
+      const y = y0 + r * 1.4 + k * r * 2.25;
+      drawPatBadge(ctx, COLOR_PAL[vc.color], x, y, r);
+      if (vc.cap < 3) drawBadge(ctx, x - r * 1.6, y, r * 0.85, String(vc.cap), '#8E5530'); // R27: a small carrier's places
+    });
     if (more) {
       ctx.fillStyle = NAVY;
       ctx.font = `700 ${Math.round(r * 1.25)}px ${FONT}`;
@@ -2161,7 +2165,7 @@ export class Game {
     }
     if (!vc.closed) drawPatBadge(ctx, COLOR_PAL[vc.color], cs * 0.36, -cs * 0.82, cs * 0.16); // the fur pattern, so colour is never the only cue (right side: clear of the lives pill)
     ctx.restore();
-    if (front || vc.fill > 0) {
+    if (front || vc.fill > 0 || vc.cap < 3) { // a small carrier shows its places while it waits (R27)
       if (!vc.closed) {
         ctx.save();
         ctx.translate(x, this.beltY - 7 * sc);
@@ -2256,7 +2260,7 @@ export class Game {
       drawHead(ctx, vc.color, cw * 0.06, -ch * 0.42, 0, cw * 0.36 * pop, 1, { v: vc.fill });
     }
     if (!vc.closed) drawPatBadge(ctx, pal, cw * 0.36, -ch * 0.2, cs * 0.11); // the fur pattern: colour is never the only cue
-    if ((front || vc.fill > 0) && !vc.closed) {
+    if ((front || vc.fill > 0 || vc.cap < 3) && !vc.closed) { // a small carrier shows its places while it waits (R27)
       // count tag on the roof: honey pill with an oak rim, it pops on every cat in
       const r = cs * 0.2;
       const q = this.clock - (vc.popT ?? -9);

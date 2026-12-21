@@ -1,18 +1,20 @@
 // Hand-built puzzles and selected generator deals. Keep each revision intact:
 // boardOf(n, rev) must reproduce the exact puzzle that a friend shared.
-import { makeCat, makeBoard, dirOfCells } from './board.js';
+import { makeCat, makeBoard, dirOfCells, BREEDS, DIRS } from './board.js';
 import { generate, generateVariant } from './generate.js';
 
-export const BOARD_REV = 10; // board revision in kit/dare.js. 5 = the R11x schedule (generate.js SCHED 2:
+export const BOARD_REV = 11; // board revision in kit/dare.js. 5 = the R11x schedule (generate.js SCHED 2:
 // bosses, shaped boards, folded quilts); 2, 3 and 4 (made before it) keep the schedule-1 board; 6 = 5 + the R12 L9 / L10
 // (the teaching pair on L9, the old L9 moved to L10); 7 = 6 + both R13 lanes, whose levels do not overlap: the R13 opening
 // (R13 below: L1-3, L5-7, L10) and schedule 3 (padlocks, colour gates and twins past L100, a board that changes shape far
-// more often from L16); 8 = 7 + the R14 retunes (L9, L101); 9 = R21 / R22; 10 = R25. Old links keep their board.
+// more often from L16); 8 = 7 + the R14 retunes (L9, L101); 9 = R21 / R22; 10 = R25;
+// 11 = the R27 set pieces. Old links keep their board.
 export const SHAPE3_FROM = 16; // schedule 3 deals new boards from here on (L15 is the same board on 2 and 3)
 // A new link names the oldest revision that plays today's board.
 const SINCE = { 6: 3, 9: 6, 11: 3, 7: 4, 10: 6 };
 export const SCHED_FROM = 15;
 export function linkRev(n) {
+  if (R27[n]) return 11;
   if (R25[n]) return 10;
   if (R21[n]) return 9;
   if (R14[n]) return 8;
@@ -363,8 +365,79 @@ export const R25 = {
   },
 };
 
+// R27 set pieces (rev 11, qa/codex-r26-rescore.md priority 2; roles and proofs: scripts/check-campaign.mjs). Ten authored
+// boards, one named idea each. The floor plans are mirror images on purpose: two cats look alike and only one of them is
+// the right one to park, so "take the shortest wait" loses here. `cur` is the idea's line on the hint card (i18n-r11.js).
+// floor: a row per string, '.' = open air (a void cell), D = a sleeping dog, a / b = a quilt flap. A path is colour,
+// tail x / y (a = 10), steps to the nose, k = kitten of the cat before it (as in game/puzzles.js). queue: a colour, ':n' = n places.
+function setPiece(n, cur, floor, queue, paths, order, { kind = 'normal', benchSize = 5, shape, folds = {} } = {}) {
+  const at = (ch) => floor.flatMap((row, y) => [...row].flatMap((c, x) => (c === ch ? [[x, y]] : [])));
+  const cats = paths.split(' ').map((p, id) => {
+    const cells = [[+p[1], parseInt(p[2], 36)]];
+    for (const s of p.slice(3).replace('k', '')) cells.push(cells.at(-1).map((v, i) => v + DIRS[s][i]));
+    return makeCat(id, cells, BREEDS[p[0]], p.endsWith('k') ? id - 1 : null);
+  });
+  const carriers = queue.split(' ').map((q) => ({ color: +q[0], cap: +(q[2] || 3) }));
+  const b = makeBoard(floor[0].length, floor.length, cats, { n, kind, benchSize, colors: new Set(carriers.map((c) => c.color)).size, order, cur }, carriers);
+  const dogs = at('D'); // two dogs, side by side: each is one column
+  for (const x of new Set(dogs.map((c) => c[0]))) b.objs.push({ kind: 'dog', cells: dogs.filter((c) => c[0] === x) });
+  if (shape) b.shape = { name: shape, mask: floor.join('').split('').map((c) => (c === '.' ? 0 : 1)) };
+  const flaps = Object.entries(folds).map(([ch, need]) => {
+    const cells = at(ch);
+    const has = (c) => cells.some(([x, y]) => x === c[0] && y === c[1]);
+    return { side: 'bottom', cells, need, cats: cats.filter((c) => c.cells.every(has)).map((c) => c.id) };
+  });
+  if (flaps.length) b.folds = flaps;
+  return b;
+}
+const rows = (n, w) => Array(n).fill('#'.repeat(w));
+export const R27 = {
+  // Mirror: two blue hooks at the top, the same pose left and right. Only the right one lies on the last orange
+  14: () => setPiece(14, 'mirror', rows(8, 7), '0 2 1 3 1',
+    '130DD 233DDD 057LLLL 215LDD 355RDD 024DDL 144DDR 110DDDDL 150DDDDR 122D 120Dk 342D 340Dk 200DDD 060DDD',
+    [3, 2, 5, 1, 8, 4, 14, 0, 7, 13, 6, 11, 9]),
+  // Half a ride: a mother takes the last pink place and leaves her kitten on a cushion until pink comes back
+  18: () => setPiece(18, 'half', rows(9, 7), '2 0 4 2 1',
+    '040LL 231DDD 235DDD 105UUUUU 165UUUUU 114UUUU 454UUUU 425DD 421DDDk 244DDD 241DDk 228LUUU 048RUUU 208UU 068UU',
+    [2, 1, 6, 12, 3, 13, 4, 14, 5, 0, 11, 7, 9]),
+  // Duke Fluffington's crown: his rule (a parked family takes 2 of 5 cushions) is on every winning line
+  20: () => setPiece(20, 'crown', ['#...#...#', '##.###.##', ...rows(6, 9), '.#######.'], '0 2 3 1 4 2 4 3',
+    '441U 132RR 244U 246Uk 457LL 300DD 380DD 014UUU 172U 174Uk 225UUU 227Uk 265UUU 267Uk 435D 433Dk 355D 353Dk 403DD 383DD 438LLU 058RRU 315DLD 075DRD',
+    [7, 23, 19, 6, 8, 21, 10, 12, 22, 1, 0, 18, 20, 2, 4, 14, 16, 5], { kind: 'boss', shape: 'crown' }),
+  // Hourglass: green rides last but lies on everything. All three greens park, then hop in as one
+  23: () => setPiece(23, 'wait', [...rows(3, 7), '.#####.', '..###..', '..###..', '.#####.', ...rows(3, 7)], '1 2 1 0 3',
+    '233UUU 037UUU 158LLLL 329LLU 249RRU 325DDLL 145DDRR 023D 020DDk 143D 140DDk 110DDD 250DDD 302UU 162UU',
+    [6, 14, 0, 5, 13, 3, 2, 4, 12, 9, 11, 7, 1], { shape: 'hourglass' }),
+  // Two dogs, two ways round: the green and the blue family sit in mirrored seats, one beside each dog. Every winning
+  // line wakes the left dog while the right one sleeps on
+  26: () => setPiece(26, 'dogs', [...rows(4, 7), '#D###D#', '#D###D#', ...rows(3, 7)], '4 1 3 2 4',
+    '431U 233U 237UUU 408RUULU 268LUURU 428UUUU 448UUUU 301U 304UUk 161U 164UUk 422UUL 142UUR 423LUU 343RUU',
+    [0, 1, 2, 7, 3, 11, 9, 12, 14, 4, 6, 13, 5]),
+  // Cloud: the cat with the longest wait of all lies on a whole green family
+  28: () => setPiece(28, 'late', ['..#####..', '.#######.', ...rows(3, 9), '.#######.', '.##...##.'], '3 0 1 2 4',
+    '230RR 231RR 042D 044D 420DDD 160DDD 435UUU 155UUU 314D 311DDk 171DDDD 424DDL 064DDR 302DD 282DD',
+    [13, 3, 2, 12, 11, 8, 5, 10, 0, 1, 7, 14, 4, 6], { shape: 'cloud' }),
+  // Double page: a mother + kitten is two cats out, so one tap opens a quilt (every winning line does it)
+  30: () => setPiece(30, 'quilt', [...rows(5, 7), ...Array(4).fill('aaa#bbb')], '0 2 3 4 0',
+    '030D 452LLLL 023RR 234RR 214Rk 035DD 310LDDDD 050RDDDD 011RU 251LU 307D 325LLDk 045RRDDD 416RDDL 456LDDR',
+    [5, 8, 9, 10, 12, 6, 7, 3, 1, 13, 14, 2, 0], { folds: { a: 3, b: 5 } }),
+  // Small delivery: carriers with one or two places; every winning line sends two of them off with one tap
+  35: () => setPiece(35, 'small', ['...##...', '..####..', '.######.', ...rows(5, 8), '###..###'], '3:1 1:2 3 2:1 1:2 5 2',
+    '534UUUU 344UUUU 124UUU 352U 354Uk 214UU 217UUk 164UU 167UUk 507UUUU 277UUUU 108RRUU 278LLUU 337UUL 547UUR',
+    [1, 7, 3, 10, 9, 5, 13, 2, 11, 0, 14, 12], { shape: 'house' }),
+  // Mushroom: every winning line holds two full x3 hops
+  38: () => setPiece(38, 'twice', ['..####..', '.######.', ...rows(3, 8), ...Array(4).fill('..####..')], '0 1 5 2 1',
+    '112LDD 162RDD 024UUUL 152UR 154Uk 214U 064U 132UUL 042UUR 533DD 543DD 238UULU 148UURU 528U 258U',
+    [2, 8, 0, 1, 3, 6, 7, 11, 9, 13, 12, 10, 5, 14], { shape: 'mushroom' }),
+  // Finale, Captain Whiskerbeard's ship: four cushions, a family that must park AND a full x3 hop
+  40: () => setPiece(40, 'ship', ['...###...', '..#####..', '..#####..', ...Array(3).fill('.#######.'), '...###...', ...rows(3, 9), '.#######.'], '1 5 0 5 4 0 3 2',
+    '050LL 141LL 161Lk 332RR 445D 443Dk 057LL 548RR 528Rk 529RRRR 034ULU 036Uk 254URU 256Uk 33aLLUU 55aRRUU 415UU 275UU 025U 365U 127LL 567RR 508D 088D',
+    [1, 20, 21, 22, 0, 6, 17, 15, 23, 7, 9, 4, 16, 10, 18, 14, 12, 3, 19], { kind: 'boss', benchSize: 4, shape: 'ship' }),
+};
+
 // the board a level plays: a curated one from the revision it arrived in on, else the generated one on the link's schedule
 export function boardOf(n, rev = BOARD_REV) {
+  if (rev >= 11 && R27[n]) return R27[n]();
   if (rev >= 10 && R25[n]) return R25[n]();
   if (rev >= 9 && R21[n]) return R21[n]();
   if (rev >= 8 && R14[n]) return R14[n]();
