@@ -172,6 +172,8 @@ export class Game {
       else {
         // the cells end above the one-line notice lane (a toast / order strip may sit on the rug's rim, never on the bottom row)
         bottom = this.laneB + MSG_LANE - padOut;
+        // R27: a bottom-row cat leaving downwards needs a sliver under the cells for its arrow (exitArrow stops at arrowFloor)
+        if (this.board.cats.some((cat) => cat.dir === 'D' && cat.cells.at(-1)[1] === h - 1)) bottom += 8;
         // R11 fix round 1 (pres): the teaching card gets its own slot. Its box sits 8 px under the lane line (r7.css .tut) and
         // its tail pokes 10 px above it; the rug's rim may run under the card, the cells end above the tail
         if (this.tutH) bottom = Math.max(bottom, this.laneB - 8 + this.tutH + 12 - padOut + ARROW_AIR); // R24: + air for the exit arrows past the bottom row
@@ -181,6 +183,8 @@ export class Game {
       if (this.demo || this.cell >= Math.min(42, Math.floor(availW / w)) || f < 0.47) break;
     }
     const c = this.cell;
+    // the top of whatever lies over the board's foot (the notice lane, or a lesson card's tail): no exit arrow goes under it
+    this.arrowFloor = !r7 || this.demo ? Infinity : H - Math.max(this.laneB + MSG_LANE - 1, this.tutH ? this.laneB - 8 + this.tutH + 12 : 0);
     this.ox = Math.round((W - c * w) / 2);
     this.oy = Math.round(top + (H - top - bottom - c * h) / 2);
     this.comboY = Math.round((this.benchY + this.bw * 0.4 + this.oy - 10) / 2); // the combo pill: in the gap between the cushions and the rug, clear of every head
@@ -2412,7 +2416,8 @@ export class Game {
     const hd = content.dirOf(this, id);
     const [dx, dy] = DIRS[hd];
     const [hx, hy] = this.center(head[0], head[1]);
-    const dist = c * 0.98 + (bob ? Math.sin(this.clock * 8) * c * 0.1 : 0);
+    let dist = c * 0.98 + (bob ? Math.sin(this.clock * 8) * c * 0.1 : 0);
+    if (dy > 0) dist = Math.min(dist, this.arrowFloor - hy - c * 0.24);
     drawArrow(ctx, hx + dx * dist, hy + dy * dist, FACE[hd] + Math.PI / 2, c * 0.42);
   }
 

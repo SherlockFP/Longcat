@@ -11,31 +11,33 @@ addStrings({
     pzNext: 'Next puzzle', pzAgain: 'Retry for gold', pzGold: 'Gold · Use at most {n} seats', pzGoldWon: 'Gold medal!',
     pzNeed: 'Finish the {shop} on Cat Street and {name} moves in with three puzzles.', pzToStreet: 'To Cat Street',
     pzReward: 'First solve: +{c} coins · +{s} star', pzPaid: '+{c} coins · +{s} star', pzPeak: 'Peak seats {p}', pzWon: 'Solved',
+    pzPrize: 'Chapter done! A new rosette hangs at the {shop} on Cat Street.',
     pzLoose: 'Solved, but the trick is still hiding. Use at most {n} seats to find it.',
     pzRule_thaw2: 'Twins count as two neighbours: one tap can thaw two frozen cats.',
     pzRule_page2: 'Flaps count the cats that leave, not the taps. A mother + kitten count two.',
     pzRule_hurdle: 'A spring cat hops one thing. A mother + kitten are ONE thing, however long.',
     pzRule_split: 'A carrier with one place left takes the mother. Her kitten waits for the next.',
     pzRule_domino: 'A gate opens when its colour’s carrier leaves. Parked cats can chain through it.',
-    pzRule_duet: 'Twins move as one: both lanes must be clear, and they board the same carrier together.',
+    pzRule_duet: 'Twins leave together: both lanes must be clear.',
     pzRule_knock: 'A cat that runs past a ball of yarn rolls it out of the way.',
-    pzRule_unlock: 'The gold-collar cat holds the key. When it leaves, every padlock pops open at once.',
-    pzRule_swivel: 'A swivel bed turns each time a neighbour leaves and opens a new way out.',
+    pzRule_unlock: 'When the cat with the key leaves, every padlock opens.',
+    pzRule_swivel: 'A swivel bed turns when a neighbour leaves.',
   },
   tr: {
     pzTitle: 'Esnafın Bulmacaları', pzShort: 'Bulmacalar', pzBadge: 'Bulmaca', pzHud: '{name} · bulmaca {n}', pzOpen: 'Çöz', pzReplay: 'Tekrar oyna',
     pzNext: 'Sonraki bulmaca', pzAgain: 'Altın için tekrarla', pzGold: 'Altın · En çok {n} minder', pzGoldWon: 'Altın madalya!',
     pzNeed: 'Kedi Sokağı’nda {shop} binasını bitir, {name} üç bulmacasıyla taşınsın.', pzToStreet: 'Kedi Sokağı’na git',
     pzReward: 'İlk çözüm: +{c} jeton · +{s} yıldız', pzPaid: '+{c} jeton · +{s} yıldız', pzPeak: 'En çok {p} minder', pzWon: 'Çözüldü',
+    pzPrize: 'Bölüm bitti! Kedi Sokağı’nda {shop} kapısına rozet asıldı.',
     pzLoose: 'Çözüldü, ama numara hâlâ saklı. Bulmak için en çok {n} minder kullan.',
     pzRule_thaw2: 'İkizler iki komşu sayılır: tek dokunuş iki donmuş kediyi birden eritir.',
     pzRule_page2: 'Kapaklar dokunuşu değil, çıkan kediyi sayar. Anne + yavru iki sayılır.',
     pzRule_hurdle: 'Yaylı kedi tek engelin üstünden atlar. Anne + yavru ne kadar uzun olsa da TEK engeldir.',
     pzRule_split: 'Tek yeri kalan taşıyıcı anneyi alır. Yavrusu bir sonrakini bekler.',
     pzRule_domino: 'Kapı, kendi rengindeki taşıyıcı gidince açılır. Bekleyen kediler zincirle geçer.',
-    pzRule_duet: 'İkizler tek hareket eder: iki yol da açık olmalı ve aynı taşıyıcıya birlikte binerler.',
+    pzRule_duet: 'İkizler birlikte çıkar: iki yol da açık olmalı.',
     pzRule_knock: 'Yün yumağının yanından koşan kedi onu yoldan yuvarlar.',
-    pzRule_unlock: 'Altın tasmalı kedi anahtarı taşır. Gidince bütün asma kilitler birden açılır.',
+    pzRule_unlock: 'Anahtarlı kedi gidince bütün kilitler açılır.',
     pzRule_swivel: 'Döner yatak, komşu her gidişinde döner ve yeni bir çıkış açar.',
   },
 });
@@ -85,12 +87,12 @@ const STORY = {
     ['İki makara, bir iskele', 'Gill’in ağları iki yerde dolaşmış. Önce kim koşacak?', 'Yanından koş, yuvarlanıp gider. Martılar fark etmeden iskele boşaldı.']],
   dock3: [['The dog on the dock', 'A sleepy dog and two balls of twine guard the last crate of fish.', 'The dog woke just in time to watch the twine roll away. Fish for everyone!'],
     ['İskelede köpek', 'Uykulu bir köpek ve iki yün yumağı son balık sandığını bekliyor.', 'Köpek tam yumakların yuvarlandığını izlemek için uyandı. Herkese balık!']],
-  mail1: [['Registered mail', 'Two parcels are padlocked, and only the gold-collar cat carries the key.', 'The key cat left and both padlocks popped. Stamp stamped everything twice.'],
-    ['Taahhütlü posta', 'İki koli kilitli, anahtar sadece altın tasmalı kedide.', 'Anahtar kedi gitti, iki kilit birden açıldı. Stamp her şeyi iki kez damgaladı.']],
-  mail2: [['Special delivery', 'The key cat is stuck behind the very parcels it must unlock.', 'Key first, parcels after. Not one letter was late.'],
-    ['Özel teslimat', 'Anahtar kedi, açacağı kolilerin tam arkasında sıkışmış.', 'Önce anahtar, sonra koliler. Tek mektup bile gecikmedi.']],
-  mail3: [['Family parcel', 'A mother and her kitten wait in line, and the key hides at the back of the shop.', 'The key turned and the padlocks all fell open. The kitten stamped the last one.'],
-    ['Aile kolisi', 'Bir anne ile yavrusu sırada bekliyor, anahtar da dükkanın arkasında saklı.', 'Anahtar döndü, kilitler tek tek değil birden düştü. Son damgayı yavru vurdu.']],
+  mail1: [['Registered mail', 'Two parcels are padlocked, and only one cat carries the key.', 'The key cat left and both padlocks popped. Stamp stamped everything twice.'],
+    ['Taahhütlü posta', 'İki koli kilitli, anahtar sadece tek bir kedide.', 'Anahtar kedi gitti, iki kilit birden açıldı. Stamp her şeyi iki kez damgaladı.']],
+  mail2: [['Special delivery', 'A neighbour is dozing right in the key cat’s way. Clear it first.', 'Way clear, key out, parcels open. Not one letter was late.'],
+    ['Özel teslimat', 'Bir komşu, anahtar kedinin tam yolunda uyukluyor. Önce yolu aç.', 'Yol açıldı, anahtar çıktı, koliler açıldı. Tek mektup bile gecikmedi.']],
+  mail3: [['Family parcel', 'A mother and her kitten wait in line, and the key cat is boxed in at the back of the shop.', 'The key turned and the padlocks all fell open. The kitten stamped the last one.'],
+    ['Aile kolisi', 'Bir anne ile yavrusu sırada bekliyor, anahtar kedi de dükkanın arkasında sıkışmış.', 'Anahtar döndü, kilitler tek tek değil birden düştü. Son damgayı yavru vurdu.']],
   knit1: [['The spinning chair', 'Purl’s knitting chair swivels whenever a neighbour leaves. Wait for it to face the door.', 'The chair swung round and its cat slipped out the side. Knit one, nap two.'],
     ['Dönen koltuk', 'Purl’ün örgü koltuğu komşusu her gidişinde döner. Kapıya dönmesini bekle.', 'Koltuk döndü, kedi yandan sıvıştı. Bir ilmek ör, iki kere uyu.']],
   knit2: [['Two chairs, one hallway', 'Two swivel chairs share a tangled hallway, and each turns for the other.', 'Round and round they went, and out. Not one stitch dropped.'],
@@ -130,6 +132,8 @@ export function puzzlePage({ p, result }) {
   }).join('');
   const caption = !open ? '' : result ? (result.first ? t('pzPaid', { c: PUZZLE_REWARD.coins, s: PUZZLE_REWARD.stars }) : t('pzPeak', { p: result.peak }))
     : mark ? t('pzWon') : t('pzReward', { c: PUZZLE_REWARD.coins, s: PUZZLE_REWARD.stars });
+  // the last first solve of a chapter is what puts the prize on the shop: say so
+  const prize = result?.first && chapterOf(p).every((a) => puzzleStamp(d, a)) ? `<br>${t('pzPrize', { shop: shopName(shop) })}` : '';
   const cta = !open ? `<button class="btn" data-act="pzstreet">${t('pzToStreet')}</button>`
     : next ? `<button class="btn" data-act="puzzles" data-id="${next.id}">${t('pzNext')}</button>`
       : `<button class="btn" data-act="pzplay" data-id="${p.id}">${t(mark === 1 ? 'pzAgain' : mark ? 'pzReplay' : 'pzOpen')}</button>`;
@@ -147,7 +151,7 @@ export function puzzlePage({ p, result }) {
       ${open ? `<p class="pzrule">${ruleOf(p)}</p>` : ''}
       <div class="mgoal">${pic('hud_medal', 'mmedal')}${result?.gold ? t('pzGoldWon') : t('pzGold', { n: p.gold })}</div>
     </section>
-    <small class="mcaption">${caption}</small>
+    <small class="mcaption">${caption}${prize}</small>
     <div class="mcta">${cta}</div>
     <nav aria-label="${t('pzTitle')}"><div class="pzchips">${chips}</div><div class="pzboards">${tiles}</div></nav>
   </div>`;

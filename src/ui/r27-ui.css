@@ -24,7 +24,7 @@
 .r7hub .nbcard .trow { height: 50px; }
 .r7hub .nbcard .ticon { width: 44px; height: 44px; }
 .r7hub .nbcard .cost { height: 44px; }
-#cafe.r7hub .cafe-play { height: clamp(54px, 8dvh, 70px); margin-top: 9px; }
+#cafe.r7hub .cafe-play { height: clamp(54px, 8dvh, 70px); margin-top: 9px; padding-bottom: 2px; }
 #cafe.r7hub .cafe-play b { font-size: clamp(29px, 4.8dvh, 40px); line-height: 1; }
 #cafe.r7hub .cafe-play small { font-size: 13px; line-height: 1.1; }
 .r7hub .tabbar { margin-top: 9px; }
@@ -46,7 +46,7 @@
 #resi .wo.wlk b { font-size: 11px; bottom: 2px; }
 #resi .rcard .love { font-size: 13px; }
 #resi .ward { gap: 2px; margin-left: 3px; }
-@media (max-width: 359px) { #resi .rcard .wo { width: 28px; height: 28px; } }
+@media (max-width: 359px) { #resi .rcard .wo { width: 28px; height: 28px; } #resi .wo.wlk img { display: none; } }
 
 /* ---- one card family: radius, rim, shadow, title ---- */
 .card, .panel, .card.r7fail, .card.win.compact, .card.cpk { border-radius: var(--pr-r-card); }

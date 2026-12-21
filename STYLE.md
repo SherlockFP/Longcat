@@ -14,7 +14,7 @@ Mockups: `art-src/mockups/{home,play,win,fail,room}-{a,b,c}.png`, plus contact s
 - Orange primary `#ff7a1a` → `#ff9a2e` gradient, plus a 4px navy outline `#1d2b53` and a 3px bottom "lip" `#c4520c`.
 - Teal secondary `#3fd0c4` with a navy outline. Cream panels `#fff6e5`. Yellow title fill `#ffd43b` with a navy outline.
 - Text: rounded heavy display font (Google Fonts "Fredoka" 600/700) for titles and buttons; "Nunito" 700 for body.
-- Radius: pills fully round, cards 28px. Shadows: hard offset `0 5px 0` darker shade, no blur on buttons.
+- Radius: pills fully round, cards 24px. Shadows: hard offset `0 5px 0` darker shade, no blur on buttons.
 
 ## Cat rendering (gameplay, must read in 1 second)
 - Body (r27, `drawBody` in src/game/render.js): one plush animal in the head art's needle felt. 80% of the cell wide along the whole path (88% of that at the rump), fine fuzz on the edge, felt grain, no outline or stitches. Light comes from the upper right and follows the bends; the shaded side uses the colour's own `deep` (breeds.js), never grey or black.
