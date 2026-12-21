@@ -75,8 +75,8 @@ export const PACKS = [
     blurb: { en: 'Petals in the tea, naps in the shade.', tr: 'Çayda yapraklar, gölgede şekerlemeler.' },
     story: {
       open: { en: 'Peaches has packed the picnic. Only the guests are missing.', tr: 'Peaches piknik sepetini hazırladı. Bir tek misafirler eksik.' },
-      mid: { en: 'The wind delivered the invitations to all the wrong doors.', tr: 'Rüzgâr davetiyeleri bütün yanlış kapılara bırakmış.' },
-      end: { en: 'Strangers came, ate cake and left as friends.', tr: 'Tanımadıkları geldi, pasta yedi ve dost olup gitti.' },
+      mid: { en: 'The wind delivered the invitations to all the wrong doors.', tr: 'Rüzgâr davetiyeleri hep yanlış kapılara bırakmış.' },
+      end: { en: 'Strangers came, ate cake and left as friends.', tr: 'Tanımadığı kediler geldi, pasta yedi ve dost olup gitti.' },
     },
   },
   {
@@ -104,7 +104,7 @@ export const PACKS = [
     name: { en: 'Music Night', tr: 'Müzik Gecesi' },
     blurb: { en: 'A small stage and a brave violin.', tr: 'Küçük bir sahne ve cesur bir keman.' },
     story: {
-      open: { en: 'Viola has a concert tonight and knows exactly one tune.', tr: 'Viola\'nın bu gece konseri var ve tam bir tane ezgi biliyor.' },
+      open: { en: 'Viola has a concert tonight and knows exactly one tune.', tr: 'Viola\'nın bu gece konseri var ve topu topu bir ezgi biliyor.' },
       mid: { en: 'Rehearsal was a success. Only two neighbours moved away.', tr: 'Prova başarılı geçti. Yalnızca iki komşu taşındı.' },
       end: { en: 'Encore! They asked for the same tune, three times.', tr: 'Bis! Aynı ezgiyi tam üç kez daha istediler.' },
     },
@@ -145,7 +145,7 @@ export const HOSTS = {
   },
   sage: {
     name: 'Sage', dir: 'r27',
-    line: { en: 'Shh. The cat in chapter nine is about to jump.', tr: 'Şşt. Dokuzuncu bölümdeki kedi tam zıplayacak.' },
+    line: { en: 'Shh. The cat in chapter nine is about to jump.', tr: 'Şşt. Dokuzuncu bölümdeki kedi zıplamak üzere.' },
     bio: { en: 'Reads every book twice: once for the story, once for a warm place to sit.', tr: 'Her kitabı iki kez okur: biri hikâye için, biri üstüne oturmak için.' },
   },
   poppy: {

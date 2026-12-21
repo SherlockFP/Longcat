@@ -93,7 +93,7 @@ function tabs(info) {
 // view are in the DOM (nodes, paw prints, sign, chests, a little life in the air).
 const PAD_BOT = 84; // design px under chapter 1: the goals strip covers the room's bottom
 const PAD_TOP = 128; // over the last chapter: the clouds
-const NEAR = 900; // px: a chapter this close to the view is mounted
+const NEAR = 900; // px: a chapter this close to the view is mounted (at first only what shows: the rest 700 ms later)
 const MAP_TOP_CLEAR = 72; // the next castle's centre (a chest marker's, + 22) at least this far under the view's top (the coin bar)
 const plateNo = (c) => (c - 1) % MAP.road.length;
 function geometry(cur, W) {
@@ -209,8 +209,8 @@ function restTop(m, sc, G, lv) {
   const side = [...document.querySelectorAll('#cafe .rrail > *, #cafe .bkrail > *, #cafe .sptag')].filter((e) => e.getClientRects().length).map(rel);
   const strip = [...document.querySelectorAll('#cafe .goals')].filter((e) => e.getClientRects().length).map((e) => rel(e).t);
   const vis = Math.min(h, ...strip) - 4;
-  if (pull) top = Math.max(Math.min(top, G.pos(nx.n).y - MAP_TOP_CLEAR - (nx.t === 'boss' ? 0 : 22)), y + 46 * k - vis);
-  const need = pull ? Math.max(top, G.pos(nx.n).y - MAP_TOP_CLEAR) : Infinity; // scrolled further down than this the next castle is gone
+  if (pull) top = Math.max(Math.min(top, G.pos(nx.n).y - MAP_TOP_CLEAR - (nx.t === 'boss' ? 0 : 22)), y + (m.querySelector('.bmopen') ? 72 : 46) * k - vis); // a chest to open keeps its button above the goals strip
+  const need = pull && !m.querySelector('.bmopen') ? Math.max(top, G.pos(nx.n).y - MAP_TOP_CLEAR) : Infinity; // scrolled further down than this the next castle is gone
   const box = [];
   const add = (x, y0, w, a, b, cost) => box.push({ l: x - w / 2, r: x + w / 2, t: y0 - a, b: y0 + b, cost });
   add(G.pos(lv).x, y, 100 * k, (nx.t === 'boss' && nx.n === lv ? 124 : 50) * k, 44 * k, 60); // with the boss on its roof
@@ -244,11 +244,12 @@ function showMap(info) {
   const sc = m.querySelector('.hmscroll');
   const path = m.querySelector('.hmpath');
   const on = new Map(); // chapter -> its element
+  let near = 60;
   const mount = () => {
     const a = sc.scrollTop, b = a + sc.clientHeight;
     for (let c = 1; c <= G.chapters; c++) {
       const off = Math.max(a - G.foot(c), G.foot(c) - (MAP.h + MAP.ext) * G.k - b); // px out of view
-      if (off < NEAR && !on.has(c)) { const el = chapterEl(G, c, cur); on.set(c, el); path.append(el); } else if (off > NEAR * 2 && on.has(c)) { on.get(c).remove(); on.delete(c); }
+      if (off < near && !on.has(c)) { const el = chapterEl(G, c, cur); on.set(c, el); path.append(el); } else if (off > NEAR * 2 && on.has(c)) { on.get(c).remove(); on.delete(c); }
     }
   };
   retMap(true, info);
@@ -264,6 +265,7 @@ function showMap(info) {
     dockPill(m, top); // R11x: a pill the goals strip would cover goes beside the node
   };
   settle();
+  setTimeout(() => { near = NEAR; if (sc.isConnected) mount(); }, 700);
   let raf = 0, calm = 0;
   sc.addEventListener('scroll', () => {
     mapScroll = { lv: cur, top: sc.scrollTop };

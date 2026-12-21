@@ -105,8 +105,9 @@ export function levelStart(n, special, board, mark = true, advancing = false) {
   queue.length = 0;
   if (p) chip(p);
   const c = D();
-  if (p && !c.intro[p.idx]) {
-    c.intro[p.idx] = 1;
+  const ik = p && (p.pack.story && !p.lap ? 's' + p.idx : p.idx); // R27: a save inside L141-300 saw the old lap's card, not this story's opening
+  if (p && !c.intro[ik]) {
+    c.intro[ik] = 1;
     if (!advancing || (p.pack.story && !p.lap)) queue.push({ k: 'intro', p }); // a story pack opens with its line
   }
   for (const m of ['spring', 'swivel', 'lock', 'gate', 'twin']) {

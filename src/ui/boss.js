@@ -714,6 +714,7 @@ export function dockPill(m, top) {
   const vis = Math.min(sc.clientHeight, strip ? strip.getBoundingClientRect().top - sc.getBoundingClientRect().top : sc.clientHeight);
   const x = +pill.dataset.x;
   const y = +pill.dataset.y;
+  if (pill.dataset.first && pill.querySelector('.bmopen')) { pill.style.top = (y - 50 * (parseFloat(getComputedStyle(path).getPropertyValue('--k')) || 1) - pill.offsetHeight).toFixed(1) + 'px'; return; } // over the node: the chapter's sign hangs under it
   const side = !pill.querySelector('.bmopen') && (!!pill.dataset.first || pill.offsetTop + pill.offsetHeight + 4 > top + vis); // or when the chapter's sign hangs right under the node
   if (!side) return;
   pill.classList.add('side');

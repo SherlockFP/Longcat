@@ -1597,8 +1597,8 @@ try {
     // only the chapters near the view are in the DOM; every level of the road can be scrolled to
     for (const [w, h] of [[375, 667], [390, 844]]) for (const lg of ['en', 'tr']) {
       await size(w, h);
-      for (const lv of [9, 11, 23, 40, 60, 71, 87, 120, 260]) {
-        await put(lv, { lg, extra: `boss: { last: ${lv - 1}, q: [] }` }); await boot(); await home(); await sleep(300);
+      for (const [lv, q] of [...[9, 11, 23, 40, 60, 71, 87, 120, 260].map((n) => [n, 0]), ...(lg === 'tr' ? [16, 31, 61, 86] : []).map((n) => [n, 1])]) { // q: a chest waits to be opened
+        await put(lv, { lg, extra: `boss: { last: ${lv - 1}, q: ${q ? `[{ t: 'wood', n: ${lv - 1}, i: 0 }]` : '[]'} }` }); await boot(); await home(); await sleep(300);
         const r = await ev(`(() => { const all = (s) => [...document.querySelectorAll('#cafe ' + s)].filter((e) => e.getClientRects().length); const R = (e) => { const r = e.getBoundingClientRect(); return { l: r.left + 1, r: r.right - 1, t: r.top + 1, b: r.bottom - 1 }; };
           const ov = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b; const vis = R(document.querySelector('#cafe .hmscroll')); const seen = (e) => { const r = R(e); return r.b > 60 && r.t < vis.b; };
           const strip = Math.min(vis.b, ...all('.goals').map((e) => R(e).t)); /* a sign wholly behind the goals strip is not on show (restTop) */ const signs = all('.hmsign').filter((e) => seen(e) && R(e).t < strip), nodes = all('.hmn').filter(seen), pill = all('.bmpill'), cur = all('.hmn.cur'), cat = all('.hmcat'); const ui = [...all('.rrail .rr'), ...all('.bkslot'), ...all('.sptag'), ...all('.goals')];
@@ -1607,7 +1607,8 @@ try {
           return { bad, chapters: all('.hmch').length, plates: all('.hmplate').length }; })()`);
         must(!r.bad.length, `L${lv} ${w} ${lg}: ` + r.bad.join(', '));
         must(r.chapters >= 1 && r.chapters <= 4 && r.plates === r.chapters, `L${lv}: only nearby chapters mounted ` + JSON.stringify(r));
-        if (lg === 'tr') await shot(`r27-map-${lv}-${w}`);
+        if (q) must(await ev(`(() => { const e = document.querySelector('#cafe .bmopen'), r = e?.getBoundingClientRect(); return !!r && [.15, .5, .85].every((f) => e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height * f))); })()`), `L${lv} ${w}: the Tap to open button is free`);
+        if (lg === 'tr') await shot(`r27-map-${lv}-${w}${q ? '-chest' : ''}`);
       }
     }
     await size(375, 667);
