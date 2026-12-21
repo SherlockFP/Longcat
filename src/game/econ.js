@@ -8,11 +8,11 @@ export const MAX_LIVES = 5;
 export const LIFE_FROM = 16;
 export const lifeGateAt = (n) => n >= LIFE_FROM;
 // R27: automatic bench seats (Purr Streak, café perk, shop cushion) total at most +1 per level. Authored boards (tutorials,
-// curated set pieces) get none. Priority: the earned streak seat, the paid cushion (kept in stock when unused), the perk
-// (which turns into a free Hint once per level when another seat is on).
+// curated set pieces: core/curated.js isAuthored) get none. Priority: the earned streak seat (the perk then turns into a
+// free Hint, once per level), the free perk, the paid cushion (kept in stock while a free seat is on).
 export function autoSeat({ authored, streak, cushion, perk }) {
   if (authored) return { seat: null, perkHint: false };
-  const seat = streak ? 'streak' : cushion ? 'cushion' : perk ? 'perk' : null;
+  const seat = streak ? 'streak' : perk ? 'perk' : cushion ? 'cushion' : null;
   return { seat, perkHint: !!perk && seat !== 'perk' };
 }
 export const REGEN_MS = 25 * 60 * 1000;
@@ -174,14 +174,15 @@ export function dailyCands(day, level, ok = () => true) {
 export const DAILY_TAUGHT = { fold: 7, dog: 8, yarn: 12 };
 const taught = (bd, b) => (!(bd.folds || []).length || DAILY_TAUGHT.fold < b) && (bd.objs || []).every((o) => (DAILY_TAUGHT[o.kind] ?? 0) < b);
 // the daily puzzle is curated: of the day's candidates, the board whose winning line holds the most decisions (bench
-// chains, whole-carrier chains, lose-later traps, as measured by search.js decisions()) is kept. boardAt(n) = the board
+// chains, whole-carrier chains, lose-later traps, as measured by search.js decisions()) is kept; a hand-built set piece
+// carries its own score (core/curated.js setPiece). boardAt(n) = the board
 // startLevel plays (lesson and re-dealt boards differ from generate(n))
 export function dailyPick(day, level, boardAt) {
   const b = level - (level % 5);
   let best = 0, bs = -1;
   for (const n of dailyCands(day, level, b < 13 ? (n) => taught(boardAt(n), b) : undefined)) { // from L13 every candidate is below the band
     const m = boardAt(n).meta;
-    const s = 3 * (m.chains || 0) + 4 * (m.chain3 || 0) + 2 * (m.late || 0) + (m.traps || 0) + (m.band ? 2 : 0);
+    const s = m.dailyScore ?? 3 * (m.chains || 0) + 4 * (m.chain3 || 0) + 2 * (m.late || 0) + (m.traps || 0) + (m.band ? 2 : 0);
     if (s > bs) { bs = s; best = n; }
   }
   return best;

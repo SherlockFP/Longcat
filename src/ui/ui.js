@@ -883,20 +883,22 @@ export const ui = {
     const rrail = `<div class="rrail"><button class="rr ${spk === 'quests' ? 'spot' : ''}" data-act="quests" aria-label="${t('tasks')}">${r7('icon_calendar')}${dot(info.dots && info.dots.quests)}<span>${t('tasks')}</span>${sptag('quests')}</button>${L ? liveRail({ ...L, jar: jarOnCounter || !(L.jar.coins > 0 || L.spot && L.spot.k === 'jar') ? null : L.jar, jarSpot: L.spot && L.spot.k === 'jar', spot: spk, sptag }) : `<button class="rr" data-act="daily" aria-label="${t('daily')}">${r7('hud_medal')}<span>${t('daily')}</span></button>`}</div>`;
 
     // one next-build card: the piece, the floor's progress in segments, the star cost
-    const segs = area ? `<i class="segs">${tasks.map((x) => `<i class="${isBuilt(x.id) ? 'on' : ''}"></i>`).join('')}</i>` : '';
+    const bi = view === 'street' ? curFloor : ai; // the street has no floor of its own: its café card is the current one's
+    const segs = AREAS[bi] ? `<i class="segs">${AREAS[bi].tasks.map((x) => `<i class="${isBuilt(x.id) ? 'on' : ''}"></i>`).join('')}</i>` : '';
     const pt = info.party;
     let card;
     const R = info.reno;
-    // R26: Cat Street opens with the Counter; in a room or the house the card is the hub's one next step, a street piece
-    // when that is it (one tap builds it on the street, or goes to look while stars are short)
-    if (St.open && (view === 'street' || (area && St.first))) {
+    // R26/R27: on every view (map, street, room, house) the card is the hub's one next step, cafe.nextStep(): a street piece
+    // when that is it (one tap builds it on the street, or goes to look while stars are short), else the café task. Once
+    // the whole house is built the street card stays on the street; the rooms offer their renovation and the party
+    if (St.open && (St.first || (pt && view === 'street'))) {
       const h = St.next.house;
       card = `<button class="trow ${St.ok ? 'ok' : 'dim'} ${L && L.spot && L.spot.k === 'build' ? 'spot' : ''}" data-act="${St.ok || view === 'street' ? 'streetbuild' : 'cafeview'}" data-view="street">
   <span class="ticon">${r7c('street_' + h.id)}</span>
   <span class="tname"><b>${loc(St.next.name)}</b><small>${t('streetPiece', { house: h.kind === 'up' ? t('streetUpName', { house: loc(h.name) }) : h.kind === 'mix' ? loc(h.theme.name) + ' · ' + loc(h.name) : loc(h.name), n: St.at + 1, m: h.tasks.length })}</small><i class="segs">${h.tasks.map((_, i) => `<i class="${i < St.at ? 'on' : ''}"></i>`).join('')}</i></span>
   <span class="cost">${r7('hud_star')}<b>${St.next.cost}</b></span>
 </button>`;
-    } else if (view === 'street') {
+    } else if (view === 'street' && !St.open) {
       card = `<div class="trow empty"><span class="tname"><b>${t('streetTitle')}</b><small>${t('streetLocked')}</small></span></div>`;
     } else if (R && !house && area && ai < AREAS.length - 1) {
       card = R.set
@@ -912,16 +914,18 @@ export const ui = {
   <span class="tname"><b>${t('partyTask', { n: pt.n + 1 })}</b><small>${img('ui_coin.webp', 'mini-res')}${t('partySub', { c: pt.coins })}</small></span>
   <span class="cost">${r7('hud_star')}<b>${pt.cost}</b></span>
 </button>`;
-    } else if (area && left.length) {
-      const x = left[0];
+    } else if (area && (view === 'street' || left.length)) {
+      const x = pending(bi)[0];
       // the hub's thread: this piece brings a resident, or the card names the next one and the stars still to go
       const nx = L && L.nextRes;
       const sub = x.resident ? `<small class="thread">${r7c('res7_' + x.resident.id + '_idle', 'mini-res')}${t('movesIn', { name: x.resident.name })}</small>`
         // R11 fix round 2 (sol-r12-2 pres): while the resident thread is the map's goal strip ("Mochi moves in after 2 more
         // wins"), this card says what the piece itself needs: its stars still missing, or that it is ready to build
         : nx && L.thread && L.thread.who === nx.id ? `<small class="thread tcost ${canAfford(x) ? 'ok' : ''}">${canAfford(x) ? t('readyBuild').replace(/^./, (ch) => ch.toLocaleUpperCase()) : t('starsMissing', { n: Math.max(1, (x.cost || 1) - (info.stars || 0)) })}</small>`
-        : nx ? `<small class="thread">${r7c('res7_' + nx.id + '_idle', 'mini-res')}${t('resThread', { name: nx.name, n: nx.left })}</small>` : `<small>${floorName(ai)} · ${loc(area.name)}</small>`;
-      card = `<button class="trow ${canAfford(x) ? 'ok' : 'dim'} ${L && L.spot && L.spot.k === 'build' ? 'spot' : ''}" data-act="build" data-id="${x.id}">
+        : nx ? `<small class="thread">${r7c('res7_' + nx.id + '_idle', 'mini-res')}${t('resThread', { name: nx.name, n: nx.left })}</small>` : `<small>${floorName(bi)} · ${loc(AREAS[bi].name)}</small>`;
+      // the piece (and a resident with it) lands in its room: the tap builds there; from the street it goes to look while stars are short
+      const act = canAfford(x) ? 'data-act="build" data-view="room"' : view === 'street' ? `data-act="cafearea" data-d="${bi - ai}" data-view="room"` : 'data-act="build"';
+      card = `<button class="trow ${canAfford(x) ? 'ok' : 'dim'} ${L && L.spot && L.spot.k === 'build' ? 'spot' : ''}" ${act} data-id="${x.id}">
   <span class="ticon">${r7c('decor_' + x.id)}</span>
   <span class="tname"><b>${loc(x.name)}</b>${sub}${segs}</span>
   <span class="cost">${r7('hud_star')}<b>${x.cost || 1}</b></span>
@@ -933,7 +937,7 @@ export const ui = {
       if (area && nf) {
         const have = info.stars || 0;
         const need = nf.cost || 1;
-        card = `<button class="trow nextfloor ok" data-act="cafearea" data-d="${curFloor - ai}" data-view="room">
+        card = `<button class="trow nextfloor ok" data-act="cafearea" data-d="${curFloor - ai}" data-view="room" data-id="${nf.id}">
   <span class="ticon">${r7c('decor_' + nf.id)}</span>
   <span class="tname"><small class="nfdone">${checkSvg0}${t('floorDoneShort', { floor: floorName(ai) })}</small><b>${loc(nf.name)}</b><small>${t('nextIn', { room: `${floorName(curFloor)} · ${loc(AREAS[curFloor].name)}` })}</small><small class="nfneed ${have >= need ? 'ok' : ''}">${have >= need ? t('readyBuild') : t('starsMissing', { n: need - have })}</small></span>
   <span class="cost go">${r7('hud_star')}<b>${Math.min(have, need)}/${need}</b><em>${t('goThere')}</em></span>

@@ -17,7 +17,7 @@ const defaults = () => ({
   ads: { wins: 0, lastInterstitial: 0, removeAds: false, lastReward: 0, dc: { day: -1, n: 0 } }, // lastReward: the last rewarded ad watched (no interstitial right after it); dc: double-coins ads used today
   counters: {},
   boosters: { hint: 3, scoop: 2, undo: 3 },
-  cafe: { stars: 0, built: {}, hintDay: '', hintN: 0, scoopLevel: 0, love: {}, party: 0, hearts: {}, wear: {}, petDay: {}, street: 0, reno: {}, style: {} }, // street: Cat Street pieces built (src/game/street.js); reno: area id -> owned theme-set bits; style: area id -> shown set // hintN: free perk hints used on hintDay; love: resident id -> affection level 0..3 (treats)
+  cafe: { stars: 0, built: {}, hintDay: '', hintN: 0, scoopLevel: 0, seatHintLv: 0, love: {}, party: 0, hearts: {}, wear: {}, petDay: {}, street: 0, reno: {}, style: {} }, // street: Cat Street pieces built (src/game/street.js); reno: area id -> owned theme-set bits; style: area id -> shown set // hintN: free perk hints used on hintDay; love: resident id -> affection level 0..3 (treats)
   lives: { n: 5, t: 0 }, // t = when the next life regen started (0 while full)
   purr: { n: 0, pend: 0, lost: 0, seatLv: 0 }, // Purr Streak count + the bonus waiting for the next level (0/1/2) + the level last lost (so a restart cannot fake a first try) + the level whose bonus bench seat is still owed
   quests: { day: 0, list: [], chest: 0 }, // 3 daily tasks: { id, p: progress, c: claimed }
@@ -151,6 +151,7 @@ function validate(d) {
   for (const k of Object.keys(c.love)) c.love[k] = Number.isInteger(c.love[k]) ? Math.min(3, Math.max(0, c.love[k])) : 0;
   c.hintDay = String(c.hintDay ?? '');
   c.scoopLevel = num(c.scoopLevel, 0, 0);
+  c.seatHintLv = num(c.seatHintLv, 0, 0);
   c.street = Number.isInteger(c.street) && c.street >= 0 ? Math.min(c.street, 1e5) : 0;
   if (!isObj(c.reno)) c.reno = {};
   for (const k of Object.keys(c.reno)) if (!(Number.isInteger(c.reno[k]) && c.reno[k] > 0 && c.reno[k] <= 7)) delete c.reno[k];

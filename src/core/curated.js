@@ -378,7 +378,7 @@ function setPiece(n, cur, floor, queue, paths, order, { kind = 'normal', benchSi
     return makeCat(id, cells, BREEDS[p[0]], p.endsWith('k') ? id - 1 : null);
   });
   const carriers = queue.split(' ').map((q) => ({ color: +q[0], cap: +(q[2] || 3) }));
-  const b = makeBoard(floor[0].length, floor.length, cats, { n, kind, benchSize, colors: new Set(carriers.map((c) => c.color)).size, order, cur }, carriers);
+  const b = makeBoard(floor[0].length, floor.length, cats, { n, kind, benchSize, colors: new Set(carriers.map((c) => c.color)).size, order, cur, dailyScore: 20 }, carriers); // dailyScore: econ.dailyPick, a little over a generated board's usual 19 (its measures miss what makes these hard)
   const dogs = at('D'); // two dogs, side by side: each is one column
   for (const x of new Set(dogs.map((c) => c[0]))) b.objs.push({ kind: 'dog', cells: dogs.filter((c) => c[0] === x) });
   if (shape) b.shape = { name: shape, mask: floor.join('').split('').map((c) => (c === '.' ? 0 : 1)) };
@@ -434,6 +434,10 @@ export const R27 = {
     '050LL 141LL 161Lk 332RR 445D 443Dk 057LL 548RR 528Rk 529RRRR 034ULU 036Uk 254URU 256Uk 33aLLUU 55aRRUU 415UU 275UU 025U 365U 127LL 567RR 508D 088D',
     [1, 20, 21, 22, 0, 6, 17, 15, 23, 7, 9, 4, 16, 10, 18, 14, 12, 3, 19], { kind: 'boss', benchSize: 4, shape: 'ship' }),
 };
+
+// Laid out by hand (tutorials, lessons, set pieces): the seat count is part of the puzzle, so main.js startLevel adds no
+// automatic bench seat. The re-dealt levels (R21, V25, L101's reordered carriers) are ordinary generated boards
+export const isAuthored = (n) => n <= 4 || !!(CURATED[n] || R13[n] || R27[n] || (R25[n] && !V25[n]));
 
 // the board a level plays: a curated one from the revision it arrived in on, else the generated one on the link's schedule
 export function boardOf(n, rev = BOARD_REV) {

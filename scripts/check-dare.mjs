@@ -170,7 +170,7 @@ must(decode('4l34-4-c3', bb)?.b === 4 && sha(boardOf(34, 4)) === OLD34, 'a token
   must(sha(before) === '85d1f2ef4bed21b1f62b9147092538ea258bfd10f0b049a64199002f56d9dec7', 'pre-R25 campaign links keep all 100 boards');
   // R27: the rev 10 boards (every link made before the set pieces) and the set pieces themselves, byte for byte
   must(sha(Array.from({ length: 100 }, (_, i) => boardOf(i + 1, 10))) === '7198a37e65c70d3a5c25957f36d2d564842f11ac069e9c155a339e0800b3fc37', 'rev 10 links keep all 100 boards');
-  must(sha(Object.values(R27).map((f) => f())) === '5fe1aeb6e3c6269b4292eff74f3e83a208069322a56192f90645b9c19f298406', 'the R27 set pieces never change under a shared link');
+  must(sha(Object.values(R27).map((f) => f())) === '65dcae8ccebc3f40703008ba2766c65b8c3ebf907aaf1e3b615f6a19959774e2', 'the R27 set pieces never change under a shared link');
   for (const prefix of ['0', '01', '09', '010', '12', '99', '100']) {
     must(decode(prefix + 'l24-5-c3', base) === null, `reject invalid revision ${prefix}`);
   }

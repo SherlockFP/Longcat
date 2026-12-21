@@ -1,6 +1,6 @@
 import './ui/ui.css';
 import { generate, levelKind } from './core/generate.js';
-import { boardOf, BOARD_REV, linkRev } from './core/curated.js';
+import { isAuthored, boardOf, BOARD_REV, linkRev } from './core/curated.js';
 import { addPaint } from './core/paint.js';
 import { COLORS, DIRS, makeCat, makeBoard } from './core/board.js';
 import { freeCats, hint as solverHint, sureHint, solveFrom, seatsToSave } from './core/solver.js';
@@ -320,8 +320,8 @@ function threadInfo() {
   const have = Math.min(need, cafe.stars());
   let wins = 0;
   for (let n = d.level, got = have; got < need && wins < 50; n++, wins++) got += levelStars(n);
-  const next = cafe.pending(nr.task.area)[0];
-  return { who: nr.id, name: nr.name, have, need, wins, task: cafe.loc((next || nr.task).name), id: (next || nr.task).id };
+  const next = cafe.ALL_TASKS.find((x) => !cafe.isBuilt(x.id)); // R27: the hub's own next café task, also while an earlier room still has work
+  return { who: nr.id, name: nr.name, have, need, wins, task: cafe.loc(next.name), id: next.id };
 }
 // one funnel event per thread step and resident (map, win card, built), with the session it happened in
 function threadStep(step, th) {
@@ -686,8 +686,10 @@ function startLevel(n, daily = false, show = false) {
   const special = daily || show; // the daily puzzle and the Cat Show board: no perks, no lessons
   const perks = [];
   // Purr Streak bonus earned by the previous wins: a free Hint (and a Scoop at 5), plus a bench seat for this level and
-  // every retry of it until it is cleared (kept in the save: leaving for the café or reloading never loses the seat)
-  if (!daily && !show && n === save.data.level && save.data.purr.pend) {
+  // every retry of it until it is cleared (kept in the save: leaving for the café or reloading never loses the seat).
+  // R27: an authored board takes no automatic seat, so the whole bonus waits for the next ordinary level
+  const authored = isAuthored(n);
+  if (!daily && !show && !authored && n === save.data.level && save.data.purr.pend) {
     const k = econ.purrConsume(save.data);
     if (k) {
       save.data.boosters.hint++;
@@ -702,13 +704,12 @@ function startLevel(n, daily = false, show = false) {
   }
   // R27: automatic seats (streak, café perk, shop cushion) total +1 per level at most; authored boards keep their design
   const seatLv = cafe.perkLevel('seat');
-  const authored = n <= 4 || !!board.meta.cur;
   const perkOn = !special && board.meta.kind !== 'normal' && !!seatLv && (tries === 1 || seatLv >= 2);
   const as = econ.autoSeat({ authored, streak: !special && save.data.purr.seatLv === n, cushion: !special && shopRules.cushionReady(save.data, n), perk: perkOn });
   if (as.seat) board.meta.benchSize++;
   if (as.seat === 'cushion') { shopRules.cushionAt(save.data, n); save.commit(); perks.push(t('shCushOn')); }
   else if (as.seat === 'perk') perks.push(t('perkSeatToast', { name: cafe.perkOwner('seat').name }));
-  else if (as.perkHint && !authored && save.data.cafe.seatHintLv !== n) { // the perk's seat was capped: a free Hint instead, once per level
+  else if (as.perkHint && save.data.cafe.seatHintLv !== n) { // the perk's seat was capped: a free Hint instead, once per level
     save.data.cafe.seatHintLv = n;
     save.data.boosters.hint++;
     save.commit();
@@ -940,7 +941,7 @@ function onWin(stars) {
   if (full && !dailyRepeat) live.reqEvent(d, 'win'); // a replayed old level or daily never fills a resident's 'win' request
   if (game.board.meta.kind !== 'normal') quest('hard');
   if (full && !dailyRepeat && game.state && game.state.benchPeak <= 2) live.reqEvent(d, 'tidy');
-  const purr = S.daily ? '' : d.purr.pend ? t('purrReady') : d.purr.n > 0 ? t('purrProg', { n: d.purr.n, g: econ.purrGoal(d) }) : '';
+  const purr = S.daily ? '' : d.purr.pend && !isAuthored(d.level) ? t('purrReady') : d.purr.n > 0 ? t('purrProg', { n: d.purr.n, g: econ.purrGoal(d) }) : '';
   save.commit();
   track('level_win', { n: S.n, stars, paws: score.paws, firstTry, daily: S.daily, show: !!S.show });
   S.fails = null;
@@ -950,10 +951,9 @@ function onWin(stars) {
   haptics.success();
   const th = !S.daily ? threadInfo() : null;
   const step = !S.daily && d.level >= CAFE_FROM ? cafe.nextStep() : null;
-  const streetTask = () => ({ ...street.nextTask(d), id: 'street' });
-  let bTask = th ? cafe.ALL_TASKS.find(x => x.id === th.id) : step?.street ? streetTask() : step?.task;
-  // A resident thread can recommend a pricier task. Keep the cheaper street build reachable.
-  if (bTask && !cafe.canAfford(bTask) && cafe.streetOpen()) bTask = streetTask();
+  // R27: the same one build as on every home view. Short of stars it offers nothing: a street piece here would spend what
+  // the next resident is saving for
+  const bTask = step && (step.street ? { ...step.task, id: 'street' } : step.task);
   const canBuild = !!bTask && cafe.canAfford(bTask);
   const buildMain = canBuild && !d.meta.buildNudge;
   if (buildMain) d.meta.buildNudge = 1;
@@ -1442,6 +1442,7 @@ const actions = {
   memcafe({ id }) {
     const task = cafe.ALL_TASKS.find(t => t.id === id);
     hub.roomMode();
+    ui.setCafeView('room'); // R27: home may be Cat Street
     S.area = Math.min(task?.area ?? 0, cafe.currentArea());
     ui.cafe(cafeInfo());
   },

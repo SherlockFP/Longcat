@@ -1254,8 +1254,9 @@ try {
   await step('r24-sys-recovery', async () => {
     const failRetryBtn = async () => { await qa('failNow()'); await waitFor('window.__qa.state().screen === "fail"', 20000); await sleep(500); };
     const label = () => ev('document.querySelector("#modal [data-act=retry]").textContent');
-    await put(15); await boot(); await qa('level(15)'); await sleep(900); await closeCards();
+    await put(17); await boot(); await qa('level(17)'); // R27: lives start at L16 await sleep(900); await closeCards();
     await failRetryBtn();
+    must((await qa('recov()')).lives === 4, 'an ordinary loss here costs a life (the zero-lives checks below mean something)');
     must(!/guided|rehberli/i.test(await label()), 'after ONE fail Retry is the plain button');
     await ev('document.querySelector("#modal [data-act=retry]").click()'); await waitFor('window.__qa.state().screen === "play"', 8000); await sleep(900);
     await failRetryBtn();
@@ -1264,7 +1265,7 @@ try {
     await ev('document.querySelector("#modal [data-act=retry]").click()'); await waitFor('window.__qa.state().screen === "play"', 8000);
     await waitFor('window.__qa.clue().shown', 4000);
     let r = await qa('recov()');
-    must(r.guided && r.used['15'], 'the guided retry starts at ZERO lives, with the clue glow, and is marked used today: ' + JSON.stringify(r));
+    must(r.guided && r.used['17'], 'the guided retry starts at ZERO lives, with the clue glow, and is marked used today: ' + JSON.stringify(r));
     await failRetryBtn();
     r = await qa('recov()');
     must(r.lives === 0 && !/guided|rehberli/i.test(await label()), 'a loss in the guided retry costs no life and the offer is spent for today: ' + JSON.stringify(r));
@@ -1621,6 +1622,76 @@ try {
     await boot('?c=' + code); await qa('act("dareplay")'); await sleep(1200);
     const theirs = JSON.stringify(await qa('paint()'));
     must(mine.includes('cell') && theirs === mine, 'the dare board has the daily puddles: ' + mine + ' vs ' + theirs);
+  });
+  // ---- R27: one next build. Follow only the big home card from L1 to L100 (the real hub, every level won): on every view
+  // (Cat Street, map, room, house) it is cafe.nextStep(); then the win card offers the same build, or none while saving ----
+  await step('r27-one-build', async () => {
+    await put(4); await boot();
+    const r = await ev(`(async () => {
+      const [cafe, street, { save }, { boardOf }, { kindStars }] = await Promise.all(['/src/game/cafe.js', '/src/game/street.js', '/src/kit/save.js', '/src/core/curated.js', '/src/core/rules.js'].map((p) => import(p)));
+      const q = (s) => document.querySelector(s), bad = [], at = [];
+      const card = () => { const c = q('#cafe .nbcard .trow'); return c.dataset.id || (c.dataset.view === 'street' ? 'street' : c.className); };
+      const want = () => { const s = cafe.nextStep(); return s.street ? 'street' : s.task.id; };
+      const see = (n, v) => { if (card() !== want()) bad.push('L' + n + ' ' + v + ': card ' + card() + ', next step ' + want()); };
+      save.data.level = 1;
+      for (let n = 1; n <= 100; n++) {
+        save.data.level = n + 1;
+        save.data.cafe.stars += kindStars(boardOf(n).meta.kind);
+        if (n < 3) continue;
+        for (let k = 0; k < 12; k++) {
+          window.__qa.home(); see(n, 'home');
+          if (!cafe.partyOpen()) { // the finished house: its rooms offer their renovation instead
+            q('#cafe .hmtab').click(); see(n, 'map');
+            q('#cafe .tab[data-act=cafeview]').click(); see(n, 'room');
+            q('#cafe .fl.hs').click(); see(n, 'house');
+            window.__qa.home();
+          }
+          if (!q('#cafe .nbcard .trow').classList.contains('ok')) break;
+          const w = want(), s0 = save.data.cafe.street;
+          q('#cafe .nbcard .trow').click();
+          if (w === 'street' ? save.data.cafe.street !== s0 + 1 : !cafe.isBuilt(w)) { bad.push('L' + n + ': the tap did not build ' + w); break; }
+          const res = cafe.RESIDENTS.find((x) => x.task.id === w);
+          if (res) { at.push(res.id + ' ' + n); if (!q('#cafe.vroom')) bad.push('L' + n + ': ' + res.id + ' arrives out of sight'); }
+          if (w === 'street' && street.atPiece(save.data) === 0) at.push(street.house(street.housesDone(save.data) - 1).id + ' ' + n);
+        }
+      }
+      return { bad, at: at.join(', ') };
+    })()`);
+    must(!r.bad.length, `the home card is the next step on every view (${r.bad.length} misses): ${r.bad.slice(0, 5).join(' | ')}`);
+    must(r.at === 'mochi 3, biscuit 5, luna 10, bakery 16, pudding 20, library 27, noodle 36, florist 42, tea 57, pepper 70, toy 78, clover 84, captain 98', 'residents and shops as in check-econ: ' + r.at);
+    console.log('  one build L1-100: ' + r.at);
+    const FOUR = 'counter_counter: 1, counter_pastry: 1, counter_lamps: 1, counter_chalkboard: 1';
+    const WINDOW = 'counter_counter: 1, counter_pastry: 1, counter_lamps: 1, counter_chalkboard: 1, counter_tables: 1, counter_plant: 1, window_seat: 1';
+    // [level, stars, built, street, the win card's Build, shot]: saving for a 2-star café piece never offers the 1-star street
+    for (const [lv, stars, built, st, id, name] of [[17, 0, WINDOW + ', window_plants: 1, window_bookshelf: 1', 8, null, 'saving'], [6, 1, FOUR, 0, 'counter_tables', 'cafe'], [12, 0, WINDOW + ', window_plants: 1', 2, 'street', 'street']]) {
+      await put(lv, { extra: `cafe: { stars: ${stars}, built: { ${built} }, street: ${st} }` }); await boot(); await qa(`level(${lv})`); await sleep(700); await closeCards();
+      await qa('slow(5)'); await qa('winNow()'); await winCard(); await qa('slow(1)');
+      const got = await ev('document.querySelector("#modal [data-act=winbuild]")?.dataset.id ?? null');
+      must(got === id, `win card at L${lv} (${name}): Build ${got}, want ${id}`);
+      await shot('r27-one-build-win-' + name);
+    }
+    // the café's turn on Cat Street, short of stars and ready; then Memories leads back to the café room, not the street
+    for (const [lg, stars] of [['tr', 1], ['en', 3]]) {
+      await put(18, { lg, extra: `cafe: { stars: ${stars}, built: { ${WINDOW}, window_plants: 1, window_bookshelf: 1 }, street: 8 }` }); await boot(); await home(); await sleep(500);
+      must(await ev('document.querySelector("#cafe.vstreet .nbcard .trow")?.dataset.id === "window_cattree"'), 'Cat Street shows the café task on the café\'s turn');
+      await shot('r27-one-build-street-' + lg);
+    }
+    await qa('act("memcafe", { id: "window_rug" })'); await sleep(500);
+    must(await ev('!!document.querySelector("#cafe.vroom")'), 'Memories: back to the café opens the café room');
+  });
+  // ---- R27: automatic seats. The streak bonus waits on an authored board, a free seat keeps the paid cushion in stock ----
+  await step('r27-seats', async () => {
+    const LUNA = 'cafe: { stars: 0, built: { counter_counter: 1, counter_pastry: 1, window_plants: 1 } }';
+    const start = async (lv, extra) => { await put(lv, { extra }); await boot(); await qa(`level(${lv})`); await sleep(500); return ev('(() => { const d = JSON.parse(localStorage.lco_save); return [window.__qa.g.state.benchSize, d.purr.pend, d.boosters.hint, d.shop.cush || 0].join() })()'); }; // seats, bonus waiting, Hints, cushions
+    for (const [lv, extra, want, what] of [
+      [4, 'purr: { n: 3, pend: 1 }', '5,1,3,0', 'L4 leaves the streak bonus waiting'],
+      [14, 'purr: { n: 3, pend: 1 }, shop: { cush: 1 }', '5,1,3,1', 'a set piece takes neither the bonus nor the cushion'],
+      [13, LUNA + ', shop: { cush: 1 }', '5,0,3,1', 'hand-built L13 keeps its five seats'],
+      [8, 'purr: { n: 3, pend: 1 }', '6,0,4,0', 'the next ordinary level pays seat and Hint'],
+      [15, LUNA + ', shop: { cush: 1 }', '6,0,3,1', 'Luna\'s free seat keeps the cushion in stock'],
+      [15, LUNA + ', purr: { n: 3, pend: 1 }, shop: { cush: 1 }', '6,0,5,1', 'streak seat: Luna pays a Hint instead, the cushion stays'],
+      [17, 'shop: { cush: 1 }', '6,0,3,0', 'the cushion alone is used'],
+    ]) { const got = await start(lv, extra); must(got === want, `${what}: got ${got}, want ${want}`); }
   });
   await step('r26-street', async () => {
     // Cat Street 50 pieces in (6 shops with keepers): the panorama, a shop's puzzle chapter, then its board
