@@ -778,7 +778,7 @@ export const ui = {
   ${info.store === false && !info.removeAds ? '' : `<div class="setrow"><span>${t('removeAds')}</span>${info.removeAds ? `<b class="owned">${t('owned')}</b>` : `<button class="seg wide" data-act="shop">${t('shop')}</button>`}</div>`}
   ${info.store === false ? '' : `<div class="setrow"><button class="link" data-act="restore">${t('restore')}</button></div>`}
   </div>
-  <details><summary>${t('credits')}</summary><p data-act="ptap">IgnasD, Kerzoven, AntumDeluge, Traceletz, EZduzziteh, rubberduck, PWL, Spring Spring, Fupi, MintoDog (CC0, OpenGameArt.org), Zeno Studio (UI)</p></details>
+  <details><summary>${t('credits')}</summary><p data-act="ptap">IgnasD, Kerzoven, AntumDeluge, Traceletz, EZduzziteh, rubberduck, PWL, Spring Spring, Fupi, MintoDog (CC0, OpenGameArt.org), Zeno Studio (UI), Nicholaus Brosowsky – tonejs-instruments (CC BY 3.0)</p></details>
   <b class="madeby">Made by Sher</b>
 </div></div>`);
     if (!re) return;
