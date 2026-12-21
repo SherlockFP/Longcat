@@ -9,17 +9,17 @@ import { drawChevron } from './render.js';
 
 const FACE = { U: -Math.PI / 2, R: 0, D: Math.PI / 2, L: Math.PI };
 const NAVY = '#1d2b53';
-const ART = ['swivel_bed', 'bg_rainy', 'bg_bakery', 'bg_garden', 'bg_starry'];
-
-// the lane's art, loaded on first use (a missing file keeps the procedural fallback)
-let loading = false;
-export function preload() {
-  if (loading || typeof Image === 'undefined') return;
-  loading = true;
-  for (const n of ART) {
+// the lane's art, each file loaded on first use (a missing one keeps the procedural fallback)
+const asked = new Set();
+const bgKey = (theme) => `${THEMES[theme].dir || 'r7'}/bg_${theme}`;
+export function preload(theme) {
+  if (typeof Image === 'undefined') return;
+  for (const key of theme ? ['r7/swivel_bed', bgKey(theme)] : ['r7/swivel_bed']) {
+    if (asked.has(key)) continue;
+    asked.add(key);
     const im = new Image();
-    im.onload = () => { IMG['r7/' + n] = im; };
-    im.src = assetUrl(`r7/${n}.webp`);
+    im.onload = () => { IMG[key] = im; };
+    im.src = assetUrl(key + '.webp');
   }
 }
 
@@ -204,16 +204,17 @@ export function run(game, lead, t0) {
 export function room(game) {
   const th = !game.demo && game.theme && THEMES[game.theme];
   if (!th) return null;
-  const img = IMG['r7/bg_' + game.theme] || IMG['r7/bg_play_room'];
+  const own = IMG[bgKey(game.theme)];
+  const img = own || IMG['r7/bg_play_room'];
   if (!img) return null;
-  const wash = IMG['r7/bg_' + game.theme] ? th.wash : th.bare; // no pack art yet: tint the sunny room harder
+  const wash = own ? th.wash : th.bare; // no pack art yet: tint the sunny room harder
   return { img, wash, key: game.theme };
 }
 
 // the live ambient effect only (drawn every frame over a baked room)
 export function ambient(game, ctx) {
   const th = !game.demo && game.theme && THEMES[game.theme];
-  if (th) fx(game, ctx, th.fx, game.W, game.H);
+  if (th) fx(game, ctx, th.fx, game.W, game.H, th.tint);
 }
 
 // deterministic pseudo-random per index (no per-frame allocation)
@@ -222,7 +223,7 @@ const rnd = (i, k) => {
   return s - Math.floor(s);
 };
 
-function fx(game, ctx, kind, W, H) {
+function fx(game, ctx, kind, W, H, tint = ['rgba(255,170,200,0.8)', 'rgba(255,240,245,0.85)']) {
   const t = game.calm ? 0 : game.clock;
   const top = Math.min(H * 0.2, (game.beltY || H * 0.2) - 10); // the wall strip above the belt (never over the board)
   ctx.save();
@@ -255,7 +256,7 @@ function fx(game, ctx, kind, W, H) {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(t * 1.5 + i);
-      ctx.fillStyle = i % 2 ? 'rgba(255,170,200,0.8)' : 'rgba(255,240,245,0.85)';
+      ctx.fillStyle = tint[i % 2];
       ctx.beginPath();
       ctx.ellipse(0, 0, 4, 2.2, 0, 0, Math.PI * 2);
       ctx.fill();

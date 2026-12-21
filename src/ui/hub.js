@@ -17,6 +17,7 @@ import { favSpot, lifeTouch, lifeLayout } from './cafe-life.js'; // R19 café li
 import { retMap, retRoom, retPanel } from './r11-ret.js'; // R11 retention lane: the album card, the hang card
 import { decorateChapter, decorateMap, dockPill, chapterName as bossChapter } from './boss.js'; // boss lane: castle nodes, chest markers, the next-chest pill
 import { nextChest, MINI } from '../game/boss.js';
+import { packOf } from '../core/content-mech.js'; // R27: the pack's colour ribbon on the chapter signs
 
 const root = document.getElementById('ui');
 const r7 = (name, cls = '') => `<img class="${cls}" src="${assetUrl('r7/' + name + '.webp')}" alt="" draggable="false">`;
@@ -178,7 +179,9 @@ function chapterEl(G, c, cur) {
     else items.push(`<div class="hmn lock ${kind}" data-lv="${lv}" style="${st}">${r27('node_lock', 'hmc')}<b>${lv}</b>${tag}${nw}</div>`);
   }
   // the chapter's sign hangs between the two lamps where the road enters it
-  const sign = `<div class="hmsign ${lo > cur ? 'ahead' : ''}" style="left:${G.mid.toFixed(1)}px;top:${G.foot(c).toFixed(1)}px">${r27('sign', 'hss')}<span><small>${t('mapChapter', { n: c })}</small><b>${esc(chapterName(c))}</b></span></div>`;
+  const pk = packOf(lo); // packs start on chapter edges: each sign from L61 wears its pack's colour and name
+  const ribbon = pk ? `<i class="hspk" style="--pc:${pk.pack.color}">${esc(loc(pk.pack.name))}${pk.lap ? ' ' + (['', 'II', 'III', 'IV'][pk.lap] || pk.lap + 1) : ''}</i>` : '';
+  const sign = `<div class="hmsign ${lo > cur ? 'ahead' : ''}" style="left:${G.mid.toFixed(1)}px;top:${G.foot(c).toFixed(1)}px">${r27('sign', 'hss')}<span><small>${t('mapChapter', { n: c })}</small><b>${esc(chapterName(c))}</b></span>${ribbon}</div>`;
   const top = G.foot(c) - (MAP.h + MAP.ext) * G.k;
   // the lower chapter's trees stand in front of the next one: a lower chapter paints on top
   el.innerHTML = `<div class="lookch t-${mapTheme(c)}${c === 1 ? '' : ' fade'}" style="top:${top.toFixed(1)}px;height:${((MAP.h + MAP.ext) * G.k).toFixed(1)}px;z-index:${-c};--g:${MAP.ground[plateNo(c)]}"></div>

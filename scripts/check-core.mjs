@@ -9,6 +9,8 @@ import {
 import { analyze, hint, sureHint, replay, solve, solveFrom, freeCats, seatsToSave } from '../src/core/solver.js';
 import { edgeNeighbours, withSeats } from '../src/core/rules.js';
 import { springHop, swivelSeq, swivelOpen, packOf, packPlan } from '../src/core/content-mech.js';
+import { existsSync } from 'node:fs';
+import { PACKS, HOSTS, THEMES, owedHosts } from '../data/content.js';
 import { CURATED, R13, R14, boardOf, BOARD_REV, linkRev } from '../src/core/curated.js';
 import { searchWin, maxChain } from '../src/core/search.js';
 import { isLocked } from '../src/core/rules.js';
@@ -685,7 +687,8 @@ const car = (color, cap = 3) => ({ color, cap });
 }
 {
   // packs: 20 levels each from L61, the first lap teaches spring (L61) then swivel (L81); every new piece is used on its line
-  eq([packOf(60), packOf(61).pack.id, packOf(80).i, packOf(81).pack.id, packOf(141).lap, packOf(141).pack.id], [null, 'rainy', 19, 'bakery', 1, 'rainy'], 'pack mapping');
+  eq([packOf(60), packOf(61).pack.id, packOf(80).i, packOf(81).pack.id, packOf(141).lap, packOf(141).pack.id, packOf(281).pack.id, packOf(301).pack.id, packOf(301).lap], [null, 'rainy', 19, 'bakery', 0, 'snow', 'music', 'rainy', 1], 'pack mapping');
+  checkPackData();
   ok(TEACH[61] === 'spring' && TEACH[81] === 'swivel', 'teaching levels for the new pieces');
   let springLv = 0;
   let swivelLv = 0;
@@ -1148,3 +1151,21 @@ if (failures) {
 }
 await import('./check-campaign.mjs');
 console.log('all checks passed');
+
+// R27: every pack has its host, its texts in both languages and its two pictures
+function checkPackData() {
+  eq([PACKS.length, new Set(PACKS.map((p) => p.id)).size, new Set(PACKS.map((p) => p.host)).size, new Set(PACKS.map((p) => HOSTS[p.host]?.name)).size], [12, 12, 12, 12], 'twelve packs, twelve hosts');
+  const c = { done: {}, hosts: { drizzle: 1 } };
+  eq([owedHosts(60, c), owedHosts(161, c)], [[], [1, 2, 3, 4]], 'a save past L160 is owed the hosts it has not met');
+  for (const i of owedHosts(161, c)) c.hosts[PACKS[i].host] = 1;
+  eq([owedHosts(161, c), owedHosts(400, c).length], [[], 7], 'each host once');
+  eq(owedHosts(80, { done: { 0: 1 }, hosts: {} }), [0], 'a cleared pack without its host');
+  const both = (o, what) => ok(!!(o && o.en && o.tr), `${what}: EN and TR`);
+  PACKS.forEach((p, i) => {
+    const h = HOSTS[p.host], th = THEMES[p.theme];
+    ok(!!h && !!th, `${p.id}: host and room theme`);
+    both(p.name, p.id); both(p.blurb, p.id); both(h.line, p.host); both(h.bio, p.host);
+    if (i >= 4) for (const k of ['open', 'mid', 'end']) both(p.story?.[k], `${p.id} story ${k}`);
+    for (const f of [`${h.dir || 'r7'}/vis7_${p.host}`, `${th.dir || 'r7'}/bg_${p.theme}`]) ok(existsSync(new URL(`../public/assets/${f}.webp`, import.meta.url)), `${f}.webp exists`);
+  });
+}

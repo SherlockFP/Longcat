@@ -20,7 +20,11 @@
 .cpk .cpimg { width: 100%; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(-2px 4px 3px rgba(60,30,10,.3)); }
 .cpk .cpnew { align-self: center; font: 800 14px/1.2 var(--font); color: #fff; background: #e8590c; border-radius: 999px; padding: 4px 12px; border: 2px solid var(--ink, #26334A); }
 .cpk .cprew { align-self: center; font: 800 18px/1.2 var(--font); color: var(--ink, #26334A); background: #ffe9a8; border-radius: 999px; padding: 4px 14px; border: 2px solid var(--oak-d, #8E5530); }
-.cpk .cprows { display: flex; flex-direction: column; gap: 7px; }
+.cpk .cprows { display: flex; flex-direction: column; gap: 7px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.card.cpk.sheet > :not(.cprows) { flex: none; }
+.cpk .cprows > * { flex: none; }
+.cpk .cpstory { margin: 0; font: 700 italic 14.5px/1.3 var(--body, var(--font)); color: #5a3a1a; background: #ffedc4; border-radius: 14px; padding: 8px 12px; }
+.cpk .cpface { align-self: center; width: 150px; height: 150px; object-fit: contain; filter: drop-shadow(-2px 4px 3px rgba(60,30,10,.3)); }
 .cpk .cprow { display: grid; grid-template-columns: 58px 1fr; gap: 8px; align-items: center; text-align: left; padding: 5px 8px 6px 5px; border-radius: 16px; background: #fff; border: 2.5px solid var(--pc, #4f86b8); }
 .cpk .cprow.lock { opacity: .62; }
 .cpk .cprimg { width: 58px; height: 58px; object-fit: contain; }

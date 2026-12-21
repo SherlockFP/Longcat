@@ -8,7 +8,7 @@ import { assetUrl } from '../game/breeds.js';
 import { grant } from '../game/econ.js';
 import { VISITORS } from '../game/live.js';
 import { packOf } from '../core/content-mech.js';
-import { PACKS, HOSTS, PACK_FROM, PACK_LEN, PACK_REWARD, PACK_REWARD_LAP } from '../../data/content.js';
+import { PACKS, HOSTS, PACK_FROM, PACK_LEN, PACK_REWARD, PACK_REWARD_LAP, owedHosts } from '../../data/content.js';
 import { preload } from '../game/content.js';
 import { allArt } from '../game/assets.js';
 import './content.css';
@@ -18,7 +18,7 @@ export const TUT = { 61: 'tutSpring', 81: 'tutSwivel', 101: 'tutLock', 121: 'tut
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const loc = (o) => (o && typeof o === 'object' ? o[lang()] || o.en || '' : o || '');
-const portrait = (host, cls = '') => `<img class="${cls}" src="${assetUrl('r7/vis7_' + host + '.webp')}" alt="" draggable="false" onerror="this.style.visibility='hidden'">`;
+const portrait = (host, cls = '') => `<img class="${cls}" src="${assetUrl((HOSTS[host]?.dir || 'r7') + '/vis7_' + host + '.webp')}" alt="" draggable="false" onerror="this.style.visibility='hidden'">`;
 const ROMAN = ['', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 const packName = (p) => (p.lap ? t('packLap', { name: loc(p.pack.name), lap: ROMAN[p.lap] || p.lap + 1 }) : loc(p.pack.name));
 
@@ -47,12 +47,28 @@ function registerHosts() {
   }
 }
 
+// R27: a save already past a pack (cleared before its host existed) gets that host, once, with one line at the hub
+export function catchUp() {
+  const c = D();
+  const day = Math.max(1, Math.floor(Date.now() / 86400000));
+  const got = owedHosts(save.data.level, c).map((i) => {
+    c.done[i] = 1; // the reward was paid (or the pack predates it): never again
+    c.hosts[PACKS[i].host] = day;
+    return HOSTS[PACKS[i].host].name;
+  });
+  if (!got.length) return;
+  defer('packcatch', () => (got.length === 1 ? t('packMoved', { host: got[0] }) : t('packCatch', { n: got.length })));
+  save.commit();
+}
+
 let game = null;
 const queue = [];
 
 export function init(o) {
   game = o.game;
-  allArt.then(preload); // R26 perf: the pack rooms load after all the board art, not against it
+  // R26 perf: the pack room of the player's level loads after all the board art, not against it (R27: only that one)
+  allArt.then(() => preload(packOf(save.data.level)?.pack.theme));
+  catchUp();
   registerHosts();
   // sounds for the new pieces: a pop for the spring's hop, a tick when a bed turns
   const prev = game.on.mech;
@@ -79,18 +95,19 @@ export function init(o) {
 // mark = false (a Shopkeeper's puzzle): a new piece's card still shows, but the campaign keeps its own New! card for it
 export function levelStart(n, special, board, mark = true, advancing = false) {
   const p = special ? null : packOf(n);
-  if (p) preload(); // R26: a board in a pack room needs its room now, not after every colour's art (preload runs once)
+  if (p) preload(p.pack.theme); // R26: a board in a pack room needs its room now, not after every colour's art
   if (game) {
     game.lv = special ? save.data.level : n;
     game.theme = p ? p.pack.theme : null;
   }
+  clearTimeout(storyT);
   document.getElementById('cmodal')?.remove();
   queue.length = 0;
   if (p) chip(p);
   const c = D();
   if (p && !c.intro[p.idx]) {
     c.intro[p.idx] = 1;
-    if (!advancing) queue.push({ k: 'intro', p });
+    if (!advancing || (p.pack.story && !p.lap)) queue.push({ k: 'intro', p }); // a story pack opens with its line
   }
   for (const m of ['spring', 'swivel', 'lock', 'gate', 'twin']) {
     if (!c.seen[m] && (board.cats.some((x) => x.mech === m) || (board.objs || []).some((o) => o.kind === m))) {
@@ -212,8 +229,23 @@ function introCard(p) {
   const teach = !p.lap && p.pack.teach ? `<div class="cpnew">${esc(t('packNewMech', { mech: mechName(p.pack.teach) }))}</div>` : '';
   modal('intro', `<div class="cpband" style="--pc:${p.pack.color}"><small>${esc(t('packN', { n: p.idx + 1 }))}</small><b>${esc(packName(p))}</b></div>
 <div class="cphost">${portrait(p.pack.host, 'cpimg')}<div><p class="cpb">${esc(loc(p.pack.blurb))}</p><p class="cpsub">${esc(sub)}</p></div></div>
+${p.pack.story && !p.lap ? `<p class="cpstory">${esc(loc(p.pack.story.open))}</p>` : ''}
 ${teach}
 <button class="btn green sm" type="button" data-cgo>${esc(t('packGo'))}</button>`, 'intro');
+}
+
+// the story's middle (after 10 of 20) and end: a small card over the win screen, so pressing Next still meets it
+let storyT = 0;
+function storyCard(p, key) {
+  const host = HOSTS[p.pack.host];
+  clearTimeout(storyT);
+  storyT = setTimeout(() => {
+    if (!document.querySelector('#modal .card.win')) return;
+    modal('story', `<div class="cpband" style="--pc:${p.pack.color}"><small>${esc(packName(p))}</small><b>${esc(key === 'end' ? t('packEnd') : host.name)}</b></div>
+${portrait(p.pack.host, 'cpface')}<p class="cpstory">${esc(loc(p.pack.story[key]))}</p>
+${key === 'end' ? `<div class="cprew">${esc(t('packMoved', { host: host.name }))}</div>` : ''}
+<button class="btn green sm" type="button" data-cgo>${esc(t('gotIt'))}</button>`, 'story');
+  }, 1400); // after the paws have popped
 }
 
 // Older saves have one pending pack. A long run can finish several before visiting the map.
@@ -229,7 +261,7 @@ export function hubNotices() {
   save.commit();
 }
 
-// the packs sheet (from the HUD chip): the four themes of the first lap, progress and their hosts
+// the packs sheet (from the HUD chip): the twelve themes, progress and their hosts, opened at the current one
 export function packsSheet() {
   const lv = save.data.level;
   const rows = PACKS.map((pk, i) => {
@@ -242,24 +274,29 @@ export function packsSheet() {
     return `<div class="cprow ${open ? '' : 'lock'} ${home ? 'home' : ''}" style="--pc:${pk.color}">${portrait(pk.host, 'cprimg' + (home ? '' : ' sil'))}<div class="cprt"><b>${esc(loc(pk.name))}${home ? ` · ${esc(host.name)}` : ''}</b>${what}<span class="cpbar"><i style="width:${(a / PACK_LEN) * 100}%"></i><em>${esc(t('packProgress', { a, b: PACK_LEN }))}</em></span></div></div>`;
   }).join('');
   const el = modal('sheet', `<h2 class="cpt">${esc(t('packsTitle'))}</h2><div class="cprows">${rows}</div><button class="btn green sm" type="button" data-cgo>${esc(t('gotIt'))}</button>`, 'sheet');
+  const cur = el.querySelectorAll('.cprow')[(packOf(lv)?.idx || 0) % PACKS.length];
+  const list = el.querySelector('.cprows');
+  list.scrollTop = cur.offsetTop - list.offsetTop - cur.offsetHeight;
   el.addEventListener('click', (e) => { if (e.target === el) el.remove(); });
 }
 
 // ---- a win: the last level of a pack, first clear, pays the pack reward and moves its host in ----
 export function onWin(n, first) {
   const p = packOf(n);
-  if (!first || !p || n !== p.to) return;
+  if (!first || !p) return;
+  if (p.pack.story && !p.lap && p.i === PACK_LEN / 2 - 1) storyCard(p, 'mid');
+  if (n !== p.to) return;
   const c = D();
   if (c.done[p.idx]) return;
   c.done[p.idx] = 1;
   const d = save.data;
   const host = HOSTS[p.pack.host];
-  if (!p.lap && host) {
-    const day = Math.max(1, Math.floor(Date.now() / 86400000));
-    c.hosts[p.pack.host] = day;
+  if (!c.hosts[p.pack.host]) {
+    c.hosts[p.pack.host] = Math.max(1, Math.floor(Date.now() / 86400000));
     registerHosts();
-    grant(d, PACK_REWARD);
-  } else grant(d, PACK_REWARD_LAP);
+  }
+  grant(d, p.idx < 4 ? PACK_REWARD : PACK_REWARD_LAP);
+  if (p.pack.story && !p.lap) storyCard(p, 'end');
   if (!Array.isArray(c.pend)) c.pend = c.pend ? [c.pend] : [];
   c.pend.push({ idx: p.idx, lap: p.lap, name: packName(p), pack: { host: p.pack.host } });
   save.commit();
