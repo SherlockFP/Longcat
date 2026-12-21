@@ -1857,14 +1857,8 @@ try {
     if (await ev('!!document.getElementById("iqclk")') || !(await ev('!!window.__iq.state().clk'))) throw new Error('iq: a campaign level times silently, no HUD clock');
     await shot('r10-iq-clock');
     await qa('winNow()'); await waitFor('window.__qa.state().screen === "win"', 30000); await sleep(1200);
-    if (!(await ev(`!!document.querySelector("#modal .iqwin, #modal .iqchip")`))) throw new Error("iq: the win card has no time row");
     if (!(await ev('window.__iq.state().data.t[7] > 0'))) throw new Error('iq: level 7 best time not saved');
     await shot('r10-iq-win');
-    // a second, faster clear of the same level is a new best (the compact card or the chip beside the stars says so)
-    await qa('act("retry")'); await sleep(700); await qa('winNow()');
-    await waitFor('window.__qa.state().screen === "win"', 30000); await sleep(1200);
-    if (!(await ev('!!document.querySelector("#modal .iqwin, #modal .iqchip")'))) throw new Error('iq: the replay win card has no time');
-    await shot('r10-iq-win2');
     await qa('lang("tr")'); await ev('window.__iq.open("stats")'); await sleep(400); await shot('r10-iq-stats-tr');
     await qa('lang("en")'); await qa('home()'); await sleep(500);
     // Record Run: 5 boards on one clock, then the result card with splits and a saved personal best
@@ -1966,7 +1960,10 @@ try {
     // the map: N. Seviye on the current node, Play always in view, the cat on the current level
     await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 2, mobile: true });
     await ev(`localStorage.setItem("lco_save", ${JSON.stringify(hubSave(27, { settings: { lang: 'tr', sound: false, music: false, haptics: false } }))})`);
-    await boot(); await sleep(600);
+    await boot(); await qa('home()'); await sleep(600);
+    // R27: with the Counter built, home is Cat Street; the map is its own tab
+    if (!(await ev('!!document.querySelector("#cafe.vstreet .street") && !document.querySelector("#cafe.hm-on")'))) throw new Error('hub: home should open on Cat Street');
+    await ev('document.querySelector("#cafe .hmtab").click()'); await sleep(600);
     const mapOk = await ev(`(() => { const c = document.querySelector('#cafe.hm-on .hubmap .hmn.cur'); const room = document.querySelector('#cafe .room').getBoundingClientRect(); const top = document.querySelector('#cafe .cafe-top').getBoundingClientRect(); const p = document.querySelector('#cafe .cafe-play').getBoundingClientRect();
       if (!c) return 'no current node'; const r = c.getBoundingClientRect(); if (!(c.getAttribute('aria-label') || '').includes('27. Seviye')) return 'label ' + c.getAttribute('aria-label'); // R11 pres: the node is a level marker, its name in aria-label
       if (r.top < top.bottom || r.bottom > room.bottom - 40) return 'current node off view ' + Math.round(r.top) + '..' + Math.round(r.bottom);
@@ -1977,7 +1974,7 @@ try {
     await ev('document.querySelector(".hmn.cur").click()');
     await waitFor('window.__qa.state().screen === "play"', 10000);
     await qa('home()'); await sleep(600);
-    if (!(await ev('!!document.querySelector("#cafe.hm-on .hubmap")'))) throw new Error('hub map: home should open on the map');
+    if (!(await ev('!!document.querySelector("#cafe.vstreet .street") && !document.querySelector("#cafe.hm-on")'))) throw new Error('hub: home from a level should open on Cat Street');
     // residents: no two touch, none under the top bar, the rails, the goals strip or the room name, at every size
     const RES = `(() => { const R = (e) => e.getBoundingClientRect(); const room = document.querySelector('#cafe .room'); const rr = R(room);
       const res = [...room.querySelectorAll('.guest.g7')].filter((e) => !e.hidden).map(R);
@@ -2185,7 +2182,6 @@ try {
       await boot(); await qa('level(16)'); await sleep(600); await qa('winNow()');
       await winCard();
       if (!(await ev('!!document.querySelector("#modal .card.win .mainrew .ordwin")'))) throw new Error(`r12 ${lg}: the adoption should be the main reward row`);
-      if ((await ev('document.querySelectorAll("#modal .iqwin").length')) > 0) throw new Error(`r12 ${lg}: time and medal should be one badge, not a row`);
       at.adopt = await nextAt();
       await shot(`r12-win-adopt-${lg}`);
       // a hard level (big card, no replay)
@@ -2464,18 +2460,18 @@ try {
       console.log(`  r11 fun ${lg}: rewound to cat ${fc.culprit}, toast "${tl}"`);
       await shot(`r11-fun-culprit-${lg}`);
     }
-    // a generated board past the opening: a loss costs a life, Take back rewinds to a spot the solver proves winnable
+    // a generated board past the lives gate (econ.LIFE_FROM, L16): a loss costs a life, Take back rewinds to a spot the solver proves winnable
     await ev(saveF('en', 5));
-    await boot(); await qa('level(13)'); await sleep(600);
+    await boot(); await qa('level(17)'); await sleep(600);
     for (let i = 0; i < 2; i++) { await idleF(); const f = await qa('freeId()'); if (f != null) await qa(`tap(${f})`); }
     await idleF(); await qa('failNow()');
     await waitFor('window.__qa.state().screen === "fail"', 30000); await sleep(900);
     if ((await lsaveF()).lives.n !== 4) throw new Error('r11 fun: a loss past the opening should still cost a life');
     if (await ev('!!document.querySelector("#modal [data-act=takeback]")')) {
       await ev('document.querySelector("#modal [data-act=takeback]").click()'); await sleep(600);
-      console.log('  r11 fun take back L13: ' + (await toasts()));
-      await shot('r11-fun-takeback-l13');
-    } else console.log('  note: r11 fun no free Take back on the L13 loss');
+      console.log('  r11 fun take back L17: ' + (await toasts()));
+      await shot('r11-fun-takeback-l17');
+    } else console.log('  note: r11 fun no free Take back on the L17 loss');
     await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: +(process.env.QA_DPR || 2), mobile: true });
     await ev('localStorage.removeItem("lco_save")');
   }

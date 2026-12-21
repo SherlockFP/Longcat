@@ -68,12 +68,11 @@ export const perkOwner = (kind) => RESIDENTS.filter((r) => perkKind(r.perk) === 
 export const perkValue = (r) => Math.max(1, Math.min(5, Math.round(+r.value || 1)));
 export const perkLevel = (kind) => RESIDENTS.reduce((n, r) => n + (perkKind(r.perk) === kind && isBuilt(r.task.id) ? perkValue(r) : 0), 0);
 export const nextResident = () => RESIDENTS.find((r) => !isBuilt(r.task.id)) || null;
-// stars still to spend before this resident moves in (its area's unbuilt tasks up to and including its own)
+// stars still to spend before this resident moves in: every unbuilt café task up to and including its own, in build order
+// (R27: an earlier room's leftovers too, nextStep builds those first)
 export function starsToResident(r) {
-  const area = AREAS[r.task.area];
-  if (!area) return 0;
   let n = 0;
-  for (const t of area.tasks) {
+  for (const t of ALL_TASKS) {
     if (!isBuilt(t.id)) n += t.cost || 1;
     if (t.id === r.task.id) break;
   }

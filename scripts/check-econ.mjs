@@ -2,7 +2,10 @@
 // 120-day simulated player, R10 album/pop-up/Daily record/jobs/friend results, IAP, ads rules, save migration)
 const stored = { v: null };
 globalThis.localStorage = { getItem: () => stored.v, setItem: (k, v) => { stored.v = v; } };
+const { registerHooks } = await import('node:module'); // game/cafe.js imports its JSON the Vite way (no import attribute)
+registerHooks({ resolve: (id, ctx, next) => { const r = next(id, ctx); return r.url.endsWith('.json') ? { ...r, format: 'json', importAttributes: { type: 'json' } } : r; } });
 const { save } = await import('../src/kit/save.js');
+const C = await import('../src/game/cafe.js');
 const E = await import('../src/game/econ.js');
 const L = await import('../src/game/live.js');
 const ST = await import('../src/game/street.js');
@@ -23,8 +26,8 @@ const T0 = at(2026, 0, 7, 12); // a Wednesday in January
 
 // R26 star pacing, shared by the café pacing check and the 120-day sim: a player who wins every level first try (normal
 // 1 star, hard 2, boss 3; the hub opens at L4 with the L1-3 stars banked, CAFE_FROM in main.js) and builds the hub's one
-// next step as soon as it is affordable: the café tasks in order, and from the Counter on (cafe.streetOpen) Cat Street
-// side by side, whichever street.streetFirst names. cafeAt[i] / streetAt[p]: the level whose win paid café task i / street
+// next step as soon as it is affordable: cafe.nextStep() itself, which is all that the home card and the win card ever offer
+// (qa-fast r27-one-build holds the cards to it). cafeAt[i] / streetAt[p]: the level whose win paid café task i / street
 // piece p; built[n]: builds made right after the win of level n.
 const { readFileSync } = await import('node:fs');
 const { levelKind } = await import('../src/core/generate.js');
@@ -36,24 +39,28 @@ const starsOf = (n) => starMemo.get(n) ?? starMemo.set(n, kindStars(boardAt(n, R
 const CAFE = JSON.parse(readFileSync(new URL('../data/cafe.json', import.meta.url), 'utf8'));
 const PACE = (() => {
   const tasks = CAFE.areas.flatMap((a, ai) => a.tasks.map((t) => ({ ...t, ai })));
-  const n0 = CAFE.areas[0].tasks.length;
-  const d = { cafe: { stars: 0, street: 0 }, coins: 0, boosters: {} };
-  const cafeAt = [], streetAt = [], built = {};
-  let i = 0;
-  for (let n = 1; n < 400 && i < tasks.length; n++) {
-    d.cafe.stars += starsOf(n);
+  const d = save.reset() || save.data;
+  const cafeAt = [], streetAt = [], built = {}, doneAt = {}; // doneAt: resident / shop id -> the level whose win paid for it
+  for (let n = 1; n < 400 && !C.partyOpen(); n++) {
+    d.level = n + 1;
+    C.addStars(starsOf(n));
     if (n + 1 < 4) continue; // the café opens once level 4 is reached
     built[n] = 0;
-    for (;;) {
-      const ct = tasks[i] ? { ...tasks[i], toResident: !!tasks[i + 1] && tasks[i + 1].ai === tasks[i].ai && !!tasks[i + 1].resident } : null;
-      const r = tasks.slice(0, i).filter((t) => t.resident).length; // as cafe.nextStep(): residents moved in so far
-      if (i >= n0 && ST.streetFirst(d, ct && { ...ct, r }, i - n0)) { if (!ST.streetBuild(d)) break; streetAt.push(n); }
-      else if (ct && d.cafe.stars >= ct.cost) { d.cafe.stars -= ct.cost; cafeAt[i++] = n; }
-      else break;
-      built[n]++;
+    for (let s; !C.partyOpen() && (s = C.nextStep()); built[n]++) { // the one build the home card and the win card offer
+      if (s.street) {
+        const r = ST.streetBuild(d);
+        if (!r) break;
+        streetAt.push(n);
+        if (r.houseDone) doneAt[r.house.id] = n;
+      } else {
+        if (!C.build(s.task.id)) break;
+        cafeAt.push(n);
+        if (s.task.resident) doneAt[s.task.resident.id] = n;
+      }
     }
   }
-  return { tasks, cafeAt, streetAt, built, streetBy: (lv) => streetAt.filter((x) => x < lv).length };
+  save.reset();
+  return { tasks, cafeAt, streetAt, built, doneAt, streetBy: (lv) => streetAt.filter((x) => x < lv).length };
 })();
 
 // ---------------- R27: simplified assistance ----------------
@@ -61,10 +68,14 @@ const PACE = (() => {
   eq([E.LIFE_FROM, E.lifeGateAt(15), E.lifeGateAt(16)], [16, false, true], 'lives gate from a fixed level, not from residents');
   const all = { streak: true, cushion: true, perk: true };
   eq(E.autoSeat(all), { seat: 'streak', perkHint: true }, 'all three sources: one seat, the perk becomes a Hint');
-  eq(E.autoSeat({ cushion: true, perk: true }).seat, 'cushion', 'cushion beats the perk');
+  eq(E.autoSeat({ cushion: true, perk: true }), { seat: 'perk', perkHint: false }, 'the free perk seat comes first: the paid cushion stays in stock');
+  eq(E.autoSeat({ cushion: true }), { seat: 'cushion', perkHint: false }, 'the cushion alone is used');
+  const { isAuthored } = await import('../src/core/curated.js');
+  eq(Array.from({ length: 110 }, (_, i) => i + 1).filter(isAuthored), [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 13, 14, 16, 18, 20, 23, 24, 26, 28, 30, 35, 38, 40], 'the boards laid out by hand: no automatic seat');
   eq(E.autoSeat({ perk: true }), { seat: 'perk', perkHint: false }, 'the perk alone keeps its seat');
   eq(E.autoSeat({ ...all, authored: true }), { seat: null, perkHint: false }, 'authored boards get no automatic seat');
   const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  ok(/const authored = isAuthored\(n\);\n\s*if \([^\n]*!authored && [^\n]*purr\.pend\) \{/.test(src) && src.includes('autoSeat({ authored,'), 'the Purr Streak bonus waits on an authored board instead of losing its seat');
   ok(!/lifeGate = \(\) => cafe/.test(src) && src.includes('econ.lifeGateAt'), 'lifeGate no longer reads residents');
   ok(!src.includes('benchUsed >= 4') && !/tut4c'\)/.test(src), 'tutorial seat counts are dynamic');
   const SH = await import('../src/game/shop.js');
@@ -649,13 +660,12 @@ const PACE = (() => {
 // A first clear pays its stars (normal 1, hard 2, boss 3) into the café; the hub opens at L4 with the L1-3 stars banked
 // (CAFE_FROM in main.js) and the player builds the next task as soon as it is affordable.
 {
-  const C = CAFE;
-  const { tasks, cafeAt: builtAt, streetAt, built } = PACE;
+  const { tasks, cafeAt: builtAt, streetAt, built, doneAt } = PACE;
   ok(tasks.every((t) => t.cost >= 1 && t.cost <= 3), 'every café task costs 1-3 stars');
   eq(builtAt.length, tasks.length, 'every café task gets built');
   const arrive = Object.fromEntries(tasks.map((t, k) => [t.resident && t.resident.id, builtAt[k]]).filter((x) => x[0]));
   ok(arrive.mochi <= 5, `Mochi moves in by L5 (got after L${arrive.mochi})`);
-  const areaEnd = C.areas.map((_, ai) => Math.max(...builtAt.filter((_, k) => tasks[k].ai === ai)));
+  const areaEnd = CAFE.areas.map((_, ai) => Math.max(...builtAt.filter((_, k) => tasks[k].ai === ai)));
   // R26: Cat Street opens with the Counter: its first piece follows the Counter's last task within a win, and the Bakery
   // (8 pieces at 1 star, data/street.js taskCost) opens for business within 10 levels of it (was: the street only after
   // the whole house, L57, and the Bakery after L72)
@@ -671,6 +681,7 @@ const PACE = (() => {
   ok(empty.length <= 3 && empty.every((n) => built[n + 1]), `L3-15: a build after almost every win (none after L${empty.join(', L')})`);
   ok(!ST.streetFirst({ cafe: { street: 0 } }, { cost: 2, resident: { id: 'x' } }, 9), 'R26: a café task that brings a resident wins over a cheaper street piece');
   ok(!ST.streetFirst({ cafe: { street: 0 } }, { cost: 1, toResident: true }, 0), 'R26: a café task on the way to its room\'s resident wins over a street piece at the same price');
+  eq(ST.streetFirst({ cafe: { street: 40 } }, null, 24), true, 'R27: the whole house built: the next step is the street (it was a café task that does not exist, and the hub crashed)');
   ok(arrive.luna <= 13, `Luna is not delayed by the street (after L${arrive.luna})`);
   // every build, café or street, at most 3 levels after the one before (was: café decor alone) until the house is done
   const all = [...builtAt, ...streetAt.filter((n) => n <= Math.max(...builtAt))].sort((a, b) => a - b);
@@ -681,7 +692,7 @@ const PACE = (() => {
   areaEnd.forEach((end, ai) => {
     const len = end - (ai ? areaEnd[ai - 1] : 0);
     ok(ai === 0 ? len <= 13 : len >= 12 && len <= 36, // 12: the patio closes a little sooner once residents lead the street
-       `area ${C.areas[ai].id} takes ${len} levels (want ${ai ? '12-36' : '<= 13'})`);
+       `area ${CAFE.areas[ai].id} takes ${len} levels (want ${ai ? '12-36' : '<= 13'})`);
   });
   const shops = ST.unitOf(streetAt.filter((n) => n <= areaEnd.at(-1)).length);
   ok(areaEnd.at(-1) <= 110 && shops >= 2, `the whole house by L110 (after L${areaEnd.at(-1)}), with ${shops} shops on the street`);
@@ -693,6 +704,10 @@ const PACE = (() => {
   eq([arrive.luna, streetAt[0], bakery, areaEnd[1], areaEnd.at(-1)], [10, 10, 16, 29, 98], 'café pacing milestones: Luna, first street piece, Bakery, Window, rooftop');
   const shopAt = [1, 2, 3, 4, 5].map((k) => streetAt[k * ST.HOUSE_TASKS - 1]);
   [[12, 16], [25, 30], [40, 45], [55, 60], [70, 80]].forEach(([lo, hi], k) => ok(shopAt[k] >= lo && shopAt[k] <= hi, `shop ${k + 1} is built in L${lo}-${hi} (after L${shopAt[k]})`));
+  // R27: what a player gets who only follows the home card and the win card: a new face or shop at most 25 levels apart
+  const news = Object.entries(doneAt).sort((a, b) => a[1] - b[1]);
+  eq(news.map(([id, n]) => `${id} ${n}`).join(', '), 'mochi 3, biscuit 5, luna 10, bakery 16, pudding 20, library 27, noodle 36, florist 42, tea 57, pepper 70, toy 78, clover 84, captain 98', 'arrival level of every resident and shop');
+  news.forEach(([id, n], i) => ok(n - (i ? news[i - 1][1] : 0) <= 25, `at most 25 levels without a new resident or shop (${id} after L${n})`));
   ok(arrive.luna <= streetAt[0], 'Luna moves in no later than the first street piece');
   console.log('  café pacing: residents after ' + Object.entries(arrive).map(([r, n]) => `L${n} ${r}`).join(', ') + '; areas done after L' + areaEnd.join(', L') + `; street from L${streetAt[0]}, Bakery after L${bakery}, ${shops} shops by the rooftop`);
 }
@@ -713,6 +728,11 @@ const PACE = (() => {
   const at = (n) => memo.get(n) || memo.set(n, boardOf(n, BOARD_REV)).get(n);
   const pick = (day, lv) => E.dailyPick(day, lv, at);
   let fewest = 99;
+  // R27: the set pieces take their turn as the Daily (without a score of their own they came up 1-4 days in 120)
+  const { R27 } = await import('../src/core/curated.js');
+  const setDays = [15, 20, 40, 50, 60].map((lv) => Array.from({ length: 120 }, (_, i) => pick(20000 + i, lv)).filter((n) => R27[n]).length);
+  ok(setDays.slice(0, 4).every((n) => n >= 12 && n <= 60), `a set piece is the Daily now and then, never most days (got ${setDays})`);
+  console.log(`  Daily: a set piece on ${setDays.join(' / ')} of 120 days at L15 / 20 / 40 / 50 / 60`);
   for (let lv = 4; lv < 125; lv += 5) {
     const seq = [];
     for (let day = 20000; day < 20030; day++) seq.push(pick(day, lv));

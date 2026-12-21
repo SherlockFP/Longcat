@@ -63,17 +63,18 @@ export const nextTask = (d) => { const h = curHouse(d); return { house: h, ...h.
 export const houseLeft = (d) => { const h = curHouse(d); return h.tasks.slice(atPiece(d)).reduce((a, x) => a + x.cost, 0); };
 // R26: Cat Street opens with the Counter (cafe.streetOpen) and the stars then go to the café and the street side by side.
 // The one next step the hub suggests: the cheaper piece; on a tie the track that is behind (street pieces vs café tasks
-// built past the Counter, `cafePast`), the street first. No café task left (cafeTask null): the street. A café task that
-// brings a resident, or leads to one (toResident: its room's resident is still to come), is never passed over: the R11
-// thread, the hub bar ("Luna moves in after N wins") and the win card's Build all name that resident.
-// R27 schedule: from the 4th resident on (cafeTask.r = residents moved in so far) the stars alternate: the street builds
-// until it has RESIDENT_GATE[r] pieces, then the café goes on, whatever it costs, until that resident moves in. That
-// lands the shops at L16/27/42/57/78 and each resident right behind its shop (resident-first inside the café stays).
+// built past the Counter, `cafePast`), the street first. No café task left (cafeTask null): the street. For the first three
+// residents a café task that brings one, or leads to one (toResident: its room's resident is still to come), is never
+// passed over: the R11 thread, the hub bar ("Luna moves in after N wins") and the win card's Build all name that resident.
+// R27 schedule: from the 4th resident on (cafeTask.r = residents moved in so far) the stars alternate instead: the street
+// builds until it has RESIDENT_GATE[r] pieces, even with that resident's own task next, then the café goes on, whatever it
+// costs, until the resident moves in. That lands the shops at L16/27/42/57/78 and each resident right behind its shop.
 export const streetFirst = (d, cafeTask, cafePast) => {
-  const g = cafeTask && RESIDENT_GATE[cafeTask.r];
+  if (!cafeTask) return true;
+  const g = RESIDENT_GATE[cafeTask.r];
   if (g !== undefined) return built(d) < g;
-  if (cafeTask && (cafeTask.resident || cafeTask.toResident)) return false;
-  const c = nextTask(d).cost; return !cafeTask || c < (cafeTask.cost || 1) || (c === (cafeTask.cost || 1) && built(d) <= cafePast);
+  if (cafeTask.resident || cafeTask.toResident) return false;
+  const c = nextTask(d).cost; return c < (cafeTask.cost || 1) || (c === (cafeTask.cost || 1) && built(d) <= cafePast);
 };
 // shopkeepers living on the street (one per shop kind, laps add no new keeper)
 export const keepers = (d) => ALL_SHOPS.filter((s, i) => (i < SHOPS.length ? housesDone(d) > i : housesDone(d) > K_NEW + i - SHOPS.length)).map((s) => s.id);

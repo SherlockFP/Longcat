@@ -1,26 +1,6 @@
-/* R10 "iq" lane: win-card time row, Record Run, the Records sheet (src/ui/iq.js). r7 tokens (cream on oak). */
+/* R10 "iq" lane: Record Run, the Records sheet (src/ui/iq.js). r7 tokens (cream on oak). */
 
 .iqrunclk { min-width: 120px; }
-
-/* the win card's time row */
-.iqwin { display: flex; align-items: center; gap: 8px; align-self: stretch; padding: 4px 10px 4px 6px; border-radius: 14px; background: rgba(255,250,240,.9); border: 2px solid var(--cream7-d, #f3dfbd); color: var(--ink); text-align: left; }
-.iqwin .iqwm { width: 34px; height: 34px; flex: none; }
-.iqwin span { display: flex; flex-direction: column; min-width: 0; }
-.iqwin b { font: 700 16px/1.1 var(--font); }
-.iqwin small { font: 600 12px/1.2 var(--font); color: var(--oak-d); }
-.iqwin.best { border-color: var(--honey); background: #fff3cf; animation: iqPop .5s cubic-bezier(.2,1.5,.4,1) both; }
-.iqwin.best .iqwm { animation: iqWig 1.2s ease-in-out .4s 2; }
-.card.win.compact .iqwin { padding: 3px 8px 3px 4px; }
-.card.win.compact .iqwin .iqwm { width: 28px; height: 28px; }
-@keyframes iqPop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-@keyframes iqWig { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
-
-.iqchip { display: flex; align-items: center; gap: 4px; margin-left: 8px; padding: 2px 9px 2px 3px; align-self: center; border-radius: 999px; background: rgba(255,250,240,.92); border: 2px solid var(--cream7-d, #f3dfbd); color: var(--ink); text-align: left; }
-.iqchip .iqwm { width: 30px; height: 30px; }
-.iqchip span { display: flex; flex-direction: column; }
-.iqchip b { font: 700 15px/1.05 var(--font); font-variant-numeric: tabular-nums; }
-.iqchip small { font: 600 10.5px/1.1 var(--font); color: var(--oak-d); white-space: nowrap; }
-.iqchip.best { border-color: var(--honey); background: #fff3cf; animation: iqPop .5s cubic-bezier(.2,1.5,.4,1) both; }
 
 /* between two Record Run boards */
 .iqmid { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 250; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 26px 14px; border-radius: 22px; background: #fffaf0; border: 3px solid var(--oak-d); box-shadow: 0 5px 0 var(--oak-d), 0 14px 30px rgba(60,30,10,.35); color: var(--ink); pointer-events: none; animation: iqMid .35s cubic-bezier(.2,1.5,.4,1) both; }
@@ -101,13 +81,6 @@
 .rr.iqrr img { width: 30px; height: 30px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .iqwin.best, .iqwin.best .iqwm, .iqchip.best, .iqmid { animation: none !important; }
+  .iqmid { animation: none !important; }
 }
-.iqwin.calm, .iqwin.calm .iqwm, .iqchip.calm, .iqmid.calm { animation: none !important; }
-/* R17 (sol-r16 fix 2): on the big win card the time pill sits in the stars' row: the stars shrink and stay level so the
-   second star never runs into the pill */
-.card.win .stars:has(.iqchip) { align-items: center; }
-.card.win .stars:has(.iqchip) .star { flex: none; max-width: 56px; max-height: 56px; }
-.card.win .stars.n1:has(.iqchip) .star { max-width: 72px; max-height: 72px; }
-.card.win .stars:has(.iqchip) .star.on:nth-child(2) { transform: none; }
-.card.win .stars .iqchip { flex: none; }
+.iqmid.calm { animation: none !important; }
