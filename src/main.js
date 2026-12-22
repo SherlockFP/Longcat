@@ -27,6 +27,8 @@ import * as cafe from './game/cafe.js';
 import { MEMORIES, memoryBoard, stamp, unlocked, finishMemory } from './game/memories.js';
 import { PUZZLES, puzzleBoard, puzzleOpen, puzzleStamp, finishPuzzle, chapterOf } from './game/puzzles.js';
 import { nextPuzzle, shopOf, ruleOf } from './ui/puzzles.js';
+import { GIANTS, EVERY as GIANT_EVERY, giantBoard, giantOpen, nextGiant, finishGiant } from './game/giant.js';
+import { giantSheet, taleOf } from './ui/giant.js';
 import { nameOf } from './ui/cafe-life.js';
 import { scoreClear, recordPaws } from './game/score.js';
 import { makeShareClip, planClip, shareFile, canRecord } from './kit/clip.js';
@@ -234,7 +236,7 @@ function econTick() {
 // today's resident jobs count the same moments as the resident requests (R10)
 // R20: a practice board (zero lives, an already-cleared level) pays and counts nothing
 const PRACTICE = { kind: 'practice', k: 'p' };
-const practicing = () => S.mode === 'play' && ['practice', 'memory', 'replay', 'puzzle'].includes(S.show?.kind);
+const practicing = () => S.mode === 'play' && ['practice', 'memory', 'replay', 'puzzle', 'giant'].includes(S.show?.kind);
 const jobEv = (ev, n = 1) => r10.jobsEvent(save.data, dayNum(), resOwned(), ev, n);
 function quest(ev, n = 1) {
   if (practicing() || (S.noQuest && S.mode === 'play')) return; // a replayed daily puzzle farms no task progress
@@ -666,7 +668,8 @@ function startLevel(n, daily = false, show = false) {
   game.hintWait = game.autoHint ? 3 : 0; // R13: the L1-3 arrow shows only once the player has hesitated 3 s
   const memory = show?.kind === 'memory' && show.memory;
   const puzzle = show?.kind === 'puzzle' && show.puzzle; // Shopkeeper's Puzzles (game/puzzles.js): a fixed board, no lives
-  const board = memory ? memoryBoard(memory) : puzzle ? puzzleBoard(puzzle) : boardOf(n, show?.kind === 'friend' ? show.rev : S.qaRev || BOARD_REV);
+  const giant = show?.kind === 'giant' && show.giant; // Giant Cat levels (game/giant.js): a fixed bonus board, no lives
+  const board = memory ? memoryBoard(memory) : giant ? giantBoard(giant) : puzzle ? puzzleBoard(puzzle) : boardOf(n, show?.kind === 'friend' ? show.rev : S.qaRev || BOARD_REV);
   if (show && show.kind === 'friend') board.meta.benchSize = show.b; // the sender's seats: the exact board they played
   // R26: the daily puzzle gets two paint puddles of its own (core/paint.js): the same lines win, the board reads anew. A
   // daily dare carries its day (dare.js dy), so the friend plays the painted board the sender played
@@ -741,7 +744,7 @@ function startLevel(n, daily = false, show = false) {
   // board keeps a measured slot for it, so L9's full rule reads on two lines instead of an ellipsised toast
   if (curLine && !curCard(board)) perks.unshift(curLine);
   const shapeTip = advancing && sui.inlineTip(board);
-  const tut = puzzle ? ruleOf(puzzle) : memory ? t(memory.goal.kind === 'seats' ? 'memSeats' : 'memChain', memory.goal) :
+  const tut = giant ? t('giRule') : puzzle ? ruleOf(puzzle) : memory ? t(memory.goal.kind === 'seats' ? 'memSeats' : 'memChain', memory.goal) :
     friend ? t('dareTeach') : !special && TUT_KEY[n] ? t(TUT_KEY[n]) : curCard(board) && curLine ? curLine : shapeTip || '';
   S.tutDrop = !!tut; // the hint card collapses after the first tap (R13: the tutorials too, one line each)
   S.scare = !special && n === 4 ? 1 : 0; // L4: one nudge once a park has cost the win
@@ -762,10 +765,10 @@ function startLevel(n, daily = false, show = false) {
   clip.clear();
   S.bench0 = board.meta.benchSize; // the seats this attempt started with (a friend challenge link carries them)
   ui.none();
-  const showTitle = puzzle ? t('pzHud', { name: shopOf(puzzle).keeper.name, n: chapterOf(puzzle).indexOf(puzzle) + 1 }) : memory ? t('memHud', { n }) : !show ? false : show.kind === 'replay' ? t('level', { n }) : show.kind === 'practice' ? t('practiceHud', { n }) :
+  const showTitle = giant ? t('giHud', { name: taleOf(giant)[0] }) : puzzle ? t('pzHud', { name: shopOf(puzzle).keeper.name, n: chapterOf(puzzle).indexOf(puzzle) + 1 }) : memory ? t('memHud', { n }) : !show ? false : show.kind === 'replay' ? t('level', { n }) : show.kind === 'practice' ? t('practiceHud', { n }) :
     friend ? t('dareTitle') : show.kind === 'rush' ? t('rush') : t('showBoardN', { k: show.k.toUpperCase() });
-  ui.play({ ...hudInfo(), level: n, daily, show: showTitle, memory: !!memory || !!puzzle, rush: timed(), tut });
-  cui.levelStart(n, !!special, board, !puzzle, advancing); // pack room + chip, pack / new-piece cards (a puzzle marks no piece seen)
+  ui.play({ ...hudInfo(), level: n, daily, show: showTitle, memory: !!memory || !!puzzle || !!giant, rush: timed(), tut });
+  cui.levelStart(n, !!special, board, !puzzle && !giant, advancing); // pack room + chip, pack / new-piece cards (a puzzle marks no piece seen)
   const shapeCard = !advancing && sui.levelStart(n, !!special, board); // shape lane: one-time card for the first shaped / folded board
   ordUi.startOrder(n, board, special, advancing || S.teach || shapeCard); // adoption order: intro card + the keeper strip (normal levels only); R16: a lesson board keeps to its one message
   bossUi.levelStart(n, !!special, board, advancing); // boss lane: intro card, HP nameplate, board frame (boss levels)
@@ -873,6 +876,16 @@ function onWin(stars) {
     S.mode = 'cafe';
     return ui.puzzles({ p, result });
   }
+  if (S.show?.kind === 'giant') {
+    const g = S.show.giant;
+    const first = finishGiant(save.data, g);
+    save.commit();
+    audio.clear();
+    haptics.success();
+    track('giant_clear', { id: g.id, first });
+    startHome();
+    return giantSheet(g, { first });
+  }
   const score = scoreClear(game.state, S.continued);
   if (S.show?.kind === 'replay') {
     recordPaws(save.data, S.n, score);
@@ -913,6 +926,7 @@ function onWin(stars) {
   let cafeStars = 0;
   if (first) {
     d.level++;
+    if (GIANTS[(d.level - 1) / GIANT_EVERY - 1]) notice.defer('giant', () => t('giWoke')); // the 20th, 40th ... level is cleared
     d.meta.lossLevel = d.meta.lossCount = 0;
     cafeStars = stars; // a first clear pays its star count into the café (normal 1, hard 2, super hard 3)
     cafe.addStars(cafeStars);
@@ -1441,6 +1455,13 @@ const actions = {
     if (!p || !puzzleOpen(save.data, p)) return;
     tryStart(PUZZLES.indexOf(p) + 1, false, { kind: 'puzzle', k: id, goal: { kind: 'seats', n: p.gold }, puzzle: p }); // R27: the HUD's live gold pill (goalPill), as Memories
   },
+  giant({ id } = {}) { giantSheet(GIANTS.find((g) => g.id === id) || nextGiant(save.data) || GIANTS.filter((g) => giantOpen(save.data, g)).at(-1) || GIANTS[0]); },
+  giplay({ id }) {
+    const g = GIANTS.find((x) => x.id === id);
+    if (!g || !giantOpen(save.data, g)) return;
+    ui.hideSheet();
+    tryStart(GIANTS.indexOf(g) + 1, false, { kind: 'giant', k: id, giant: g });
+  },
   pzstreet() { hub.roomMode(); ui.setCafeView('street'); ui.cafe(cafeInfo()); },
   memcafe({ id }) {
     const task = cafe.ALL_TASKS.find(t => t.id === id);
@@ -1888,7 +1909,9 @@ const actions = {
   home() {
     const m = S.mode === 'play' && S.show?.memory;
     const p = S.mode === 'play' && S.show?.puzzle;
+    const g = S.mode === 'play' && S.show?.giant;
     startHome();
+    if (g) giantSheet(g);
     if (m) ui.memories({ m });
     if (p) ui.puzzles({ p });
   },

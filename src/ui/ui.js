@@ -1,5 +1,7 @@
 // DOM overlay screens. Pure view: main.js owns the state and passes info in.
 import { caseMarker } from './mystery.js';
+import { giantSpot } from './giant.js';
+import { townies } from './townies.js';
 import { t, LANGS, lang } from '../i18n.js';
 import { assetUrl } from '../game/breeds.js';
 import { save } from '../kit/save.js';
@@ -321,7 +323,12 @@ function streetHtml(St, fresh, noArea) {
   const row = [home, `<i class="tp tsq">${lamp}${town('fountain', 'p-fountain')}${town('bench', 'p-bench')}</i>`];
   // the gap after the j-th built shop: a prop, a lamp every other gap, and (between two built shops) bunting from roof to
   // roof, every other gap at first, every gap from the fifth on
-  const gap = (j, bun) => `<i class="tp">${bun && (j % 2 === 0 || j >= 4) ? bunting : ''}${j % 2 ? lamp : ''}${town(propAt(j), 'p-' + propAt(j))}</i>`;
+  const gap = (j, bun, cats = '') => `<div class="tp">${bun && (j % 2 === 0 || j >= 4) ? bunting : ''}${j % 2 ? lamp : ''}${town(propAt(j), 'p-' + propAt(j))}${cats}</div>`;
+  // the cats the player freed (townies.js) live on the pavement after their shop; those still waiting for theirs, by the site
+  const homes = [];
+  for (let i = 0; i < k; i++) { const h = streetHouse(i); if (h.kind === 'mix') break; if (h.kind === 'build' && h.lap !== 1) homes.push(h.id); }
+  const folk = townies(homes, tod === 'night', Math.floor(Date.now() / 864e5));
+  let lastHome = '';
   const wipHere = St.open && cur.kind !== 'build'; // an upgrade or remix goes onto a house already standing
   let nb = 0;
   for (let i = 0; i < k; i++) {
@@ -348,21 +355,23 @@ function streetHtml(St, fresh, noArea) {
     if (!wip && first && nx.kind !== 'build' && nx.id === h.id) name = t('streetNext', { house: name });
     const who = h.lap === 1 ? h.apprentice : h.keeper;
     const said = who ? `<i class="gbub"><b>${who.name}</b> ${loc(who.line)}</i>` : '';
-    if (nb) row.push(gap(nb - 1, true));
+    if (nb) row.push(gap(nb - 1, true, folk[lastHome]));
+    lastHome = first ? h.id : '';
     // the shopkeeper's puzzle chapter opens from a tag on the shop's first house (its own button inside the talk tile)
     const pz = first && PZ_SHOPS.includes(h.id) ? `<button class="pztag" data-act="puzzles" data-shop="${h.id}" aria-label="${t('pzTitle')}">${t('pzBadge')}</button>` : '';
     row.push(`<div class="sh ${cls} ${first ? 'own' : ''} ${wip && fresh ? 'fresh' : ''}" data-act="shoptalk" role="button" tabindex="0" aria-label="${escHtml(loc(h.name))}">${body}${r7c((h.lap === 1 ? 'appr_' : 'keeper_') + h.id, h.lap === 1 ? 'appr' : 'keeper')}${wip ? tag + puffs : ''}<span>${name}</span>${pz}${first ? caseMarker(h.id) : ''}${said}</div>`);
     nb++;
   }
-  if (nb) row.push(gap(nb - 1, false));
+  if (nb) row.push(gap(nb - 1, false, (folk[lastHome] || '') + (folk[''] || '')));
+  row.push(giantSpot());
   if (!wipHere) {
     const pct = St.open ? St.at / cur.tasks.length : 0;
     row.push(`<div class="sh sc site ${fresh ? 'fresh' : ''} ${St.open ? '' : 'locked'}" style="--p:${(1 - pct) * 100}%">${r7('street_' + cur.id, 'shimg ghost')}${r7('street_' + cur.id, 'shimg built')}${St.open ? r7('crane', 'crane') : ''}${tag}<span>${loc(cur.name)}</span>${cur.apprentice && St.open ? `<i class="apnext">${r7c('appr_' + cur.id, 'appr sil')}<b>${t('apprNext')}</b></i>` : ''}${puffs}</div>`);
   }
   if (nx.kind === 'build') row.push(`${wipHere ? '' : `<i class="tp">${lamp}</i>`}<div class="sh sr">${r7('street_' + nx.id, 'shimg sil')}<span>${t('streetNext', { house: loc(nx.name) })}</span></div>`);
   // cats strolling the pavement (CSS transforms only), one more every three shops, up to four, spread along the town
-  const n = Math.min(4, 1 + Math.floor(nb / 3));
-  const span = Math.max(2.4, (2.6 + nb * 1.9) / n);
+  const n = Object.keys(folk).length ? 0 : Math.min(4, 1 + Math.floor(nb / 3)); // the town's own cats keep the street alive until the player's move in
+  const span = Math.max(2.4, (2.6 + nb * 1.9) / (n || 1));
   const cats = Array.from({ length: n }, (_, i) => `<i class="stroll" style="left:calc(var(--w) * ${(1.1 + i * span).toFixed(2)});--t:${19 + i * 4}s;--dl:${-i * 6.5}s">${town(i % 2 ? 'walk_gray' : 'walk_orange')}</i>`).join('');
   const skyUrl = assetUrl(`town/town_sky_${tod === 'morning' ? 'day' : tod}.webp`);
   return `<div class="tsky tod-${tod}" data-src="${skyUrl}" style="--sky:url(${skyUrl})"></div><div class="street tod-${tod}" aria-label="${t('streetTitle')}"><div class="srow" style="--road:url(${assetUrl('town/town_road.webp')})">${row.join('')}${cats}</div></div>`;
@@ -399,7 +408,7 @@ function streetAfter(keep) {
 }
 // a tapped shop: its keeper (or apprentice) says their line
 function shopTalk(el) {
-  document.querySelectorAll('.street .sh.talk').forEach((x) => x !== el && x.classList.remove('talk'));
+  document.querySelectorAll('.street .talk').forEach((x) => x !== el && x.classList.remove('talk'));
   el.classList.remove('talk');
   void el.offsetWidth; // restart the animation
   el.classList.add('talk');

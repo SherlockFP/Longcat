@@ -72,6 +72,25 @@ html:not(.hubwide) .vstreet .room.goaled { --g: 76px; } /* wide screens move the
 @keyframes stroll { 0% { transform: translateX(0); } 45% { transform: translateX(var(--d)); } 50% { transform: translateX(var(--d)) scaleX(-1); } 95% { transform: translateX(0) scaleX(-1); } 100% { transform: translateX(0); } }
 @keyframes strollHop { to { transform: translateY(-4%) rotate(-1.5deg); } }
 .tabhid .street .stroll, .tabhid .street .stroll img, .tabhid .street .sh .keeper, .tabhid .street .crane { animation-play-state: paused; }
+/* the cats the player freed: strolling by their shop, slipping in through its door, or asleep (townies.js) */
+.street .townie { position: absolute; left: calc(var(--w) * (.05 + .42 * var(--i))); bottom: calc(var(--w) * -.05); width: calc(var(--w) * .36); min-width: 44px; padding: 0; border: 0; background: none; z-index: 5; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; animation: twWalk var(--t) linear var(--dl) infinite; }
+.street .townie.in { animation-name: twIn; }
+.street .townie.nap { animation: none; }
+.townie .tf { display: block; animation: twFlip var(--t) linear var(--dl) infinite; }
+.townie.in .tf { animation-name: twFlipIn; }
+.townie.nap .tf { animation: none; }
+.townie img { display: block; width: 100%; height: auto; filter: drop-shadow(-2px 3px 2px rgba(40,20,5,.3)); animation: strollHop .36s ease-in-out infinite alternate; }
+.townie.nap img { transform-origin: 50% 100%; animation: giBreath 3.4s ease-in-out infinite; }
+.townie .zz { transform: scale(.55); transform-origin: 0 100%; }
+.townie.talk, .townie.talk .tf { animation-play-state: paused; }
+@keyframes twWalk { 0%, 100% { transform: none; } 46%, 50% { transform: translateX(calc(var(--w) * .85)); } 96% { transform: none; } }
+@keyframes twFlip { 0%, 46% { transform: none; } 50%, 96% { transform: scaleX(-1); } 100% { transform: none; } }
+@keyframes twIn { 0%, 100% { transform: translateX(calc(var(--w) * .5)); } 34%, 58% { transform: translateX(calc(var(--w) * -.62)); } 92% { transform: translateX(calc(var(--w) * .5)); } }
+@keyframes twFlipIn { 0%, 32% { transform: scaleX(-1); opacity: 1; } 36%, 56% { transform: scaleX(1); opacity: 0; } 60%, 92% { transform: scaleX(1); opacity: 1; } 96%, 100% { transform: scaleX(-1); opacity: 1; } }
+.street .townie .gbub { bottom: 104%; width: max-content; max-width: 170px; z-index: 9; }
+.street .townie .gbub b { color: #b0561a; }
+.street .townie.talk .gbub { animation: bub 3.4s ease-out both; }
+.tabhid .street .townie, .tabhid .townie .tf, .tabhid .townie img { animation-play-state: paused; }
 /* the light by local time: one tint over the houses' band (the sky art is already lit; glows, labels and bubbles sit above) */
 .srow::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; top: calc(var(--st, 0px) - 24px); pointer-events: none; z-index: 5; }
 .street.tod-morning .srow::after { background: linear-gradient(rgba(255,190,150,0), rgba(255,200,160,.2) 30px, rgba(255,220,180,.04) 80%); }
@@ -82,5 +101,6 @@ html:not(.hubwide) .vstreet .room.goaled { --g: 76px; } /* wide screens move the
 .street.tod-dusk .tl .lg { opacity: .6; }
 @media (prefers-reduced-motion: reduce) {
   .street .stroll, .street .stroll img, .street .sh.talk .keeper, .street .sh.talk .appr { animation: none !important; }
-  .street .sh.talk .gbub { animation: none !important; opacity: 1; transform: translateX(-50%) scale(1); }
+  .street .townie, .townie .tf, .street .townie img { animation: none !important; }
+  .street .townie.talk .gbub, .street .sh.talk .gbub { animation: none !important; opacity: 1; transform: translateX(-50%) scale(1); }
 }

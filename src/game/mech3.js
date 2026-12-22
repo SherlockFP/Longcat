@@ -179,9 +179,11 @@ export function schedule(game, e, at0) {
 
 // a gate opens as its carrier drives off (game.js scheduleEvents times it with the departure)
 export function openGate(game, e) {
+  const giant = game.state.objs[e.obj].giant != null; // Giant Cat: these gates are its tail, pulled in as one piece
+  if (giant && game.pull?.t !== game.clock) game.pull = { from: game.tailFrom(), t: game.clock };
   game.mv.obj[e.obj] = false;
   const [x, y] = game.center(e.cell[0], e.cell[1]);
-  game.sparks(x, y, (COLOR_PAL[e.color] || COLOR_PAL[0]).base, 9);
+  game.sparks(x, y, (COLOR_PAL[e.color] || COLOR_PAL[0]).base, giant ? 2 : 9);
   if (game.on.mech) game.on.mech(e);
 }
 

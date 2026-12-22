@@ -165,7 +165,7 @@ function main() {
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(uiJs, /data-act="puzzles" data-shop=/, 'a built shop on Cat Street opens its chapter');
   assert.match(uiJs, /class="pzopen" data-act="puzzles"/, 'Residents opens the puzzles');
-  assert.match(main, /\['practice', 'memory', 'replay', 'puzzle'\]\.includes/, 'a puzzle is practice: no lives, no quests');
+  assert.match(main, /\['practice', 'memory', 'replay', 'puzzle', 'giant'\]\.includes/, 'a puzzle and a giant are practice: no lives, no quests');
   assert.match(main, /\{ kind: 'puzzle', k: id, goal: \{ kind: 'seats', n: p\.gold \}, puzzle: p \}/, 'R27: a puzzle passes its gold seats to the HUD goal pill');
   assert.match(main, /if \(!sh \|\| sh\.kind === 'rush' \|\| !sh\.goal/, 'R27: goalPill reads any show goal (puzzle included)');
   console.log(`All ${PUZZLES.length} shop puzzles proven: real bench, fewest-seat gold, the twist on every gold clear.`);

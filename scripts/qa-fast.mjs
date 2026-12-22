@@ -1750,6 +1750,34 @@ try {
     must(await inView('#puzzles .pzboards .mtile:last-child'), 'the two-line caption leaves the picker on screen');
     await shot('r26-street-prize');
   });
+  // ---- R29: Giant Cat levels and the cats that live on Cat Street ----
+  await step('r29-giant', async () => {
+    const orders = `orders: { last: 224, shops: { bakery: { cats: 90, named: 2, sets: 0, cur: [[3, 2, 0], [7, 11, 1]], done: [] }, library: { cats: 40, named: 1, sets: 0, cur: [[13, 32, 4]], done: [] } } }`;
+    const built = ['counter', 'pastry', 'lamps', 'chalkboard', 'tables', 'plant'].map((x) => `counter_${x}: 1`).join(', ');
+    for (const [w, h, lg] of [[375, 667, 'tr'], [390, 844, 'en']]) {
+      await size(w, h); await put(225, { lg, extra: `cafe: { stars: 0, built: { ${built} }, street: 18 }, ${orders}` }); await boot(); await home(); await sleep(500);
+      must(await ev('document.querySelectorAll(".street .townie").length === 3'), 'the freed cats live on the street');
+      await ev('document.querySelector(".street .townie").click()'); await sleep(500);
+      must(await ev('!!document.querySelector(".townie.talk .gbub b")'), 'a townie answers a tap');
+      must(await ev('(() => { const r = document.querySelector(".gispot:has(.zz)")?.getBoundingClientRect(); return !!r && r.right > 80 && r.left < innerWidth - 80; })()'), 'the giant sleeps where the street opens');
+      await shot('r29-street-' + w); await ev('document.querySelector(".gispot").click()'); await sleep(500);
+      must(await inView('#sheet [data-act=giplay]') && await inView('#sheet .gichip:last-child'), 'the giant card fits ' + w);
+      await shot('r29-card-' + w);
+      for (const id of ['scarf', 'equator']) { await qa(`act('giplay', { id: '${id}' })`); await sleep(1500); must(await ev('!document.querySelector("#cmodal") && window.__qa.g.cell >= 30'), id + ': no gate card, cells stay tappable'); await shot(`r29-${id}-${w}`); }
+      await qa(`act('home')`); await sleep(400);
+    }
+    // the tail comes in with the carriers, the giant leaves last, the clear pays once and lands on its card
+    await qa(`act('giplay', { id: 'dumpling' })`); await sleep(900); await qa('slow(6)');
+    must(await ev('(() => { const g = window.__qa.g, h = g.board.cats.at(-1); return g.asleep(h) && g.hitCat(...g.center(...h.tail[0])) === h.id; })()'), 'asleep, and its tail is the giant to a finger');
+    for (let k = 0; k < 9; k++) { await qa('solveStep()'); await sleep(260); }
+    await waitFor('window.__qa.g.tailIn() === window.__qa.g.big.tail.length', 6000); must(await ev('!window.__qa.g.asleep(window.__qa.g.big)'), 'the whole tail in: awake');
+    await qa('solveStep()'); await waitFor('!!document.querySelector("#sheet .gihero")', 9000);
+    const d = await ev('(() => { const d = JSON.parse(localStorage.lco_save); return [d.cafeLife.giants.dumpling, d.coins, d.cafe.stars, d.level]; })()');
+    must(d[0] === 1 && d[1] === 550 && d[2] === 2 && d[3] === 225, 'paid once, the campaign level stays: ' + d);
+    // a full bench: the ordinary retry card, no life lost
+    await qa(`act('giplay', { id: 'river' })`); await sleep(900); await qa('slow(6)'); await qa('failNow()').catch(() => {}); await sleep(900); await shot('r29-fail');
+    await qa('slow(1)'); await size(375, 667);
+  });
   // ---- R28: the weekly mystery. The day's Daily clear reveals a clue on the win card; the case opens from the Daily sheet,
   // fits a 375x667 phone in both languages with 5 clues, and a right accusation pays and shows the ending ----
   await step('r28-mystery', async () => {

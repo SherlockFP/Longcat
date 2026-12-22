@@ -198,12 +198,25 @@ export class Game {
       pts.push(this.center(head[0] + dx * (ray + 2), head[1] + dy * (ray + 2)));
       return makePath(pts);
     });
+    const big = this.big = this.board.cats.find((k) => k.tail); // a Giant Cat level (giant.js): tail + body are one path
+    this.bigPath = big ? makePath([...big.tail, ...big.cells].map(([x, y]) => this.center(x, y)).concat([this.paths[big.id].pts.at(-1)])) : null;
     if (!this.busy()) { // a resize mid-sprint keeps the animation going; only a quiet board is re-synced
       this.anims = this.anims.filter((a) => a.type !== 'run');
       this.syncVis();
     }
     if (this.on.layout) this.on.layout();
   }
+
+  // Giant Cat: how much of its tail it has pulled in (cells), where the body starts on bigPath, is the pull still moving
+  tailIn() { return this.board.objs.filter((o, k) => o.giant != null && !this.mv.obj[k]).length; }
+  tailMoving() { return !!this.pull && this.clock - this.pull.t < 0.8 && !this.calm; }
+  tailFrom() {
+    const to = this.bigPath.marks[this.tailIn()];
+    if (!this.tailMoving()) return to;
+    const u = smooth((this.clock - this.pull.t) / 0.8);
+    return this.pull.from + (to - this.pull.from) * u;
+  }
+  asleep(cat) { return !!cat.tail && this.tailIn() < cat.tail.length; }
 
   center(x, y) {
     return [this.ox + (x + 0.5) * this.cell, this.oy + (y + 0.5) * this.cell];
@@ -233,6 +246,7 @@ export class Game {
     this.press = null;
     this.scoopMode = false;
     this.over = false;
+    this.pull = null; // Giant Cat: the tail pull on screen { t, from }
     this.winFired = false;
     this.winPending = false;
     this.finale = null;
@@ -733,6 +747,7 @@ export class Game {
     if (gx >= 0 && gy >= 0 && gx < w && gy < h) {
       const o = this.state.grid[gy * w + gx];
       if (o >= 0) return o;
+      if (o <= -2 && this.state.objs[-2 - o].giant != null) return this.state.objs[-2 - o].giant; // its tail is the giant too
     }
     let best = -1;
     let bd = c * 0.5;
@@ -827,7 +842,8 @@ export class Game {
     const k = Math.abs(r.blockerCell[0] - head[0]) + Math.abs(r.blockerCell[1] - head[1]);
     const emax = Math.min((k - 1) * c + 0.2 * c, 2.6 * c);
     this.anims.push({ type: 'bonk', id: bid, t0: this.clock, emax, headCell: head, blockerCell: r.blockerCell, dir: bdir });
-    if (r.blockerObj >= 0) this.wiggleObj[r.blockerObj] = { t: this.clock + 0.12, dx, dy };
+    if (r.blockerObj >= 0 && this.state.objs[r.blockerObj].giant != null) this.wiggle[this.state.objs[r.blockerObj].giant] = { t: this.clock + 0.12, dx, dy };
+    else if (r.blockerObj >= 0) this.wiggleObj[r.blockerObj] = { t: this.clock + 0.12, dx, dy };
     else this.wiggle[r.blockerId] = { t: this.clock + 0.12, dx, dy };
     if (!this.calm) this.shake = { t0: this.clock + 0.09, dx, dy };
     if (this.on.bonk) this.on.bonk(r);
@@ -884,16 +900,16 @@ export class Game {
     for (const id of freed) {
       const cat = cats[id];
       const trailing = id !== freed[0] && id !== mate;
-      const cells = trailing ? [...cat.cells, ...lead.cells] : cat.cells;
+      const cells = trailing ? [...cat.cells, ...lead.cells] : cat.tail ? [...cat.tail, ...cat.cells] : cat.cells; // the giant unrolls its whole length on the way out
       const own = id === mate ? { dir: cat.dir, ray: cat.ray } : { dir: dirKey, ray: ex.ray };
       const tg = this.targetOf(id, events);
       if (tg.kind === 'stuck') tg.pos = this.stuckPos(stuckK++);
       const path = this.buildPath(cells, own.dir, ray ? own.ray : -1, tg.pos, r.won && !this.calm && !this.demo && tg.kind === 'carrier' ? 1.1 * c : 0); // R20: the last cat's leap tops out higher
-      members.push({ id, path, headBase: path.marks[cat.cells.length - 1], len: path.len, tg, edgeS: ray ? path.marks[cells.length - 1] + (own.ray + 0.5) * c : -1, puffed: false, arrived: false, arrAt: 0, paintS: ray ? m3.paintAt(this, cat, path.marks[cells.length - 1]) : -1 });
+      members.push({ id, path, coil: cat.tail ? path.marks[cat.tail.length] : 0, headBase: path.marks[(cat.tail ? cells : cat.cells).length - 1], len: path.len, tg, edgeS: ray ? path.marks[cells.length - 1] + (own.ray + 0.5) * c : -1, puffed: false, arrived: false, arrAt: 0, paintS: ray ? m3.paintAt(this, cat, path.marks[cells.length - 1]) : -1 });
     }
     const Dmax = Math.max(...members.map((m) => m.len));
     const speed = 1500 * (this.W / 375);
-    const T = this.calm ? Math.max(0.3, Dmax / (speed * 1.4)) : clamp(Dmax / speed, 0.42, 0.8);
+    const T = this.calm ? Math.max(0.3, Dmax / (speed * 1.4)) : clamp(Dmax / speed, 0.42, lead.tail ? 1.7 : 0.8);
     const sig = this.calm ? 0 : SIG;
     const anim = { type: 'run', t0, T, Dmax, members, k: (this.calm ? 0.1 : 0.28) * c, scoop: !ray, sig }; // k: how far the head pulls back in the crouch
     // arrival time of each head at its target (the stretched head lands well before the tail would)
@@ -2303,6 +2319,7 @@ export class Game {
       // a kitten is a smaller copy of its parent, same collar
       return { pal, w: c * 0.54, head: c * 0.68 }; // the pair reads by the heart leash (drawTether); R17: smaller
     }
+    if (cat.tail) return { pal, w: c * 0.86, head: c * 1.2 }; // the giant: a bigger face
     return { pal, w: c * 0.8, head: c * 0.92 };
   }
 
@@ -2352,7 +2369,9 @@ export class Game {
       face.blink = this.blinkOf(cat.id);
       face.twitch = this.twitchOf(cat.id);
       // a tap nearby: eyes pop open and the head turns toward the tapped cat for a moment
-      const lk = this.idleHeld ? null : this.look;
+      const nap = this.asleep(cat);
+      if (nap) { face.twitch = 0; face.blink = this.pull && this.clock - this.pull.t < 1.3 && !this.calm ? 0 : 1; } // a pulled tail opens its eyes for a moment
+      const lk = this.idleHeld || nap ? null : this.look;
       if (lk && lk.id !== cat.id && this.clock - lk.t < 1.3) {
         const dx = lk.x - p1.x, dy = lk.y - p1.y, d = Math.hypot(dx, dy);
         if (d > c * 0.5 && d < c * 5) {
@@ -2376,7 +2395,8 @@ export class Game {
 
   drawStatic(ctx, id) {
     const cat = this.board.cats[id];
-    const path = this.paths[id];
+    const path = cat.tail ? this.bigPath : this.paths[id];
+    const nap = this.asleep(cat);
     ctx.save();
     const wg = this.wiggle[id];
     if (wg && this.clock >= wg.t && this.clock - wg.t < 0.3) {
@@ -2397,10 +2417,12 @@ export class Game {
     const linked = selected != null && ((cat.kittenOf ?? id) === selected || cat.twin === selected);
     const glow = linked ? 1 : hinted ? (this.idleHeld ? 0.75 : 0.5 + 0.5 * Math.sin(this.clock * 6)) : 0;
     const frozen = !!this.mv.frozen[id];
-    const hb = path.marks[cat.cells.length - 1];
+    const hb = path.marks[cat.cells.length - 1 + (cat.tail ? cat.tail.length : 0)];
     const breath = this.calm || frozen || this.idleHeld ? 1 : 1 + 0.035 * Math.sin(this.clock * 2.4 + id * 1.3); // idle breathing
     if (cat.mech) content.under(this, ctx, cat); // the swivel bed under the head
-    this.paintCat(ctx, cat, path, 0, hb, { glow, chevron: !frozen && cat.mech !== 'swivel', idle: !frozen, frozen, wScale: breath, still: true });
+    const pulling = !!cat.tail && this.tailMoving();
+    this.paintCat(ctx, cat, path, cat.tail ? this.tailFrom() : 0, hb, { glow, chevron: !frozen && !nap && cat.mech !== 'swivel', idle: !frozen, frozen, wScale: breath, still: !pulling, lite: pulling });
+    if (nap) this.drawZzz(ctx, ...Object.values(this.cellPos(id)), id);
     this.mechOver(ctx, cat, path, hb);
     if (cat.mech) content.over(this, ctx, cat, path, hb); // spring coil badge, swivel facing arrow
     if (cat.mech) m3.over(this, ctx, cat); // R13: padlock / key badge
@@ -2448,13 +2470,34 @@ export class Game {
     }
   }
 
+  // floating z z over a sleeper's head
+  drawZzz(ctx, hx, hy, k) {
+    const c = this.cell;
+    ctx.save();
+    ctx.font = `700 ${c * 0.44}px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = NAVY;
+    ctx.fillStyle = '#fff6e5';
+    for (let i = 0; i < 2; i++) {
+      const ph = this.calm ? 0.5 : ((this.clock * 0.55 + i * 0.5 + k * 0.3) % 1);
+      const zx = hx + c * (0.34 + 0.2 * i + ph * 0.14), zy = hy - c * (0.46 + 0.22 * i + ph * 0.26);
+      ctx.globalAlpha = this.calm ? 1 : Math.sin(ph * Math.PI);
+      ctx.strokeText('z', zx, zy);
+      ctx.fillText('z', zx, zy);
+    }
+    ctx.restore();
+  }
+
   // sleeping dogs and yarn balls on the rug
   drawObjs(ctx) {
     const s = this.state;
     if (!s || !s.objs.length) return;
     const c = this.cell;
     s.objs.forEach((o, k) => {
-      if (!this.mv.obj[k]) return;
+      if (!this.mv.obj[k] || o.giant != null) return; // a giant's tail is drawn with its body
       ctx.save();
       const wg = this.wiggleObj[k];
       if (wg && this.clock >= wg.t && this.clock - wg.t < 0.3) {
@@ -2479,23 +2522,7 @@ export class Game {
         const [a, b] = o.cells.map(([x, y]) => this.center(x, y));
         drawDog(ctx, a[0], a[1], b[0], b[1], c, { asleep: true, breathe: this.calm || this.idleHeld ? 0 : Math.sin(this.clock * 2 + k) });
         const hx = a[0] + (a[0] - b[0]) * 0.1, hy = a[1] + (a[1] - b[1]) * 0.1;
-        // floating z z
-        ctx.font = `700 ${c * 0.44}px ${FONT}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.lineJoin = 'round';
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = NAVY;
-        ctx.fillStyle = '#fff6e5';
-        for (let i = 0; i < 2; i++) {
-          const ph = this.calm ? 0.5 : ((this.clock * 0.55 + i * 0.5 + k * 0.3) % 1);
-          const zx = hx + c * (0.34 + 0.2 * i + ph * 0.14), zy = hy - c * (0.46 + 0.22 * i + ph * 0.26);
-          ctx.save();
-          ctx.globalAlpha = this.calm ? 1 : Math.sin(ph * Math.PI);
-          ctx.strokeText('z', zx, zy);
-          ctx.fillText('z', zx, zy);
-          ctx.restore();
-        }
+        this.drawZzz(ctx, hx, hy, k);
         const since = this.clock - (this.mv.t['z' + k] ?? -9);
         const pulse = since < 0.3 ? 1 + 0.3 * Math.sin((since / 0.3) * Math.PI) : 1;
         drawBadge(ctx, b[0] + c * 0.18, b[1] - c * 0.42, c * 0.23 * pulse, this.mv.zzz[k], '#7c5cff');
@@ -2604,7 +2631,7 @@ export class Game {
         if (!this.calm) this.drawFlick(ctx, m, pal, (this.clock - m.arrAt - FOLD) / FLICK);
         continue;
       }
-      const a0 = clamp(d, 0, len);
+      const a0 = clamp(m.coil ? Math.max(d, m.coil * (1 - smooth(t / 0.5))) : d, 0, len);
       const bb = bb0;
       const aa = a0 + (bb - a0) * fold;
       if (aa >= len - 1.5) continue;
@@ -2777,10 +2804,10 @@ export class Game {
 
   drawBonk(ctx, a) {
     const cat = this.board.cats[a.id];
-    const path = this.paths[a.id];
+    const path = cat.tail ? this.bigPath : this.paths[a.id];
     const c = this.cell;
     const t = this.clock - a.t0;
-    const L = path.marks[cat.cells.length - 1];
+    const L = path.marks[cat.cells.length - 1 + (cat.tail ? cat.tail.length : 0)];
     let e;
     let ws;
     if (t < 0.1) {
@@ -2811,7 +2838,7 @@ export class Game {
       ctx.stroke();
       ctx.restore();
     }
-    this.paintCat(ctx, cat, path, 0, b, { wScale: ws });
+    this.paintCat(ctx, cat, path, cat.tail ? this.tailFrom() : 0, b, { wScale: ws });
     this.mechOver(ctx, cat, path, b);
     if (t > 0.05 && t < 0.9) { // R19: a sweat drop pops off the bumped head and runs down
       const hp = sample(path, Math.max(0.2 * c, L + Math.max(0, e)));

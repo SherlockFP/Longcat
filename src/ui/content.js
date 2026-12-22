@@ -111,7 +111,7 @@ export function levelStart(n, special, board, mark = true, advancing = false) {
     if (!advancing || (p.pack.story && !p.lap)) queue.push({ k: 'intro', p }); // a story pack opens with its line
   }
   for (const m of ['spring', 'swivel', 'lock', 'gate', 'twin']) {
-    if (!c.seen[m] && (board.cats.some((x) => x.mech === m) || (board.objs || []).some((o) => o.kind === m))) {
+    if (!c.seen[m] && (board.cats.some((x) => x.mech === m) || (board.objs || []).some((o) => o.kind === m && o.giant == null))) {
       if (mark) c.seen[m] = 1;
       if (!advancing) queue.push({ k: 'mech', m });
     }

@@ -267,6 +267,7 @@ class Perf {
     for (let i = 0; i < cs.length && i < 4; i++) if (cs[i].rolling || Math.abs(cs[i].x - g.slotX(i)) > 0.6 || t - (cs[i].popT ?? -9) < 0.8 || t - (cs[i].sqT ?? -9) < 0.6) return true;
     for (const k in g.wiggle) if (t - g.wiggle[k].t < 0.35) return true;
     for (const k in g.popIn) if (t - g.popIn[k] < 0.35) return true;
+    if (g.big && g.tailMoving()) return true;
     return false;
   }
 
@@ -620,6 +621,7 @@ class Perf {
     for (const k in g.wiggle) if (t - g.wiggle[k].t < 0.35 && t >= g.wiggle[k].t) return false;
     for (const k in g.wiggleObj) if (t - g.wiggleObj[k].t < 0.35 && t >= g.wiggleObj[k].t) return false;
     for (const k in g.popIn) if (t - g.popIn[k] < 0.35) return false;
+    if (g.big && g.tailMoving()) return false; // a giant pulls its tail in
     if (g.chainFx && t - (g.chainFx.t1 || g.chainFx.t0 || 0) < 1.8) move = true;
     if (g.sweep && t - g.sweep.t0 < 1.3) move = true;
     return move ? 'move' : 'still';
@@ -665,7 +667,7 @@ class Perf {
   catRect(id, arrow) {
     const g = this.g, c = g.cell, cat = g.board.cats[id];
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    for (const [x, y] of cat.cells) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    for (const [x, y] of cat.tail ? [...cat.tail, ...cat.cells] : cat.cells) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     const ext = arrow ? 1.6 : 0.8; // past the head: the chevron (and the "?" bubble), or a freed cat's exit arrow
     const p = [0.35, 0.35, 0.35, 0.35]; // left, top, right, bottom, in cells
     const dir = DIRS[cat.dir];
