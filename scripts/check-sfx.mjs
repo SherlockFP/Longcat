@@ -51,7 +51,7 @@ const param = () => ({
 const source = () => ({
   connect(to) { this.out = to; }, frequency: param(), playbackRate: param(),
   start(t, offset) { this.offset = offset; (this.buffer?.silent ? primes : starts).push(this); },
-  stop(t) { if (t == null || t <= clock.currentTime + 0.2) this.stopped = true; }, // a choir note stops after its short fade
+  stop(t) { if (t == null) this.stopped = true; },
 });
 // A silent one-frame unlock is separate from audible starts. Simulate a blocked first mobile gesture.
 let clock, blocked = true;
@@ -99,8 +99,8 @@ await settle();
 assert.equal(requests.length, sfx.length + 1);
 assert.equal(starts.length, 1, 'unlock must not layer a second music loop');
 const duck = gains[3];
-for (const play of [() => audio.pop(), () => audio.ui('rare'), () => audio.depart(),
-  () => audio.mew({ failed: true }), () => audio.land({ kind: 'bench' }, true), // choir notes are per cat, not deduped: check-choir.mjs
+for (const play of [() => audio.pop(), () => audio.ui('rare'), () => audio.chain(1),
+  () => audio.mew({ failed: true }), () => audio.land({ kind: 'carrier', fill: 3, cap: 3 }),
   () => synth([{ f0: 330, dur: 0.09 }]), () => audio.clear()]) {
   clock.currentTime += 1;
   const n = starts.length;
@@ -124,10 +124,14 @@ const notes = (play) => {
   play();
   return starts.slice(from).filter((s) => !s.buffer).map((s) => s.frequency.value);
 };
+const fills = [1, 2, 3].map((fill) => notes(() => audio.land({ kind: 'carrier', fill, cap: 3 }))[0]);
+assert.ok(fills[0] < fills[1] && fills[1] < fills[2]);
 assert.equal(notes(() => audio.land({ kind: 'bench' })).length, 0);
 const full = notes(() => audio.land({ kind: 'bench' }, true));
 assert.ok(full[0] > full[2], 'last seat has a descending cue');
 assert.ok(notes(() => audio.mew({ locked: true })).length > 0, 'missing clack falls back to synth');
+const hops = [0, 1, 2, 3].map((step) => notes(() => audio.chain(step))[0]);
+assert.ok(hops.every((f, i) => !i || f > hops[i - 1]), 'chain tune rises independently of the sample');
 notes(() => audio.mew());
 notes(() => audio.mew());
 assert.equal(starts.filter((s) => SFX.mew.includes(s.buffer?.name)).length - mewsBefore, 1, 'nearby knocks share one meow');
@@ -147,7 +151,7 @@ const pos = clock.currentTime;
 clock.currentTime += 4;
 audio.hold(false);
 assert.equal(starts.at(-1).offset, pos, 'ad time skipped');
-audio.sing(2);
+audio.chain(2);
 document.hidden = true;
 document.dispatchEvent(new Event('visibilitychange'));
 assert.ok(starts.every((s) => s.stopped));

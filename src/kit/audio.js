@@ -1,6 +1,5 @@
 // Samples in public/sfx (licenses in CREDITS.md) + Web Audio tones for gameplay and missing sounds.
 import { save } from './save.js';
-import { TUNES, PHRASE, HARP, XYLO, CATS, freqOf, chordOf, pick } from './choir.js';
 
 let ctx = null;
 let master = null;
@@ -31,10 +30,10 @@ export const SFX = {
   tick: ['tick1', 'tick2'],
   star: ['star'],
   clack: ['clack'],
+  jingle: ['jingle'],
+  plink: ['plink1', 'plink2'],
   thump: ['thump1', 'thump2'],
   win: ['win'],
-  harp: Object.keys(HARP), // the choir's notes, picked by pitch (choir.js)
-  xylo: Object.keys(XYLO),
   // UI (Zeno Studio "127 FREE Cozy UI & Menu Sound Effects", see CREDITS.md)
   uiclick: ['ui_click1', 'ui_click2', 'ui_click3'],
   uitab: ['ui_tab1', 'ui_tab2'],
@@ -56,10 +55,9 @@ export const MUSIC = 'music';
 // headroom for the hot rare/chest transients and lifting the very short click attacks.
 export const GAIN = {
   mrrp1: 0.92, mrrp2: 0.78, mrrp3: 0.96, mew1: 1, mew2: 0.72,
-  bonk: 0.98, clack: 0.93, star: 0.78, win: 0.77,
+  bonk: 0.98, clack: 0.93, jingle: 0.83, star: 0.78, win: 0.77,
   pop1: 1.12, pop2: 1.16, pop3: 0.94, pop4: 1.02, tick1: 1, tick2: 1.16,
-  thump1: 0.92, thump2: 0.91,
-  harp1: 1, harp2: 1, harp3: 1, harp4: 1, harp5: 1, xylo1: 1, xylo2: 1, // levelled when they were cut
+  plink1: 0.86, plink2: 1.09, thump1: 0.92, thump2: 0.91,
   ui_click1: 1.42, ui_click2: 1.06, ui_click3: 1, ui_tab1: 1, ui_tab2: 1.32,
   ui_back1: 0.9, ui_back2: 0.9, ui_ok1: 0.86, ui_ok2: 0.81, ui_err1: 1, ui_err2: 0.88,
   ui_coin1: 0.71, ui_coin2: 0.82, ui_chest1: 0.78, ui_chest2: 0.78,
@@ -88,7 +86,6 @@ function track(src, group) {
 }
 
 function stopEffects() {
-  hush();
   for (const src of active) {
     try { src.stop(); } catch { /* already stopped at voice cap */ }
   }
@@ -284,45 +281,11 @@ const semi = (s) => Math.pow(2, s / 12);
 const rung = (i, max = LADDER.length - 1) => LADDER[Math.max(0, Math.min(i, max))];
 
 // A soft mallet with a fast-decaying octave. Notes are semitones above D4.
+// The carrier fills D–F–A, then the departing bell resolves to D–F an octave up.
 function mallet(note, vol, t = 0) {
   const f = 293.665 * semi(note);
   tone({ f0: f, t, dur: 0.34, vol });
   tone({ f0: f * 2, t, dur: 0.12, vol: vol * 0.32 });
-}
-
-// ---- cat choir (kit/choir.js): every boarding plays the chapter tune's next note ----
-const CHOIR_MAX = 8;
-const choir = []; // ringing and scheduled notes, oldest first
-let song = TUNES[0], pos = 0, nextAt = 0, winUntil = 0, sung = freqOf(1);
-
-function ring(bank, f, at, vol, dur = 1.6) {
-  const { name, rate } = pick(bank, f);
-  if (!bufs[name]) return false;
-  const busy = choir.filter((v) => v.at < at + dur && v.end > at); // a win schedules ahead: count what will overlap too
-  for (const v of busy.filter((x) => x.at <= at).slice(0, Math.max(0, busy.length - CHOIR_MAX + 1))) v.hush(at);
-  const src = ctx.createBufferSource(), g = ctx.createGain();
-  src.buffer = bufs[name];
-  src.playbackRate.value = rate;
-  g.gain.value = vol * GAIN[name];
-  src.connect(g);
-  g.connect(sfxBus);
-  const v = { at, end: at + dur, hush(t) { v.end = t; g.gain.setTargetAtTime(0, t, 0.03); try { src.stop(t + 0.15); } catch { /* already ended */ } } };
-  choir.push(v);
-  src.onended = () => { const k = choir.indexOf(v); if (k >= 0) choir.splice(k, 1); };
-  src.start(at);
-  duck(at - ctx.currentTime + 0.4);
-  return true;
-}
-// a plucked note with a touch of xylophone an octave up; the plain mallet stands in until the files are decoded
-function pluck(f, at, vol) {
-  sung = f;
-  if (!ring(HARP, f, at, vol)) return mallet(Math.round(12 * Math.log2(f / 293.665)), vol * 0.3, at - ctx.currentTime);
-  ring(XYLO, f * 2, at, vol * 0.22, 0.7);
-}
-
-function hush() {
-  for (const v of choir.splice(0)) v.hush(ctx.currentTime);
-  nextAt = winUntil = 0;
 }
 
 // ---- music: one looping source, restarted from where it paused ----
@@ -471,49 +434,30 @@ export const audio = {
     if (sample('star', { rate: semi([0, 4, 7, 12][Math.min(i, 3)]), vol: 0.8, jitter: 0 })) return;
     tone({ type: 'triangle', f0: hz(LADDER[i * 2 + 2]), f1: hz(LADDER[i * 2 + 2]), dur: 0.22, vol: 0.28 });
   },
-  // a level starts: its chapter's tune from the top
-  tune(chapter = 1) {
-    song = TUNES[(Math.max(1, chapter) - 1) % TUNES.length];
-    pos = 0;
-  },
-  // a cat boards: the next note. Cats landing together take turns instead of stacking into one blob.
-  sing() {
-    const i = pos++ % song.notes.length;
+  // carrier leaves: the door clacks shut, then a bell that climbs with consecutive carriers
+  depart(step = 0) {
     if (!on()) return;
-    const at = Math.max(ctx.currentTime, nextAt);
-    if (at - ctx.currentTime > 0.5) return;
-    nextAt = at + 0.12;
-    pluck(freqOf(song.notes[i]), at, 0.76);
+    const c = sample('clack', { vol: 0.7, cap: 2 });
+    const rise = [0, 5, 7, 12][Math.min(step, 3)];
+    if (sample('jingle', { rate: semi(rise - 4), jitter: 0, vol: 0.72, t: c ? 0.08 : 0, cap: 3 })) return;
+    mallet(15 + rise, 0.18);
+    mallet(12 + rise, 0.17, 0.1);
   },
-  // the last cat of a chain (and of a win) sings the note itself: a real mrrp, an octave up, where a kitten sits
-  meow(at = ctx ? Math.max(ctx.currentTime, nextAt - 0.06) : 0) {
-    if (on()) ring(CATS, sung * 2, at, 0.6, 0.5);
-  },
-  // a win: the closing phrase. Never blocks anything; stopEffects (the Next tap) fades it at once.
-  finish() {
-    if (!on()) return;
-    let at = ctx.currentTime + 0.45; // after the last carrier's chord
-    for (let i = song.notes.length - PHRASE; i < song.notes.length; i++) {
-      pluck(freqOf(song.notes[i]), at, 0.76);
-      winUntil = at;
-      at += song.beats[i] * 0.22;
-    }
-    chordOf(song).forEach((d, k) => ring(HARP, freqOf(d) / (k ? 1 : 2), winUntil, 0.34));
-    this.meow(winUntil + 0.06);
-    winUntil += 0.8;
-  },
-  // carrier leaves: the door clacks shut over a soft harp chord
-  depart() {
-    if (!on() || !strength('depart')) return;
-    sample('clack', { vol: 0.7, cap: 2 });
-    const at = Math.max(ctx.currentTime + 0.12, nextAt + 0.04);
-    chordOf(song).forEach((d, k) => ring(HARP, freqOf(d), at + k * 0.03, 0.26));
+  // a parked cat hops into its carrier during a bench chain: a glossy plink that climbs with every hop
+  chain(step = 0) {
+    if (!on() || !strength('chain', 0.045)) return;
+    // The two plink samples have very different pitches. Use them as attacks under one rising melody.
+    sample('plink', { rate: 0.84, vol: 0.35 });
+    mallet([12, 15, 17, 19, 22, 24][Math.min(step, 5)], 0.21, 0.02);
   },
   land(e, full = false) {
     if (!on()) return;
     if (e?.kind === 'carrier') {
-      sample('thump', { vol: 0.31 });
-      this.sing();
+      const done = e.fill === e.cap;
+      const v = strength(done ? 'fullCarrier' : 'fill');
+      if (!v) return;
+      sample('thump', { vol: 0.31 * v });
+      mallet(done ? 7 : e.fill === 1 ? 0 : 3, 0.2 * v);
       return;
     }
     const bench = e?.kind === 'bench';
@@ -534,7 +478,6 @@ export const audio = {
   },
   clear() {
     if (!on()) return;
-    if (ctx.currentTime < winUntil) return; // the tune's own ending plays instead of the stock jingle
     if (sample('win', { vol: 0.8, cap: 1 })) return;
     [0, 4, 7, 12, 16].forEach((s, i) => tone({ type: 'triangle', f0: hz(s), f1: hz(s), t: i * 0.09, dur: 0.28, vol: 0.28 }));
   },

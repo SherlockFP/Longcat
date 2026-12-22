@@ -940,18 +940,6 @@ try {
     await qa('noStore(false)');
   });
 
-  // ---- R28 cat choir: each boarding cat sings and sends up a note ----
-  await step('r28-choir', async () => {
-    await put(12, { extra: "settings: { lang: 'tr', sound: true, music: false, haptics: false }" }); await boot();
-    await ev('(() => { const p = AudioBufferSourceNode.prototype, f = p.start; window.__sung = 0; p.start = function (...a) { if (this.buffer?.duration > .6 && this.buffer.duration < 1.9) window.__sung++; return f.apply(this, a); }; })()');
-    await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 4, y: 4 }] }); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await qa('level(12)'); await sleep(900);
-    for (let k = 0; k < 5; k++) { await qa('solveStep()'); await sleep(350); }
-    await waitFor('window.__qa.g.parts.some((p) => p.kind === "note")', 8000);
-    await shot('r28-choir-note');
-    must((await ev('window.__sung')) > 0, 'a boarding cat plays its note');
-  });
-
   // ---- R19 café life: pet reactions, profile card (EN + TR), rename, favourite spot ----
   const COUNTER = 'counter_counter: 1, counter_pastry: 1, counter_lamps: 1, counter_chalkboard: 1';
   const room2 = async (lg = 'en', built = COUNTER, lv = 15) => { await put(lv, { lg, extra: `cafe: { stars: 2, built: { ${built} } }` }); await boot(); await ev('document.querySelector("#cafe .tab[data-act=cafeview]")?.click()'); await sleep(900); };

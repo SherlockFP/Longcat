@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "node scripts/check-core.mjs && node scripts/check-econ.mjs && node scripts/check-web.mjs && node scripts/check-sfx.mjs && node scripts/check-choir.mjs && node scripts/check-dare.mjs && node scripts/check-notice.mjs && node scripts/check-persistence.mjs && node scripts/check-playtest.mjs && node scripts/check-memories.mjs && node scripts/check-puzzles.mjs && node scripts/check-mystery.mjs",
+    "check": "node scripts/check-core.mjs && node scripts/check-econ.mjs && node scripts/check-web.mjs && node scripts/check-sfx.mjs && node scripts/check-dare.mjs && node scripts/check-notice.mjs && node scripts/check-persistence.mjs && node scripts/check-playtest.mjs && node scripts/check-memories.mjs && node scripts/check-puzzles.mjs && node scripts/check-mystery.mjs",
     "qa:fast": "node scripts/qa-fast.mjs",
     "qa:production": "node scripts/qa-fast.mjs --production",
     "qa:r25": "node scripts/qa-fast.mjs --r25",
