@@ -403,6 +403,9 @@ function streetAfter(keep) {
   if (tk) { const im = new Image(); im.onload = () => { ar = im.naturalWidth / im.naturalHeight; sky(); }; im.src = tk.dataset.src; }
   if (tk) sc.addEventListener('scroll', () => { raf = raf || requestAnimationFrame(sky); }, { passive: true });
   sc.addEventListener('pointerdown', () => { sc.dataset.moved = 1; }, { once: true });
+  // cats out of view hold still: their animations cost a slow phone as much as the visible ones
+  const seen = new IntersectionObserver((es) => { for (const e of es) e.target.classList.toggle('off', !e.isIntersecting); }, { root: sc, rootMargin: '0px 90px' });
+  sc.querySelectorAll('.townie, .stroll, .gispot').forEach((e) => seen.observe(e));
   // the rail gains buttons after the mount (Records, the jar) and the title its font: the row follows them down
   if (window.ResizeObserver) { streetRO = new ResizeObserver(place); for (const e of [rr, fn]) if (e) streetRO.observe(e); }
 }

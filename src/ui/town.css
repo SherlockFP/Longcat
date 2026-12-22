@@ -91,6 +91,7 @@ html:not(.hubwide) .vstreet .room.goaled { --g: 76px; } /* wide screens move the
 .street .townie .gbub b { color: #b0561a; }
 .street .townie.talk .gbub { animation: bub 3.4s ease-out both; }
 .tabhid .street .townie, .tabhid .townie .tf, .tabhid .townie img { animation-play-state: paused; }
+.street .off, .street .off * { animation-play-state: paused !important; }
 /* the light by local time: one tint over the houses' band (the sky art is already lit; glows, labels and bubbles sit above) */
 .srow::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; top: calc(var(--st, 0px) - 24px); pointer-events: none; z-index: 5; }
 .street.tod-morning .srow::after { background: linear-gradient(rgba(255,190,150,0), rgba(255,200,160,.2) 30px, rgba(255,220,180,.04) 80%); }
